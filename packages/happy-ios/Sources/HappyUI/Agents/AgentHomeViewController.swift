@@ -350,9 +350,18 @@ final class AgentHomeViewController: UIViewController, ComposeHosting {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         HomeToolbar.show(for: self, animated: animated)
-        if usesDrawer, let navigation = navigationController, navigation.viewControllers.first === self {
-            PhoneDrawer.attach(home: self, context: context, id: id, to: navigation)
-        }
+        attachDrawer()
+    }
+
+    /// Home's drawer on the stack it is the root of. Asked again once home
+    /// has appeared: swapped in for another root (the first screen's, as an
+    /// account is added from it), home is told it will appear before the
+    /// stack names it as its root, and a drawer attached only then never
+    /// came, so the header's tap opened nothing until home was left and
+    /// come back to.
+    private func attachDrawer() {
+        guard usesDrawer, let navigation = navigationController, navigation.viewControllers.first === self else { return }
+        PhoneDrawer.attach(home: self, context: context, id: id, to: navigation)
     }
 
     /// The bar shades whichever list is under it: the results while they
@@ -394,6 +403,7 @@ final class AgentHomeViewController: UIViewController, ComposeHosting {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        attachDrawer()
         #if DEBUG
         launchCall()
         #endif
