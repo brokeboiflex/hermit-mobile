@@ -118,15 +118,21 @@ function serveModel() {
 
 // MARK: Processes
 
-/** Starts a process that outlives this one, its output in the work folder's logs. */
+/**
+ * Starts a process that outlives this one, its output appended to the work
+ * folder's logs. Returns where in its log this start's output begins.
+ */
 function start(name, command, args, { env = process.env, cwd = WORK } = {}) {
     mkdirSync(join(WORK, 'logs'), { recursive: true });
     mkdirSync(join(WORK, 'pids'), { recursive: true });
-    const log = openSync(join(WORK, 'logs', `${name}.log`), 'a');
+    const path = join(WORK, 'logs', `${name}.log`);
+    const from = existsSync(path) ? readFileSync(path, 'utf8').length : 0;
+    const log = openSync(path, 'a');
     const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', log, log] });
     closeSync(log);
     child.unref();
     writeFileSync(join(WORK, 'pids', `${name}.pid`), String(child.pid));
+    return from;
 }
 
 /** Stops `name` if it is still the process `start` recorded, and nothing else ever. */
@@ -147,6 +153,30 @@ function stop(name) {
     try {
         process.kill(pid);
     } catch {}
+}
+
+/**
+ * Waits for the helper `name` to say, in its own log, that it is listening
+ * (`line`, which it prints once it has bound its port), reading only what
+ * this start wrote (`from`). A helper that found its port taken exits
+ * without saying it, and whatever holds the port must not be taken for it.
+ */
+async function listening(name, line, from) {
+    const pid = Number(readFileSync(join(WORK, 'pids', `${name}.pid`), 'utf8'));
+    const log = join(WORK, 'logs', `${name}.log`);
+    const said = () => readFileSync(log, 'utf8').slice(from).includes(line);
+    for (let waited = 0; waited < 60; waited++) {
+        if (said()) return;
+        try {
+            process.kill(pid, 0);
+        } catch {
+            // Gone: one last look, in case it said so just before something else stopped it.
+            if (said()) return;
+            break;
+        }
+        await sleep(250);
+    }
+    throw new Error(`the ${name} did not start (is its port in use?); see ${log}`);
 }
 
 /** One request to an agent's own socket, as its desktop app would make it. */
@@ -272,8 +302,11 @@ token = "${peerToken}"
 `);
 
     await down();
-    start('model', process.execPath, [SELF, '_model']);
-    start('proxy', process.execPath, [SELF, '_proxy']);
+    // The lines `serveModel` and `serveProxy` print once they have bound their ports.
+    const model = start('model', process.execPath, [SELF, '_model']);
+    const proxy = start('proxy', process.execPath, [SELF, '_proxy']);
+    await listening('model', `scripted model 127.0.0.1:${PORTS.model}`, model);
+    await listening('proxy', `tls proxy 127.0.0.1:${PORTS.proxy}`, proxy);
     startAgent('a');
     await ready('a');
     // Only the scripted model's account is on: it is what a message runs on.

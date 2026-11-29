@@ -135,7 +135,10 @@ final class DevicesUITests: XCTestCase {
         // computer, and the chat's scrolling has its own tests.
         let jump = element("jump-latest")
         let stopped = jump.exists && jump.isHittable
-        print("HERMIT_NOTE the transcript \(stopped ? "stopped following the answer: Jump to latest is showing" : "followed the answer to its end")")
+        // Not showing says only that the answer's end is in view: in a
+        // conversation that was empty the whole exchange fits, and there
+        // was nothing to follow.
+        print("HERMIT_NOTE \(stopped ? "the transcript stopped following the answer: Jump to latest is showing" : "the answer's end is in view: Jump to latest is not showing")")
         capture("05-chat-reply-finished")
         if stopped {
             jump.tap()
