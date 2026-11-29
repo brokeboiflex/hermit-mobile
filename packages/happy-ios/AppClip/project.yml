@@ -12,7 +12,6 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "2026.11.2"
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: 466DQWDR8C
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: YES
     TARGETED_DEVICE_FAMILY: "1,2"
@@ -34,7 +33,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botclip.dev
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botclip.dev
         INFOPLIST_FILE: Host-Info.plist
         CODE_SIGN_ENTITLEMENTS: Host.entitlements
   HappyBotClip:
@@ -43,8 +42,8 @@ targets:
     sources: *guestSources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botclip.dev.Clip
-        HAPPY_PARENT_BUNDLE_ID: com.slopus.happy.botclip.dev
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botclip.dev.Clip
+        HAPPY_PARENT_BUNDLE_ID: bot.hermit.app.botclip.dev
         INFOPLIST_FILE: Info.plist
         CODE_SIGN_ENTITLEMENTS: Clip.entitlements
       configs:
@@ -62,7 +61,7 @@ targets:
       - ../Tests/HappyLayoutTests/GuestChatLayoutTests.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botclip.tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botclip.tests
   HappyBotGuestHarness:
     # Normal app for testing the shared screen while Clip profiles are absent.
     # A launch of this target is never evidence of an actual App Clip launch.
@@ -71,7 +70,7 @@ targets:
     sources: *guestSources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botguest.harness
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botguest.harness
         INFOPLIST_FILE: Host-Info.plist
   HappyBotGuestUITests:
     type: bundle.ui-testing
@@ -81,7 +80,7 @@ targets:
       - target: HappyBotGuestHarness
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botguest.ui-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botguest.ui-tests
         TEST_TARGET_NAME: HappyBotGuestHarness
   HappyBotClipLiveUITests:
     type: bundle.ui-testing
@@ -91,7 +90,7 @@ targets:
       - target: HappyBotGuestHarness
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botclip.live-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botclip.live-tests
         TEST_TARGET_NAME: HappyBotGuestHarness
   HappyBotClipReadOnlyUITests:
     type: bundle.ui-testing
@@ -101,7 +100,7 @@ targets:
       - target: HappyBotGuestHarness
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.botclip.readonly-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.botclip.readonly-tests
         TEST_TARGET_NAME: HappyBotGuestHarness
 schemes:
   HappyBotClip:

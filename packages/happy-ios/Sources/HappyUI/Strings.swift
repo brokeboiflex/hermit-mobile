@@ -89,7 +89,7 @@ public enum Strings {
         public static var secretKeyTitle: String { localized("onboarding.secretKeyTitle", "Secret Key") }
         public static var secretKeyBody: String { localized("onboarding.secretKeyBody", "Paste your secret key. It is in Happy › Settings › Account on your other device.") }
         public static var restoreButton: String { localized("onboarding.restoreButton", "Restore") }
-        public static let desktopURL = URL(string: "https://happy.engineering")!
+        public static let desktopURL = URL(string: "https://\(Brand.site)")!
     }
 
     /// The Get help sheet's destinations, in happy-app's order for iOS.
@@ -97,8 +97,10 @@ public enum Strings {
         (Onboarding.helpDiscord, URL(string: "https://discord.gg/fX9WBAhyfD")!),
         (Onboarding.helpBra1nDump, URL(string: "https://x.com/bra1n_dump")!),
         (Onboarding.helpEx3ndr, URL(string: "https://x.com/Ex3NDR")!),
-        (Onboarding.helpIssues, URL(string: "https://github.com/slopus/happy/issues")!),
-    ]
+        (Onboarding.helpIssues, Links.issues),
+        // Happy's Discord and its authors are Happy's own: a build that
+        // leaves Happy's services out (`Brand`) offers its own issues only.
+    ].filter { Brand.offersHostedServices() || $0.1 == Links.issues }
 
     public enum Troubleshoot {
         public static var title: String { localized("troubleshoot.title", "Troubleshoot") }
@@ -175,9 +177,9 @@ public enum Strings {
 
     /// Where the About rows lead (SettingsView.tsx).
     public enum Links {
-        public static let github = URL(string: "https://github.com/slopus/happy")!
-        public static let githubDetail = "slopus/happy"  // SettingsView.tsx:381, spelled out
-        public static let issues = URL(string: "https://github.com/slopus/happy/issues")!
+        public static let github = URL(string: "https://github.com/\(Brand.repository)")!
+        public static let githubDetail = Brand.repository
+        public static let issues = URL(string: "https://github.com/\(Brand.repository)/issues")!
         public static let privacy = URL(string: "https://happy.engineering/privacy/")!
         public static let terms = URL(string: "https://happy.engineering/terms/")!
         public static let eula = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!

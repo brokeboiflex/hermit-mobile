@@ -23,20 +23,14 @@ final class PushConfigurationTests: XCTestCase {
         }
     }
 
-    func testEntitlementsAskForAPNsLikeTheRNApp() throws {
-        // Every variant opens Happy Cloud's invite links
-        // (https://happybases.com/join#<token>) in the app; development and
-        // preview also sign in to Happy Cloud with Apple.
-        XCTAssertEqual(try plist("App/Happy.entitlements") as NSDictionary,
-                       ["aps-environment": "development", "com.apple.developer.applesignin": ["Default"],
-                        "com.apple.developer.associated-domains": ["applinks:happybases.com"]] as NSDictionary)
-        let production = try plist("App/Happy-Production.entitlements")
-        XCTAssertEqual(production["aps-environment"] as? String, "development")
-        // Share links open production alone, as app.happy.engineering does: the AASA on
-        // link.happy.page names 466DQWDR8C.com.ex3ndr.happy only.
-        XCTAssertEqual(production["com.apple.developer.associated-domains"] as? [String],
-                       ["applinks:app.happy.engineering", "applinks:happybases.com", "applinks:link.happy.page"])
-        // The claim is the web host the app parses invite links on.
+    /// Hermit asks for no capabilities, so a personal Apple team can sign
+    /// it: upstream's push (`aps-environment`), Sign in with Apple and
+    /// associated domains (happybases.com, app.happy.engineering,
+    /// link.happy.page) are all left out, in every variant.
+    func testEntitlementsAskForNothing() throws {
+        XCTAssertEqual(try plist("App/Happy.entitlements") as NSDictionary, [:] as NSDictionary)
+        XCTAssertEqual(try plist("App/Happy-Production.entitlements") as NSDictionary, [:] as NSDictionary)
+        // The web host the app parses invite links on is still Happy Cloud's.
         XCTAssertEqual(HappyCloud.web, "happybases.com")
     }
 

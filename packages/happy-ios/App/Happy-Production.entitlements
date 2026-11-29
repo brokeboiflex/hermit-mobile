@@ -1,16 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<dict>
-	<key>aps-environment</key>
-	<string>development</string>
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>applinks:app.happy.engineering</string>
-		<!-- Happy Cloud's invite links, https://happybases.com/join#<token>, in every variant: an
-		     invite opens in the installed app. The host's site association lists /join only. -->
-		<string>applinks:happybases.com</string>
-		<string>applinks:link.happy.page</string>
-	</array>
-</dict>
+<!-- Hermit asks for no capabilities, so a personal Apple team can sign it. Upstream's Happy asks here
+     for push (aps-environment), Sign in with Apple and its associated domains (happybases.com,
+     app.happy.engineering, link.happy.page): add one back only with a team that has it. -->
+<dict/>
 </plist>

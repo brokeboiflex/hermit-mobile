@@ -29,6 +29,6 @@
         <true/>
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Allow Happy to find and connect to local devices on your network.</string>
+    <string>Allow Hermit to find and connect to local devices on your network.</string>
 </dict>
 </plist>

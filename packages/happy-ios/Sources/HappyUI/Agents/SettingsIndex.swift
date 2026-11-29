@@ -100,6 +100,20 @@ enum SettingsIndex {
 
     /// The About page's rows.
     static var aboutRows: [Entry] { [whatsNew, githubRepo, reportIssue, privacy, terms, eula, version] }
+
+    /// Voice and the subscription that pays for it are Happy's hosted
+    /// services: a build that leaves them out (`Brand.offersHostedServices`)
+    /// shows none of their rows, on the page or in search.
+    static var hosted: Set<String> { [agentVoice.id, supportBoba.id, supportUs.id] }
+
+    static func offered(_ entries: [Entry]) -> [Entry] {
+        Brand.offersHostedServices() ? entries : entries.filter { !hosted.contains($0.id) }
+    }
+
+    static func offered(_ cards: [[SettingsRow]]) -> [[SettingsRow]] {
+        guard !Brand.offersHostedServices() else { return cards }
+        return cards.map { card in card.filter { !hosted.contains($0.id) } }.filter { !$0.isEmpty }
+    }
 }
 
 extension SettingsRow {

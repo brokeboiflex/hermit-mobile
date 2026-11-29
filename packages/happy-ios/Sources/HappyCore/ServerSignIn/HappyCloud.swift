@@ -78,8 +78,9 @@ public enum HappyCloud {
     }
 
     /// Until the switch is turned: on in development and preview builds,
-    /// off in the App Store app.
-    public static func isOfferedByDefault(in variant: AppVariant) -> Bool { variant != .production }
+    /// off in the App Store app, and off in a build that leaves Happy's
+    /// hosted services out (`Brand.offersHostedServices`).
+    public static func isOfferedByDefault(in variant: AppVariant) -> Bool { variant != .production && Brand.offersHostedServices() }
 
     /// The switch's own change: the one place the override is written.
     public static func setOffered(_ on: Bool, defaults: UserDefaults = .standard) {

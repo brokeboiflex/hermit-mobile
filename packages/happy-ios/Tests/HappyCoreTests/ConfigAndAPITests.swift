@@ -55,9 +55,10 @@ final class ServerConfigTests: XCTestCase {
     }
 
     func testAppVariantsUseTheRNBundleIds() {
-        XCTAssertEqual(AppVariant.development.bundleIdentifier, "com.slopus.happy.dev")
-        XCTAssertEqual(AppVariant.preview.bundleIdentifier, "com.slopus.happy.preview")
-        XCTAssertEqual(AppVariant.production.bundleIdentifier, "com.ex3ndr.happy")
+        // Hermit's own ids (`Brand`), not the RN app's.
+        XCTAssertEqual(AppVariant.development.bundleIdentifier, "bot.hermit.app.dev")
+        XCTAssertEqual(AppVariant.preview.bundleIdentifier, "bot.hermit.app.preview")
+        XCTAssertEqual(AppVariant.production.bundleIdentifier, "bot.hermit.app")
         XCTAssertEqual(HappyClientID.make(version: "1.8.0"), "ios/1.8.0")
         XCTAssertEqual(HappyClientID.make(version: "2026.11.1"), "ios/2026.11.1")
     }

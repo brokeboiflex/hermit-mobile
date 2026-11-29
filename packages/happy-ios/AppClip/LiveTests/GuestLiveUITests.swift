@@ -12,7 +12,7 @@ final class GuestLiveUITests: XCTestCase {
     }
     @MainActor func testGroupAdaSeesGraceAsAnotherMember() throws {
         continueAfterFailure = false
-        let clip = XCUIApplication(bundleIdentifier: "com.slopus.happy.botclip.dev.Clip")
+        let clip = XCUIApplication(bundleIdentifier: "bot.hermit.app.botclip.dev.Clip")
         clip.activate()
         XCTAssertTrue(clip.textFields["guest.message"].waitForExistence(timeout: 15))
         XCTAssertEqual(clip.textFields["guest.message"].placeholderValue, "Message as Ada Lovelace")
@@ -27,7 +27,7 @@ final class GuestLiveUITests: XCTestCase {
 
     @MainActor func testExistingAdaSkipsOnboardingOnReopenAndRestart() throws {
         continueAfterFailure = false
-        let clip = XCUIApplication(bundleIdentifier: "com.slopus.happy.botclip.dev.Clip")
+        let clip = XCUIApplication(bundleIdentifier: "bot.hermit.app.botclip.dev.Clip")
         clip.activate()
         let field = clip.textFields["guest.message"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
@@ -49,7 +49,7 @@ final class GuestLiveUITests: XCTestCase {
 
     @MainActor func testInviteHasNoFreeSeats() throws {
         continueAfterFailure = false
-        let clip = XCUIApplication(bundleIdentifier: "com.slopus.happy.botclip.dev.Clip")
+        let clip = XCUIApplication(bundleIdentifier: "bot.hermit.app.botclip.dev.Clip")
         clip.activate()
         let name = clip.textFields["guest.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 15))
@@ -63,7 +63,7 @@ final class GuestLiveUITests: XCTestCase {
 
     @MainActor private func joinAndChat(name: String, apiOrigin: String? = "http://127.0.0.1:17892", earlierMember: String? = nil) throws {
         continueAfterFailure = false
-        let clip = XCUIApplication(bundleIdentifier: "com.slopus.happy.botclip.dev.Clip")
+        let clip = XCUIApplication(bundleIdentifier: "bot.hermit.app.botclip.dev.Clip")
         clip.activate()
         let nameField = clip.textFields["guest.name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 15))
@@ -113,7 +113,7 @@ final class GuestLiveUITests: XCTestCase {
 
     @MainActor func testLiveClipRoundTripKeyboardAndSessionRestore() throws {
         continueAfterFailure = false
-        let clip = XCUIApplication(bundleIdentifier: "com.slopus.happy.botclip.dev.Clip")
+        let clip = XCUIApplication(bundleIdentifier: "bot.hermit.app.botclip.dev.Clip")
         clip.activate()
         XCTAssertTrue(clip.staticTexts["App Clip live demo"].waitForExistence(timeout: 30))
         let field = clip.textFields["guest.message"]

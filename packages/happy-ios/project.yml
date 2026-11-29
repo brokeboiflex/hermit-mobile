@@ -2,14 +2,18 @@
 # directory; the .xcodeproj is not committed.
 #
 # Independent UIKit iOS and AppKit macOS targets, three configurations:
-#   Debug   -> com.slopus.happy.dev      "Happy (dev)"
-#   Preview -> com.slopus.happy.preview  "Happy (preview)"
-#   Release -> com.ex3ndr.happy          "Happy"
+#   Debug   -> bot.hermit.app.dev      "Hermit (dev)"
+#   Preview -> bot.hermit.app.preview  "Hermit (preview)"
+#   Release -> bot.hermit.app          "Hermit"
+# Hermit is a fork of Happy: the targets, schemes and modules keep Happy's
+# names so upstream merges; the product, its ids and its name are Hermit's
+# (Sources/HappyCore/Environment/Brand.swift). No development team is set:
+# pass DEVELOPMENT_TEAM=<yours> to xcodebuild, or pick it in Xcode.
 # The app target compiles Sources/HappyApp itself and links the package's
 # HappyKit product, which holds everything else.
 name: Happy
 options:
-  bundleIdPrefix: com.slopus
+  bundleIdPrefix: bot.hermit
   deploymentTarget:
     iOS: "26.0"
     macOS: "14.0"
@@ -79,39 +83,34 @@ targets:
           exit 1
     settings:
       base:
-        PRODUCT_NAME: Happy
+        PRODUCT_NAME: Hermit
+        # Hermit has no hosted voice agent: Preview and Release builds pass
+        # "Require the voice agent" below with its warning.
+        HAPPY_RELEASE_WITHOUT_CALL_AGENT: "1"
         # Xcode adds the bundle keys (identifier, executable, ...) to the
         # variant's Info.plist below.
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
-        # Every variant has aps-environment "development", as the RN app's
-        # expo-notifications plugin writes it; signing for distribution
-        # replaces it with the profile's "production". Every variant
-        # opens Happy Cloud's invite links (applinks:happybases.com, whose
-        # site association lists /join only); production also has
-        # app.happy.engineering and link.happy.page.
-        #
-        # HAPPY_GOOGLE_CLIENT is the variant's own iOS OAuth client for
-        # Continue with Google (public, not a secret): the Info.plists make
-        # GIDClientID and its reversed URL scheme from it.
+        # Hermit's entitlements are empty: no push (aps-environment), no
+        # Sign in with Apple and no associated domains, so a personal
+        # Apple team can sign the app. Upstream's variants ask for all
+        # three, and name a Google client for Continue with Google
+        # (HAPPY_GOOGLE_CLIENT); Hermit has none of Happy's.
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.dev
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.dev
           INFOPLIST_FILE: App/Info-Development.plist
           CODE_SIGN_ENTITLEMENTS: App/Happy.entitlements
-          HAPPY_GOOGLE_CLIENT: 902947412706-3563t62iimaknc7lq6fdhgcgna7eff1l
         Preview:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.preview
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.preview
           INFOPLIST_FILE: App/Info-Preview.plist
           CODE_SIGN_ENTITLEMENTS: App/Happy.entitlements
-          HAPPY_GOOGLE_CLIENT: 902947412706-0s9bb1000luv6d9vkdbau31h2i69gad0
         Release:
-          PRODUCT_BUNDLE_IDENTIFIER: com.ex3ndr.happy
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app
           INFOPLIST_FILE: App/Info-Production.plist
           CODE_SIGN_ENTITLEMENTS: App/Happy-Production.entitlements
-          HAPPY_GOOGLE_CLIENT: 902947412706-3a9fl74rsj3566r0a9i2310mgeu1qd09
           CURRENT_PROJECT_VERSION: "164"
   HappyMac:
     # Genuine AppKit/macOS SDK target. No UIKit, Catalyst or iPad binary.
@@ -137,16 +136,16 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.native.mac.dev
-          INFOPLIST_KEY_CFBundleDisplayName: Happy Native (dev)
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.mac.dev
+          INFOPLIST_KEY_CFBundleDisplayName: Hermit (dev)
           HAPPY_APP_VARIANT: development
         Preview:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.native.mac.preview
-          INFOPLIST_KEY_CFBundleDisplayName: Happy Native (preview)
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.mac.preview
+          INFOPLIST_KEY_CFBundleDisplayName: Hermit (preview)
           HAPPY_APP_VARIANT: preview
         Release:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.native.mac
-          INFOPLIST_KEY_CFBundleDisplayName: Happy Native
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.mac
+          INFOPLIST_KEY_CFBundleDisplayName: Hermit
           HAPPY_APP_VARIANT: production
   HappyMacTests:
     type: bundle.unit-test
@@ -165,7 +164,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.native.mac.tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.mac.tests
         SDKROOT: macosx
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/HappyMac.app/Contents/MacOS/HappyMac"
@@ -187,7 +186,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.uikit-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.uikit-tests
   HappyUIKitTestHost:
     type: application
     platform: iOS
@@ -199,7 +198,7 @@ targets:
       base:
         PRODUCT_NAME: HappyUIKitTestHost
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.uikit-testhost
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.uikit-testhost
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: TestHost/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -223,7 +222,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.hosted-uikit-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.hosted-uikit-tests
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/HappyUIKitTestHost.app/HappyUIKitTestHost"
         BUNDLE_LOADER: "$(TEST_HOST)"
   HappyChatHarness:
@@ -246,7 +245,7 @@ targets:
       base:
         PRODUCT_NAME: HappyChatHarness
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.chat-harness
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.chat-harness
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Harness/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -264,7 +263,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.chat-ui-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.chat-ui-tests
         TEST_TARGET_NAME: HappyChatHarness
   HappyDirectUITests:
     type: bundle.ui-testing
@@ -276,7 +275,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.direct-ui-tests
+        PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.direct-ui-tests
         TEST_TARGET_NAME: Happy
 schemes:
   Happy Mac:

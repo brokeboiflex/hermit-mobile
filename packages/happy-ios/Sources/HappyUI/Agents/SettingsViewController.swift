@@ -496,6 +496,10 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
     }
 
     private func rowsFor(_ profile: Profile) -> [[SettingsRow]] {
+        SettingsIndex.offered(everyRowFor(profile))
+    }
+
+    private func everyRowFor(_ profile: Profile) -> [[SettingsRow]] {
         typealias Row = SettingsRow
         typealias Index = SettingsIndex
         let id = profile.id

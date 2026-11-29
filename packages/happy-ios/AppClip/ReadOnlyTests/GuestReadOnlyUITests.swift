@@ -4,7 +4,7 @@ import XCTest
 final class GuestReadOnlyUITests: XCTestCase {
     @MainActor func testReadOnlyClipKeepsTranscriptAndHidesComposer() {
         continueAfterFailure = false
-        let clip = XCUIApplication(bundleIdentifier: "com.slopus.happy.botclip.dev.Clip")
+        let clip = XCUIApplication(bundleIdentifier: "bot.hermit.app.botclip.dev.Clip")
         clip.activate()
         XCTAssertTrue(clip.staticTexts["App Clip live demo"].waitForExistence(timeout: 15))
         XCTAssertTrue(clip.staticTexts["Read only · You can view this conversation."].waitForExistence(timeout: 15))

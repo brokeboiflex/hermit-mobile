@@ -43,9 +43,11 @@ enum HeaderBar {
     }
 
     /// `items` in `Trailing`'s order, as `rightBarButtonItems` wants them:
-    /// the first is the outermost.
+    /// the first is the outermost. No call button in a build without
+    /// Happy's hosted voice (`Brand.offersHostedServices`).
     static func trailing(_ items: [Trailing: UIBarButtonItem]) -> [UIBarButtonItem] {
-        Trailing.allCases.compactMap { items[$0] }.reversed()
+        let voice = Brand.offersHostedServices()
+        return Trailing.allCases.compactMap { $0 == .call && !voice ? nil : items[$0] }.reversed()
     }
 
     static func searchItem(_ action: @escaping () -> Void) -> UIBarButtonItem {

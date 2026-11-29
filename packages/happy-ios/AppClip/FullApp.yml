@@ -42,14 +42,14 @@ targets:
         SKIP_INSTALL: YES
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.dev.Clip
-          HAPPY_PARENT_BUNDLE_ID: com.slopus.happy.dev
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.dev.Clip
+          HAPPY_PARENT_BUNDLE_ID: bot.hermit.app.dev
           INFOPLIST_FILE: AppClip/Info-Debug.plist
         Preview:
-          PRODUCT_BUNDLE_IDENTIFIER: com.slopus.happy.preview.Clip
-          HAPPY_PARENT_BUNDLE_ID: com.slopus.happy.preview
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.preview.Clip
+          HAPPY_PARENT_BUNDLE_ID: bot.hermit.app.preview
           INFOPLIST_FILE: AppClip/Info-Preview.plist
           CODE_SIGN_ENTITLEMENTS: AppClip/Preview-Clip.entitlements
         Release:
-          PRODUCT_BUNDLE_IDENTIFIER: com.ex3ndr.happy.Clip
-          HAPPY_PARENT_BUNDLE_ID: com.ex3ndr.happy
+          PRODUCT_BUNDLE_IDENTIFIER: bot.hermit.app.Clip
+          HAPPY_PARENT_BUNDLE_ID: bot.hermit.app

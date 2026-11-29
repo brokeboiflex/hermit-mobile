@@ -31,7 +31,7 @@ MAP = os.path.join(WORK, "map.json")
 CONNECTOR_PORT = int(os.environ.get("GYM_CONNECTOR_PORT", "24821"))
 FAKE_PORT = int(os.environ.get("GYM_FAKE_PORT", "24823"))
 SIMULATOR = os.environ.get("GYM_SIMULATOR", "Happy Perf Gym")
-BUNDLE = "com.slopus.happy.dev"
+BUNDLE = "bot.hermit.app.dev"
 FAKE_MODE = {"providerId": "fake", "modelId": "fake-stream", "effort": "low", "serviceTier": None, "permissionMode": "auto"}
 
 # The synthetic chats, by title: the long one, and the one heavy with pictures.
@@ -702,7 +702,7 @@ def processes(udid):
     rows = [line.split(None, 2) for line in table if len(line.split(None, 2)) == 3]
     launchd = next((pid for pid, _, command in rows if f"Devices/{udid}/data/var/run/launchd_bootstrap" in command), None)
     render = next((pid for pid, ppid, command in rows if ppid == launchd and command.endswith("backboardd")), None)
-    app = [pid for pid, _, command in rows if udid in command and "/Happy.app/Happy" in command]
+    app = [pid for pid, _, command in rows if udid in command and "/Hermit.app/Hermit" in command]
     return render, (app[-1] if app else None)
 
 

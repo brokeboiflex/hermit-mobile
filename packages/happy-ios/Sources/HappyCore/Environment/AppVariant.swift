@@ -13,17 +13,17 @@ public enum AppVariant: String, Sendable, CaseIterable {
 
     public var bundleIdentifier: String {
         switch self {
-        case .development: return "com.slopus.happy.dev"
-        case .preview: return "com.slopus.happy.preview"
-        case .production: return "com.ex3ndr.happy"
+        case .development: return "\(Brand.bundleIdentifier).dev"
+        case .preview: return "\(Brand.bundleIdentifier).preview"
+        case .production: return Brand.bundleIdentifier
         }
     }
 
     public var displayName: String {
         switch self {
-        case .development: return "Happy (dev)"
-        case .preview: return "Happy (preview)"
-        case .production: return "Happy"
+        case .development: return "\(Brand.name) (dev)"
+        case .preview: return "\(Brand.name) (preview)"
+        case .production: return Brand.name
         }
     }
 

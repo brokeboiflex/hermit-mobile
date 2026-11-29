@@ -1187,6 +1187,9 @@ enum CloudGoogle {
     struct Identity { let idToken: String; let nonce: String }
 
     static func signIn(presenting controller: UIViewController) async throws -> Identity {
+        // A build with no Google client (Hermit's Info.plists name none) has
+        // no Continue with Google; GoogleSignIn traps when asked without one.
+        guard Bundle.main.object(forInfoDictionaryKey: "GIDClientID") is String else { throw OAuthError.invalidResponse }
         let nonce = CloudApple.nonce()
         let idToken: String = try await withCheckedThrowingContinuation { continuation in
             GIDSignIn.sharedInstance.signIn(withPresenting: controller, hint: nil, additionalScopes: nil, nonce: nonce) { result, error in
