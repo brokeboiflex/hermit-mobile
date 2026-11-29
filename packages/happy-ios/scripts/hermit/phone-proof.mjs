@@ -1,0 +1,403 @@
+#!/usr/bin/env node
+// Proves on a simulator that the phone pairs with and steers a real Happy
+// Agent over HTTPS, and shows Settings › Devices against two linked agents
+// (Tests/HappyDirectUITests/DevicesUITests.swift is the finger; this plays
+// the computers).
+//
+//   node scripts/hermit/phone-proof.mjs up --agent <built happy-agent checkout>
+//   node scripts/hermit/phone-proof.mjs run --udid <simulator> [--shots <dir>] [--fresh]
+//   node scripts/hermit/phone-proof.mjs down [--clean]
+//
+// `up` starts, in the work folder (PROOF_WORK, default /tmp/hermit-phone-proof):
+//   - agent "studio", with `[api] public_url` set and a peer listener;
+//   - agent "workshop", linked to it as a peer;
+//   - a scripted model on the agents' gym seam (HAPPY_GYM_INFERENCE_URL):
+//     no real model, no key;
+//   - a TLS proxy in front of studio's loopback public listener, standing in
+//     for the person's own (`tailscale serve`), with a certificate from a
+//     throwaway CA that `run` adds to the simulator's trust store.
+// `run` expects the app and its UI tests built into `--dd` (default
+// .build-sim) with Xcode's own simulator signing; an unsigned build
+// (CODE_SIGNING_ALLOWED=NO) has no Keychain and can't keep a pairing.
+//
+// Everything binds 127.0.0.1. Nothing touches ~/.happy or ~/Happy: each
+// agent has its own HOME under the work folder, and `down` stops only the
+// processes `up` recorded there. The pairing code is never printed.
+
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import tls from 'node:tls';
+import { fileURLToPath } from 'node:url';
+
+const SELF = fileURLToPath(import.meta.url);
+const IOS = resolve(dirname(SELF), '../..');
+const WORK = resolve(process.env.PROOF_WORK ?? '/tmp/hermit-phone-proof');
+const PORTS = {
+    proxy: Number(process.env.PROOF_PROXY_PORT ?? 28443),
+    public: Number(process.env.PROOF_PUBLIC_PORT ?? 24882),
+    peer: Number(process.env.PROOF_PEER_PORT ?? 24880),
+    model: Number(process.env.PROOF_MODEL_PORT ?? 24890),
+};
+const ORIGIN = `https://localhost:${PORTS.proxy}`;
+const BUNDLE = 'bot.hermit.app.dev';
+/**
+ * What the scripted model answers, after quoting what it was sent:
+ * DevicesUITests tags each run's message and waits for these first and last
+ * words in the reply that quotes its tag, so an earlier run's identical
+ * answer, still in the agent's conversation, is never taken for this one's.
+ */
+const REPLY =
+    'Hello from the scripted model on this computer. This reply was written by a script, ' +
+    'not by a real model: it proves a message typed on the phone reached the agent over ' +
+    'HTTPS and that the answer streamed back, a few words at a time.';
+
+const say = (...parts) => console.log('proof:', ...parts);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const home = (which) => join(WORK, which, 'home');
+const agentFolder = (which) => join(home(which), '.happy', 'agent');
+
+function option(name, fallback) {
+    const index = process.argv.indexOf(`--${name}`);
+    return index === -1 ? fallback : process.argv[index + 1];
+}
+const flag = (name) => process.argv.includes(`--${name}`);
+
+// MARK: The helper servers (this file, run again as `_proxy` and `_model`)
+
+/** TLS on loopback, the whole byte stream piped to the agent's public listener. */
+function serveProxy() {
+    const server = tls.createServer(
+        { cert: readFileSync(join(WORK, 'ca', 'leaf.pem')), key: readFileSync(join(WORK, 'ca', 'leaf.key')), ALPNProtocols: ['http/1.1'] },
+        (client) => {
+            const upstream = net.connect({ host: '127.0.0.1', port: PORTS.public });
+            const close = () => {
+                client.destroy();
+                upstream.destroy();
+            };
+            for (const end of [client, upstream]) end.on('error', close).on('close', close);
+            client.pipe(upstream);
+            upstream.pipe(client);
+        },
+    );
+    server.on('tlsClientError', (error) => console.log(`tls client error: ${error.message}`));
+    server.listen(PORTS.proxy, '127.0.0.1', () => console.log(`tls proxy 127.0.0.1:${PORTS.proxy} -> 127.0.0.1:${PORTS.public}`));
+}
+
+/** The text of the newest user message in a gym request's context. */
+function lastUserText(body) {
+    const user = (body?.context?.messages ?? []).filter((message) => message?.role === 'user').at(-1);
+    const content = user?.content;
+    if (typeof content === 'string') return content;
+    return (Array.isArray(content) ? content : []).filter((block) => block?.type === 'text').map((block) => block.text).join(' ');
+}
+
+/** The agents' gym seam: a title for a naming request, the reply in slow pieces otherwise. */
+function serveModel() {
+    const token = readFileSync(join(WORK, 'model-token'), 'utf8').trim();
+    const server = http.createServer((request, response) => {
+        const chunks = [];
+        request.on('data', (chunk) => chunks.push(chunk));
+        request.on('end', () => {
+            if (request.headers.authorization !== `Bearer ${token}`) return response.writeHead(401).end();
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            const naming = String(body?.options?.sessionId ?? '').endsWith(':title') || (body?.context?.tools?.length ?? 0) === 0;
+            console.log(`${new Date().toISOString()} inference provider=${body.providerId} model=${body.modelId} naming=${naming}`);
+            const reply = naming
+                ? { content: [{ type: 'text', text: '<title>Phone proof</title>' }], stopReason: 'stop' }
+                : { content: [{ type: 'text', text: `You wrote "${lastUserText(body)}". ${REPLY}` }], stopReason: 'stop', textDeltaChunkSize: 12, textDeltaDelayMs: 220 };
+            response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
+        });
+    });
+    server.listen(PORTS.model, '127.0.0.1', () => console.log(`scripted model 127.0.0.1:${PORTS.model}`));
+}
+
+// MARK: Processes
+
+/** Starts a process that outlives this one, its output in the work folder's logs. */
+function start(name, command, args, { env = process.env, cwd = WORK } = {}) {
+    mkdirSync(join(WORK, 'logs'), { recursive: true });
+    mkdirSync(join(WORK, 'pids'), { recursive: true });
+    const log = openSync(join(WORK, 'logs', `${name}.log`), 'a');
+    const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', log, log] });
+    closeSync(log);
+    child.unref();
+    writeFileSync(join(WORK, 'pids', `${name}.pid`), String(child.pid));
+}
+
+/** Stops `name` if it is still the process `start` recorded, and nothing else ever. */
+function stop(name) {
+    const file = join(WORK, 'pids', `${name}.pid`);
+    if (!existsSync(file)) return;
+    const pid = Number(readFileSync(file, 'utf8'));
+    rmSync(file);
+    let command = '';
+    try {
+        command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
+    } catch {
+        return;
+    }
+    // Only this file's own helpers and the agents run from `--agent`'s checkout.
+    const agent = existsSync(join(WORK, 'agent-path')) ? readFileSync(join(WORK, 'agent-path'), 'utf8').trim() : SELF;
+    if (!command.includes(SELF) && !command.includes(agent)) return;
+    try {
+        process.kill(pid);
+    } catch {}
+}
+
+/** One request to an agent's own socket, as its desktop app would make it. */
+function api(which, method, route, body) {
+    const token = readFileSync(join(agentFolder(which), 'token'), 'utf8').trim();
+    return new Promise((done, fail) => {
+        const request = http.request(
+            { socketPath: join(agentFolder(which), 'server.sock'), method, path: route, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } },
+            (response) => {
+                const chunks = [];
+                response.on('data', (chunk) => chunks.push(chunk));
+                response.on('end', () => {
+                    const text = Buffer.concat(chunks).toString('utf8');
+                    if (response.statusCode !== 200) return fail(new Error(`${method} ${route}: ${response.statusCode} ${text.slice(0, 200)}`));
+                    done(JSON.parse(text));
+                });
+            },
+        );
+        request.on('error', fail);
+        request.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+}
+
+async function ready(which, seconds = 60) {
+    for (let waited = 0; waited < seconds * 2; waited++) {
+        try {
+            if ((await api(which, 'GET', '/v0/health')).ready) return;
+        } catch {}
+        await sleep(500);
+    }
+    throw new Error(`agent ${which} never came up; see ${join(WORK, 'logs', `agent-${which}.log`)}`);
+}
+
+function startAgent(which) {
+    const agent = readFileSync(join(WORK, 'agent-path'), 'utf8').trim();
+    const root = join(WORK, which);
+    // Nothing of the person's reaches it: no keys, no accounts, its own homes.
+    const env = {
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
+        LANG: 'en_US.UTF-8',
+        HOME: home(which),
+        HAPPY_HOME_DIR: join(home(which), '.happy'),
+        CLAUDE_CONFIG_DIR: join(WORK, 'empty', 'claude'),
+        CODEX_HOME: join(WORK, 'empty', 'codex'),
+        GROK_HOME: join(WORK, 'empty', 'grok'),
+        HAPPY_AGENT_PROJECTS_DIRECTORY: join(root, 'projects'),
+        HAPPY_AGENT_WORKSPACES_DIRECTORY: join(root, 'workspaces'),
+        GIT_CEILING_DIRECTORIES: WORK,
+        HAPPY_GYM_INFERENCE_URL: `http://127.0.0.1:${PORTS.model}/inference`,
+        HAPPY_GYM_TOKEN: readFileSync(join(WORK, 'model-token'), 'utf8').trim(),
+    };
+    start(`agent-${which}`, process.execPath, [join(agent, 'packages/happy-agent/dist/cli.js'), 'run'], { env, cwd: home(which) });
+}
+
+// MARK: up, down
+
+async function up() {
+    const agent = resolve(option('agent') ?? '');
+    if (!existsSync(join(agent, 'packages/happy-agent/dist/cli.js'))) {
+        throw new Error('--agent must be a happy-agent checkout that has been built (pnpm install && pnpm build)');
+    }
+    if (Buffer.byteLength(join(agentFolder('a'), 'server.sock')) > 100) throw new Error(`${WORK} is too long for a unix socket; set PROOF_WORK to a shorter folder`);
+    for (const folder of ['ca', 'logs', 'pids', 'empty/claude', 'empty/codex', 'empty/grok', 'a/home/Happy/Config', 'b/home/Happy/Config']) {
+        mkdirSync(join(WORK, folder), { recursive: true });
+    }
+    writeFileSync(join(WORK, 'agent-path'), agent);
+    if (!existsSync(join(WORK, 'model-token'))) writeFileSync(join(WORK, 'model-token'), randomBytes(24).toString('hex'), { mode: 0o600 });
+
+    const ca = join(WORK, 'ca');
+    if (!existsSync(join(ca, 'leaf.pem'))) {
+        const openssl = (...args) => execFileSync('openssl', args, { cwd: ca, stdio: 'ignore' });
+        openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem', '-days', '30', '-sha256',
+            '-subj', '/CN=Hermit Phone Proof Throwaway CA', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign');
+        openssl('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'leaf.key', '-out', 'leaf.csr', '-subj', '/CN=localhost');
+        writeFileSync(join(ca, 'leaf.ext'), 'subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n');
+        openssl('x509', '-req', '-in', 'leaf.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-out', 'leaf.pem', '-days', '30', '-sha256', '-extfile', 'leaf.ext');
+    }
+
+    // The link between the two: studio listens on loopback, workshop dials it.
+    const peerToken = randomBytes(32).toString('base64url');
+    writeFileSync(join(home('a'), 'Happy/Config/happy.toml'), `[defaults]
+permission_mode = "full_access"
+
+[node]
+name = "Studio Mac"
+
+[api]
+public_url = "${ORIGIN}"
+public_port = ${PORTS.public}
+
+[providers]
+default_enable = false
+
+[peer_messaging]
+enabled = true
+node_id = "studio"
+listen = true
+host = "127.0.0.1"
+port = ${PORTS.peer}
+
+[peer_messaging.peers.workshop]
+role = "accept"
+token = "${peerToken}"
+`);
+    writeFileSync(join(home('b'), 'Happy/Config/happy.toml'), `[defaults]
+permission_mode = "full_access"
+
+[node]
+name = "Workshop Mac"
+
+[providers]
+default_enable = false
+
+[peer_messaging]
+enabled = true
+node_id = "workshop"
+listen = false
+
+[peer_messaging.peers.studio]
+role = "connect"
+url = "ws://127.0.0.1:${PORTS.peer}"
+token = "${peerToken}"
+`);
+
+    await down();
+    start('model', process.execPath, [SELF, '_model']);
+    start('proxy', process.execPath, [SELF, '_proxy']);
+    startAgent('a');
+    await ready('a');
+    // Only the scripted model's account is on: it is what a message runs on.
+    await api('a', 'PATCH', '/v0/config', { providers: { gym: { enabled: true } } });
+    startAgent('b');
+    await ready('b');
+    for (let waited = 0; ; waited++) {
+        const linked = (await api('a', 'GET', '/v0/mesh/nodes')).nodes.find((node) => node.nodeId === 'workshop');
+        if (linked?.online && linked.record) break;
+        if (waited > 60) throw new Error('the two agents never linked');
+        await sleep(500);
+    }
+    say(`studio is at ${ORIGIN} with workshop linked; the CA is ${join(ca, 'ca.pem')}`);
+}
+
+async function down() {
+    for (const name of ['agent-b', 'agent-a', 'proxy', 'model']) stop(name);
+    await sleep(500);
+    if (flag('clean')) rmSync(WORK, { recursive: true, force: true });
+}
+
+// MARK: run
+
+/** The computer's side of a pairing: its code opened on the phone, then its own confirmation. */
+async function pair(udid) {
+    const pairing = (await api('a', 'POST', '/v0/mobile-connector/pairing')).mobileConnector.pairing;
+    if (!pairing?.qr) throw new Error(`no pairing code: ${pairing?.error ?? 'the connector is off'}`);
+    execFileSync('xcrun', ['simctl', 'openurl', udid, pairing.qr]);
+    for (let waited = 0; ; waited++) {
+        const now = (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.pairing;
+        if (now?.id !== pairing.id || !['waiting', 'verifying'].includes(now.status)) throw new Error(`the pairing ended as ${now?.status}`);
+        if (now.mobileConfirmed) {
+            say(`the phone confirmed; the computer's emoji are ${now.emoji.join(' ')}`);
+            break;
+        }
+        if (waited > 600) throw new Error('the phone never confirmed the emoji');
+        await sleep(300);
+    }
+    // Long enough for the phone's "waiting for the computer" to be seen.
+    await sleep(2500);
+    const done = (await api('a', 'POST', '/v0/mobile-connector/pairing/confirm', { pairingId: pairing.id })).mobileConnector;
+    say(`pairing ${done.pairing.status}; paired phones: ${done.devices.map((device) => device.name).join(', ')}`);
+}
+
+async function run() {
+    const udid = option('udid');
+    if (!udid) throw new Error('--udid <simulator> is required');
+    const dd = resolve(IOS, option('dd', '.build-sim'));
+    const shots = resolve(option('shots', join(WORK, 'shots')));
+    mkdirSync(shots, { recursive: true });
+    await ready('a', 5);
+    await ready('b', 5);
+    const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+    // Booted without Simulator.app: nothing comes on screen.
+    try {
+        simctl('boot', udid);
+    } catch {}
+    simctl('bootstatus', udid);
+    if (flag('fresh')) {
+        // No pairing left on either side, so the run begins at the first
+        // screen: the app and its data, the simulator's Keychain (a
+        // pairing's credentials outlive the app there), the agent's phones.
+        // The agents themselves are not reset: their conversations keep
+        // every earlier run's messages, as a person's own would.
+        try {
+            simctl('uninstall', udid, BUNDLE);
+        } catch {}
+        simctl('keychain', udid, 'reset');
+        simctl('install', udid, join(dd, 'Build/Products/Debug-iphonesimulator/Hermit.app'));
+        for (const device of (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
+            await api('a', 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
+        }
+    }
+    simctl('keychain', udid, 'add-root-cert', join(WORK, 'ca', 'ca.pem'));
+    // Pairing first: the Devices test then finds its computer already there.
+    for (const test of ['testPairingHomeAndChat', 'testDevices']) await runTest(test, { udid, dd, shots, simctl });
+    say(`passed; screens in ${shots}`);
+}
+
+/** One UI test, the computer's side played as its lines ask. */
+async function runTest(test, { udid, dd, shots, simctl }) {
+    const result = join(WORK, `${test}.xcresult`);
+    rmSync(result, { recursive: true, force: true });
+    const xcodebuild = spawn('xcodebuild', ['test-without-building', '-project', 'Happy.xcodeproj', '-scheme', 'HappyDirectUI',
+        '-destination', `platform=iOS Simulator,id=${udid}`, '-derivedDataPath', dd, '-resultBundlePath', result,
+        // The tests read English, whatever language the simulator speaks.
+        '-testLanguage', 'en', '-testRegion', 'US', `-only-testing:HappyDirectUITests/DevicesUITests/${test}`],
+        { cwd: IOS, env: { ...process.env, TEST_RUNNER_HERMIT_PROOF_SHOTS: shots }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const closed = new Promise((done) => xcodebuild.on('close', done));
+    const log = openSync(join(WORK, 'logs', `${test}.log`), 'w');
+    let failed = false;
+    const fail = (error) => {
+        failed = true;
+        say(`FAILED ${error.message}`);
+    };
+    xcodebuild.stderr.on('data', (chunk) => writeFileSync(log, chunk));
+    for await (const line of createInterface({ input: xcodebuild.stdout })) {
+        writeFileSync(log, `${line}\n`);
+        if (line.includes('HERMIT_STEP pair')) pair(udid).catch(fail);
+        else if (line.includes('HERMIT_STEP linked-stop')) {
+            stop('agent-b');
+            say('stopped the linked agent');
+        } else if (line.includes('HERMIT_STEP linked-start')) {
+            startAgent('b');
+            say('started the linked agent');
+        } else if (line.includes('HERMIT_SHOT ')) {
+            const name = line.split('HERMIT_SHOT ')[1].trim();
+            simctl('io', udid, 'screenshot', join(shots, `${name}.png`));
+            say(`saved ${join(shots, `${name}.png`)}`);
+        } else if (line.includes('HERMIT_NOTE ')) say(line.split('HERMIT_NOTE ')[1].trim());
+        else if (/^Test Case .* (passed|failed)|error:|\*\* TEST/.test(line)) say(line.trim());
+    }
+    const status = await closed;
+    closeSync(log);
+    if (status !== 0 || failed) throw new Error(`${test} failed (xcodebuild ${status}); see ${join(WORK, 'logs', `${test}.log`)}`);
+}
+
+const commands = { up, down, run, _proxy: serveProxy, _model: serveModel };
+const command = commands[process.argv[2]];
+if (!command) {
+    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | down [--clean]');
+    process.exit(2);
+}
+Promise.resolve(command()).catch((error) => {
+    console.error(`proof: ${error.message}`);
+    process.exit(1);
+});

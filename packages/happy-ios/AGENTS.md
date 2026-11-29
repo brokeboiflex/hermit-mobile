@@ -144,6 +144,15 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   `Strings.PairingFailures`): for a code with an HTTPS address, a
   certificate the phone doesn't trust, a name it can't find and a port
   nothing answers on; and a connection the Keychain wouldn't keep.
+- **The proof runs headless.** `node scripts/hermit/phone-proof.mjs up
+  --agent <built happy-agent checkout>` starts two throwaway agents linked
+  as peers, a scripted model on their gym seam and a TLS proxy with a
+  throwaway CA, all on 127.0.0.1 under `/tmp/hermit-phone-proof`; `run
+  --udid <simulator> --fresh --shots <dir>` trusts the CA in the simulator
+  and plays the computer's side for `DevicesUITests` (pairing with the
+  emoji check, home, a chat with a streamed answer, Devices online,
+  offline, Wake, online again); `down --clean` stops and removes it. The
+  simulator is booted by `simctl`, never Simulator.app.
 
 ## Rules
 
