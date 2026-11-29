@@ -172,8 +172,8 @@ private actor FeedComputer: AgentTransport {
     private func close(_ matching: (JSONValue) -> Bool) -> [JSONValue] {
         var closed: [JSONValue] = []
         let now = Date().timeIntervalSince1970 * 1000
-        for index in items.indices where items[index]["seenAt"] == .null && matching(items[index]) {
-            guard case .object(var object) = items[index] else { continue }
+        for index in items.indices where items[index]["seenAt"] == .null {
+            guard matching(items[index]), case .object(var object) = items[index] else { continue }
             counter += 1
             object["seenAt"] = .number(now)
             object["version"] = .string(Self.uuid(now, 100 + counter))
