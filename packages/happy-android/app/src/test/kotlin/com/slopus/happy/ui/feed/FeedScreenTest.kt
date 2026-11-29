@@ -181,7 +181,7 @@ class FeedScreenTest {
     @Test
     fun itSaysWhyThereIsNothingToShow() {
         show(state = FeedLibrary.State(available = false, loaded = true))
-        rule.onNodeWithText("This Happy Agent doesn’t track activity yet. Update it to see activity here.").assertExists()
+        rule.onNodeWithText("This Hermit Agent doesn’t track activity yet. Update it to see activity here.").assertExists()
     }
 
     @Test

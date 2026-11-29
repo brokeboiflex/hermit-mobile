@@ -25,9 +25,9 @@
     <string name="files_truncated">顯示 %2$s 個已變更檔案中的 %1$s 個。在電腦上開啟工作區以查看完整清單。</string>
     <string name="files_counts_approximate">此工作區的變更計數為近似值。</string>
     <string name="files_conflicted">此工作區有未解決的合併衝突。</string>
-    <string name="files_changes_failed">無法從 Happy Agent 載入變更。</string>
+    <string name="files_changes_failed">無法從 Hermit Agent 載入變更。</string>
     <string name="files_file_failed">無法載入此檔案。請重新載入變更後重試。</string>
-    <string name="files_update_agent">在電腦上更新 Happy Agent 才能查看此工作階段的變更。</string>
+    <string name="files_update_agent">在電腦上更新 Hermit Agent 才能查看此工作階段的變更。</string>
     <string name="files_no_comparison">此工作區無法與 origin/main 進行比較。</string>
     <string name="files_no_details">此比較沒有可用的檔案詳細資料。</string>
     <string name="link_status_updating">同步中…</string>

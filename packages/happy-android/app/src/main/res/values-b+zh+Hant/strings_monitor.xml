@@ -8,7 +8,7 @@
     <string name="monitor_live">即時</string>
     <string name="monitor_reconnecting">正在重新連線 · 顯示上次取樣</string>
     <string name="monitor_missing">此系統監視器已無法使用。</string>
-    <string name="monitor_unsupported">此Happy Agent尚不支援系統監視器。</string>
+    <string name="monitor_unsupported">此Hermit Agent尚不支援系統監視器。</string>
     <string name="monitor_short_loading">正在連線…</string>
     <string name="monitor_short_reconnecting">正在重新連線</string>
     <string name="monitor_short_missing">無法使用</string>

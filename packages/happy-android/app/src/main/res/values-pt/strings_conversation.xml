@@ -28,8 +28,8 @@
     <string name="conversation_compacted">Conversa compactada</string>
     <string name="conversation_compaction_failed">Falha ao compactar</string>
     <string name="conversation_artifact">Artefato</string>
-    <string name="conversation_artifact_unavailable">Abra-o no Happy Agent no seu computador.</string>
-    <string name="conversation_file_unavailable">Os arquivos abrem no Happy Agent no seu computador.</string>
+    <string name="conversation_artifact_unavailable">Abra-o no Hermit Agent no seu computador.</string>
+    <string name="conversation_file_unavailable">Os arquivos abrem no Hermit Agent no seu computador.</string>
     <string name="conversation_picture">Imagem</string>
     <string name="conversation_picture_failed">Não foi possível carregar esta imagem.</string>
     <string name="conversation_permission">Pedido de permissão</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">Responder de novo</string>
     <string name="conversation_secret_kept">Salvo como %1$s. Para responder de novo não é preciso digitar outra vez.</string>
     <string name="conversation_secret_answer_failed">O segredo foi salvo, mas a resposta não chegou. Tente de novo.</string>
-    <string name="conversation_secret_malformed">Este pedido não diz o que precisa, então não há nada para preencher. Responda no Happy Agent no seu computador.</string>
-    <string name="conversation_secret_unavailable">Isto pede um segredo. Responda no Happy Agent no seu computador.</string>
+    <string name="conversation_secret_malformed">Este pedido não diz o que precisa, então não há nada para preencher. Responda no Hermit Agent no seu computador.</string>
+    <string name="conversation_secret_unavailable">Isto pede um segredo. Responda no Hermit Agent no seu computador.</string>
     <string name="conversation_older_failed">Não foi possível carregar as mensagens anteriores.</string>
     <string name="conversation_load_failed">Não foi possível carregar esta conversa</string>
     <string name="conversation_close">Fechar</string>

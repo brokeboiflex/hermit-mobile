@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">表单打开后此密钥已被更改。请检查后再次保存。</string>
     <string name="genui_secret_exists">已存在同名密钥。现在保存将修改它。</string>
     <string name="genui_secret_refused">电脑拒绝了此表单。请检查名称和值。</string>
-    <string name="genui_secret_unavailable">这台电脑无法从此处保存密钥。请更新其上的 Happy Agent。</string>
+    <string name="genui_secret_unavailable">这台电脑无法从此处保存密钥。请更新其上的 Hermit Agent。</string>
     <string name="genui_secret_conflict">无法保存：提出请求的智能体已归档，或此密钥无法在此修改。</string>
     <string name="genui_secret_failed">无法保存密钥。请重试。</string>
     <string name="genui_secret_added">已添加 %1$s</string>

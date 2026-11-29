@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">Секрет изменился, пока была открыта форма. Проверьте его и сохраните ещё раз.</string>
     <string name="genui_secret_exists">Секрет с таким именем уже есть. Сохранение изменит его.</string>
     <string name="genui_secret_refused">Компьютер отклонил форму. Проверьте имена и значения.</string>
-    <string name="genui_secret_unavailable">Этот компьютер не может сохранять секреты отсюда. Обновите на нём Happy Agent.</string>
+    <string name="genui_secret_unavailable">Этот компьютер не может сохранять секреты отсюда. Обновите на нём Hermit Agent.</string>
     <string name="genui_secret_conflict">Не удалось сохранить: агент, который просил, в архиве, или этот секрет здесь изменить нельзя.</string>
     <string name="genui_secret_failed">Не удалось сохранить секрет. Попробуйте ещё раз.</string>
     <string name="genui_secret_added">Секрет %1$s добавлен</string>

@@ -34,11 +34,11 @@
     <string name="team_server_profile_required">このサーバーを引き続き使うには名前を追加してください。</string>
     <string name="team_server_add_name">名前を追加</string>
     <string name="happy_link_unknown_title">リンクを開けません</string>
-    <string name="happy_link_unknown_server">このリンクは、接続していない Happy サーバーのものです。</string>
-    <string name="team_server_code_invalid">このサーバーコードは使用できません。コンピューターの Happy に表示されたコードをもう一度スキャンしてください。</string>
+    <string name="happy_link_unknown_server">このリンクは、接続していない Hermit サーバーのものです。</string>
+    <string name="team_server_code_invalid">このサーバーコードは使用できません。コンピューターの Hermit に表示されたコードをもう一度スキャンしてください。</string>
     <string name="team_server_error_wrong_server">このコードは、指しているサーバーと一致しません。</string>
-    <string name="team_server_code_path">このサーバーは Web アドレスのパスの下に設定されているため、Android 版 Happy はまだ接続できません。</string>
-    <string name="team_server_code_scan_only">サーバーコードはスキャンしたときだけ使えます。コンピューターの Happy に表示されたコードをスキャンしてください。</string>
+    <string name="team_server_code_path">このサーバーは Web アドレスのパスの下に設定されているため、Android 版 Hermit はまだ接続できません。</string>
+    <string name="team_server_code_scan_only">サーバーコードはスキャンしたときだけ使えます。コンピューターの Hermit に表示されたコードをスキャンしてください。</string>
     <string name="team_server_error_cross_origin">このサーバーのサインイン設定ではサインイン情報が別のサイトに送られるため、使用できません。</string>
     <string name="team_server_error_wrong_audience">このサインインは別のサーバー用です。</string>
     <string name="share_link_copy_task">タスクへのリンクをコピー</string>

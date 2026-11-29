@@ -96,10 +96,10 @@ class LinkComputerLayoutTest {
         assertDp("scan button 12 below the content", content.bottom + 12.dp, primary.top)
         rule.onNode(hasText("Scan QR code") and hasClickAction()).assertIsNotEnabled()
 
-        val installBox = rule.onNode(hasText("Install Happy on your computer") and hasClickAction(), useUnmergedTree = false)
+        val installBox = rule.onNode(hasText("Install Hermit on your computer") and hasClickAction(), useUnmergedTree = false)
         installBox.assertIsOff().performClick().assertIsOn()
         rule.onNode(hasText("Scan QR code") and hasClickAction()).assertIsNotEnabled()
-        rule.onNode(hasText("Open Happy and choose Link\u00A0Mobile\u00A0App") and hasClickAction()).performClick()
+        rule.onNode(hasText("Open Hermit and choose Link\u00A0Mobile\u00A0App") and hasClickAction()).performClick()
         rule.onNode(hasText("Scan QR code") and hasClickAction()).assertIsEnabled().performClick()
         assertEquals(1, scans)
         assertEquals(setOf(LinkChecklistStep.Install, LinkChecklistStep.Open), ticked)
@@ -244,7 +244,7 @@ class LinkComputerLayoutTest {
         }
         rule.onNode(hasText("Link Your Computer") and isHeading()).assertExists()
         rule.onNode(hasContentDescription("Settings") and hasRole(Role.Button)).assertExists()
-        rule.onNode(hasText("Install Happy on your computer") and hasRole(Role.Checkbox)).assertIsOff()
+        rule.onNode(hasText("Install Hermit on your computer") and hasRole(Role.Checkbox)).assertIsOff()
         rule.onAllNodes(hasContentDescription("Get help") and hasRole(Role.Button)).assertCountEquals(1)
         error = "Couldn’t link. Scan the code again."
         rule.onNode(hasText("Couldn’t link. Scan the code again.") and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite), useUnmergedTree = true)

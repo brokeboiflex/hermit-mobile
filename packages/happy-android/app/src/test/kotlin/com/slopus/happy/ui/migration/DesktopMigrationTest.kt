@@ -249,14 +249,14 @@ class DesktopMigrationTest {
             assertDp("$name centred", (PHONE_WIDTH / 2f).dp, (box.left + box.right) / 2)
         }
         // The diagram and the server's section that opened in place are gone (iOS e601c6dc1).
-        rule.onNodeWithText("Running Happy on a server?").assertDoesNotExist()
+        rule.onNodeWithText("Running Hermit on a server?").assertDoesNotExist()
         rule.onNodeWithText("Current connection", substring = true).assertDoesNotExist()
         rule.assertActionsLabelled()
         shot("w25-screen-desktop-light")
 
         rule.node(DesktopMigrationTags.SCAN).performClick()
         rule.node(DesktopMigrationTags.LEARN_MORE).performClick()
-        rule.onNodeWithContentDescription("Download from happy.engineering").performClick()
+        rule.onNodeWithContentDescription("Download from hermit.bot").performClick()
         rule.node(HeaderTags.LEFT).performClick()
         assertEquals(listOf("scan", "learn", "site", "back"), taps)
     }

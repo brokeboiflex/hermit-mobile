@@ -51,6 +51,6 @@ class SurfaceElsewhereTest {
     @Test
     fun aSurfaceTheComputerDoesntKnowSaysSo() {
         rule.setHappyContent { SurfaceMissing("Plan", loading = false, onBack = {}) }
-        rule.onNodeWithText("This isn’t here. It may belong to a Happy Agent this one can’t reach.").assertExists()
+        rule.onNodeWithText("This isn’t here. It may belong to a Hermit Agent this one can’t reach.").assertExists()
     }
 }

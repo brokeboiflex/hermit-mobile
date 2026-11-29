@@ -218,7 +218,7 @@ class GenUiSecretFormTest {
         values()[0].performTextInput("a")
         values()[1].performTextInput("b")
         rule.node(GenUiSecretTags.SAVE).performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("This computer can’t save secrets from here. Update Happy Agent on it.").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("This computer can’t save secrets from here. Update Hermit Agent on it.").fetchSemanticsNodes().isNotEmpty() }
         rule.node(GenUiSecretTags.SAVE).assertIsNotEnabled()
         rule.node(GenUiSecretTags.CANCEL).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(GenUiSecretTags.SHEET).fetchSemanticsNodes().isEmpty() }

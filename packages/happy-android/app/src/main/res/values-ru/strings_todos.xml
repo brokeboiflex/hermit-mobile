@@ -3,7 +3,7 @@
     <string name="todo_create_failed">Не удалось создать. %1$s</string>
     <string name="todo_empty">Здесь пока ничего нет. Что нужно сделать?</string>
     <string name="todo_loading">Загрузка дел…</string>
-    <string name="todo_missing">Этого списка дел здесь нет. Возможно, он принадлежит Happy Agent, недоступному этому агенту.</string>
+    <string name="todo_missing">Этого списка дел здесь нет. Возможно, он принадлежит Hermit Agent, недоступному этому агенту.</string>
     <string name="todo_show_completed">Показать выполненные: %1$d</string>
     <string name="todo_hide_completed">Скрыть выполненные: %1$d</string>
     <string name="todo_completed">Выполненные дела</string>
@@ -40,10 +40,10 @@
     <string name="todo_new_document">Новый документ</string>
     <string name="todo_no_lists">Списков дел пока нет. Нажмите +, чтобы создать список.</string>
     <string name="todo_loading_lists">Загрузка списков дел…</string>
-    <string name="todo_unsupported">Этот Happy Agent не поддерживает списки дел.</string>
+    <string name="todo_unsupported">Этот Hermit Agent не поддерживает списки дел.</string>
     <string name="surface_lists_documents">Документы</string>
     <string name="surface_lists_todos">Задачи</string>
     <string name="document_lists_empty">Документов пока нет. Нажмите +, чтобы создать документ.</string>
     <string name="document_lists_loading">Загрузка документов…</string>
-    <string name="document_lists_unsupported">Этот Happy Agent не поддерживает документы.</string>
+    <string name="document_lists_unsupported">Этот Hermit Agent не поддерживает документы.</string>
 </resources>

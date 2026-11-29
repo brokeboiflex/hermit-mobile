@@ -3,7 +3,7 @@
 <resources>
     <string name="conversation_models_not_configured">Models no configurats</string>
     <string name="conversation_model_hidden_account">Compte ocult. Continua funcionant; només es manté fora de les llistes.</string>
-    <string name="conversation_model_account_removed">El compte %1$s ja no està configurat en aquest Happy Agent.</string>
+    <string name="conversation_model_account_removed">El compte %1$s ja no està configurat en aquest Hermit Agent.</string>
     <string name="conversation_model_account_off">El compte %1$s està desactivat, així que no s’hi envia res.</string>
     <string name="conversation_model_chip">Model: %1$s</string>
     <string name="conversation_effort_chip">Esforç: %1$s</string>

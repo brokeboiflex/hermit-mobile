@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">Ten sekret zmienił się od otwarcia formularza. Sprawdź go i zapisz ponownie.</string>
     <string name="genui_secret_exists">Sekret o tej nazwie już istnieje. Zapisanie teraz go zmieni.</string>
     <string name="genui_secret_refused">Komputer odrzucił ten formularz. Sprawdź nazwy i wartości.</string>
-    <string name="genui_secret_unavailable">Ten komputer nie może zapisywać sekretów z tego miejsca. Zaktualizuj na nim Happy Agent.</string>
+    <string name="genui_secret_unavailable">Ten komputer nie może zapisywać sekretów z tego miejsca. Zaktualizuj na nim Hermit Agent.</string>
     <string name="genui_secret_conflict">Nie udało się zapisać: agent, który prosił, jest zarchiwizowany albo tego sekretu nie można tu zmienić.</string>
     <string name="genui_secret_failed">Nie udało się zapisać sekretu. Spróbuj ponownie.</string>
     <string name="genui_secret_added">Dodano %1$s</string>

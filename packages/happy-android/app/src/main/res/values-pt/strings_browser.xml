@@ -9,9 +9,9 @@
     <string name="browser_problem_offline_title">Você está offline</string>
     <string name="browser_problem_offline_message">Este telefone não está conectado à internet. As páginas abrem quando estiver.</string>
     <string name="browser_problem_unreachable_title">Não foi possível alcançar %1$s</string>
-    <string name="browser_problem_unreachable_message">As páginas abrem através de %1$s, e ele não está respondendo. Verifique se está ligado e com o Happy em execução.</string>
+    <string name="browser_problem_unreachable_message">As páginas abrem através de %1$s, e ele não está respondendo. Verifique se está ligado e com o Hermit em execução.</string>
     <string name="browser_problem_unavailable_title">Não é possível abrir esta página</string>
-    <string name="browser_problem_unavailable_message">As páginas abrem através de um computador com o Happy Agent, e não há conexão para abrir esta.</string>
+    <string name="browser_problem_unavailable_message">As páginas abrem através de um computador com o Hermit Agent, e não há conexão para abrir esta.</string>
     <string name="browser_problem_live_unavailable_title">O computador desta página não está disponível</string>
     <string name="browser_problem_live_unavailable_message">Esta página é executada no computador onde trabalha o agente que a compartilhou. Esse computador não está disponível agora, ou a página não é mais compartilhada.</string>
     <string name="browser_problem_compute_disconnected_title">Computador desconectado</string>

@@ -8,13 +8,13 @@
     <string name="conversation_jump_to_latest">跳到最新</string>
     <string name="conversation_jump_working">工作中</string>
     <string name="surface_join_failed">无法加入“%1$s”</string>
-    <string name="surface_missing">这里没有它。它可能属于这个 Happy Agent 无法访问的另一个 Happy Agent。</string>
+    <string name="surface_missing">这里没有它。它可能属于这个 Hermit Agent 无法访问的另一个 Hermit Agent。</string>
     <string name="document_untitled">无标题</string>
     <string name="document_saved">已保存</string>
     <string name="document_saving">正在保存…</string>
     <string name="document_waiting">等待同步</string>
     <string name="document_unavailable">无法打开此文档。</string>
-    <string name="document_markdown_only">编辑此文档需要更新版本的 Happy Agent。</string>
+    <string name="document_markdown_only">编辑此文档需要更新版本的 Hermit Agent。</string>
     <string name="document_gone">此文档已不存在。</string>
     <string name="document_refused">代理没有接受一项更改，因此已重新读取此文档。</string>
     <string name="document_rename_title">重命名文档</string>
@@ -40,7 +40,7 @@
     <string name="document_task_not_done">未完成</string>
     <string name="document_picture">图片</string>
     <string name="document_table">表格</string>
-    <string name="document_unsupported">Happy 无法在此显示的内容</string>
+    <string name="document_unsupported">Hermit 无法在此显示的内容</string>
     <string name="document_someone">某人</string>
     <string name="document_history">历史记录</string>
     <string name="document_history_empty">暂无更改</string>

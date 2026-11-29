@@ -8,7 +8,7 @@
     <string name="monitor_live">В реальном времени</string>
     <string name="monitor_reconnecting">Переподключение · показаны последние данные</string>
     <string name="monitor_missing">Этот системный монитор больше недоступен.</string>
-    <string name="monitor_unsupported">Этот Happy Agent пока не поддерживает системный монитор.</string>
+    <string name="monitor_unsupported">Этот Hermit Agent пока не поддерживает системный монитор.</string>
     <string name="monitor_short_loading">Подключение…</string>
     <string name="monitor_short_reconnecting">Переподключение</string>
     <string name="monitor_short_missing">Недоступно</string>

@@ -28,8 +28,8 @@
     <string name="conversation_compacted">Conversación compactada</string>
     <string name="conversation_compaction_failed">No se pudo compactar</string>
     <string name="conversation_artifact">Artefacto</string>
-    <string name="conversation_artifact_unavailable">Ábrelo en Happy Agent en tu ordenador.</string>
-    <string name="conversation_file_unavailable">Los archivos se abren en Happy Agent en tu ordenador.</string>
+    <string name="conversation_artifact_unavailable">Ábrelo en Hermit Agent en tu ordenador.</string>
+    <string name="conversation_file_unavailable">Los archivos se abren en Hermit Agent en tu ordenador.</string>
     <string name="conversation_picture">Imagen</string>
     <string name="conversation_picture_failed">No se pudo cargar esta imagen.</string>
     <string name="conversation_permission">Solicitud de permiso</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">Responder de nuevo</string>
     <string name="conversation_secret_kept">Guardado como %1$s. Para responder de nuevo no hace falta volver a escribirlo.</string>
     <string name="conversation_secret_answer_failed">El secreto se guardó, pero la respuesta no llegó. Inténtalo de nuevo.</string>
-    <string name="conversation_secret_malformed">Esta solicitud no indica lo que necesita, así que no hay nada que rellenar. Respóndela en Happy Agent en tu ordenador.</string>
-    <string name="conversation_secret_unavailable">Esto pide un secreto. Respóndelo en Happy Agent en tu ordenador.</string>
+    <string name="conversation_secret_malformed">Esta solicitud no indica lo que necesita, así que no hay nada que rellenar. Respóndela en Hermit Agent en tu ordenador.</string>
+    <string name="conversation_secret_unavailable">Esto pide un secreto. Respóndelo en Hermit Agent en tu ordenador.</string>
     <string name="conversation_older_failed">No se pudieron cargar los mensajes anteriores.</string>
     <string name="conversation_load_failed">No se pudo cargar esta conversación</string>
     <string name="conversation_close">Cerrar</string>

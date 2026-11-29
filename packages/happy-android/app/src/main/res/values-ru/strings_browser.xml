@@ -9,9 +9,9 @@
     <string name="browser_problem_offline_title">Нет подключения к интернету</string>
     <string name="browser_problem_offline_message">Этот телефон не подключён к интернету. Страницы откроются, когда подключение появится.</string>
     <string name="browser_problem_unreachable_title">Не удаётся связаться с %1$s</string>
-    <string name="browser_problem_unreachable_message">Страницы открываются через %1$s, но он не отвечает. Убедитесь, что он не спит и на нём запущен Happy.</string>
+    <string name="browser_problem_unreachable_message">Страницы открываются через %1$s, но он не отвечает. Убедитесь, что он не спит и на нём запущен Hermit.</string>
     <string name="browser_problem_unavailable_title">Не удаётся открыть страницу</string>
-    <string name="browser_problem_unavailable_message">Страницы открываются через компьютер с Happy Agent, а подключения, через которое можно открыть эту, нет.</string>
+    <string name="browser_problem_unavailable_message">Страницы открываются через компьютер с Hermit Agent, а подключения, через которое можно открыть эту, нет.</string>
     <string name="browser_problem_live_unavailable_title">Компьютер этой страницы недоступен</string>
     <string name="browser_problem_live_unavailable_message">Эта страница работает на компьютере, где работает агент, который ею поделился. Сейчас этот компьютер недоступен, или страница больше не опубликована.</string>
     <string name="browser_problem_compute_disconnected_title">Компьютер отключён</string>

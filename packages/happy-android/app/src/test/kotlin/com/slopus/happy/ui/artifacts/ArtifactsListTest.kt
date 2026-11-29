@@ -215,7 +215,7 @@ class ArtifactsListTest {
         rule.onNodeWithText("Loading artifacts...").assertExists()
         for ((next, words) in listOf(
             ArtifactCatalogFeed.State(loaded = true) to "No artifacts yet. Ask an agent to make one.",
-            ArtifactCatalogFeed.State(loaded = true, unsupported = true) to "This Happy Agent doesn’t keep artifacts.",
+            ArtifactCatalogFeed.State(loaded = true, unsupported = true) to "This Hermit Agent doesn’t keep artifacts.",
             ArtifactCatalogFeed.State(loaded = true, error = Problem.Said("offline")) to "Artifacts couldn’t be loaded. Check that your computer is on.",
         )) {
             state = next

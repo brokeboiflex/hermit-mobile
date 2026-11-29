@@ -5,9 +5,12 @@
 //
 // It rewrites the product's name in
 //   - the VALUES (never the keys) of every language in
-//     packages/happy-i18n/translations, and
+//     packages/happy-i18n/translations,
 //   - the string literals (never code or comments) of the iOS app's copy
-//     files and of the tests that repeat them, listed in COPY below,
+//     files and of the tests that repeat them, listed in COPY below, and
+//   - the Android app's own words: the text (never a name, an attribute or
+//     a comment) of every string in its res/values*/strings_<area>.xml, and
+//     the string literals of the files in ANDROID_COPY,
 // then runs the repository's own generators for the Swift catalogs, the
 // Android resources and their test vectors, which the shared catalog test
 // (packages/happy-i18n/catalogs.test.mjs) holds to the JSON.
@@ -23,8 +26,8 @@
 //   - "Happy Cloud" and "Happy CLI": Happy's own hosted cloud, and Happy's
 //     command-line client with its relay. Hermit is neither.
 //   - copy that only describes Happy's hosted services, which Hermit hides
-//     (HOSTED_KEYS, HOSTED_FILES): voice and its subscription, Happy Cloud,
-//     the move off Happy's relay.
+//     (HOSTED_KEYS, HOSTED_FILES, ANDROID_HOSTED): voice and its
+//     subscription, Happy Cloud, the move off Happy's relay.
 //   - anything that isn't prose: `happy://` links, `X-Happy-Client`, key
 //     derivation labels, Keychain and settings names, module names.
 
@@ -90,15 +93,16 @@ const SENTENCES = [
 
 /**
  * The product's name and its site, wherever prose names them: a word of its
- * own, not part of an identifier, a header or an address. The text is
- * source (JSON or Swift), so a letter right after a backslash is an escape
- * (`\nHappy`), not the start of a longer word.
+ * own, not part of an identifier, a header, an address or a link's scheme
+ * (`Happy://`, however it is cased). The text is source (JSON, Swift,
+ * Kotlin or an Android resource), so a letter right after a backslash is an
+ * escape (`\nHappy`), not the start of a longer word.
  */
 function rebrand(text) {
     const starts = String.raw`(?<![-./]|(?<!\\)\w)`;
     return text
         .replace(new RegExp(starts + String.raw`Happy Coder(?![-\w])`, 'g'), NAME)
-        .replace(new RegExp(starts + String.raw`Happy(?![-\w])(?! (?:Cloud|CLI)(?!\w))`, 'g'), NAME)
+        .replace(new RegExp(starts + String.raw`Happy(?![-\w]|:\/\/)(?! (?:Cloud|CLI)(?!\w))`, 'g'), NAME)
         .replace(new RegExp(starts + String.raw`happy\.engineering(?![-/\w])`, 'g'), SITE);
 }
 
@@ -166,6 +170,118 @@ for (const [path, from, to] of SENTENCES) {
     const file = join(ios, path), before = readFileSync(file, 'utf8');
     if (!before.includes(from) && !before.includes(to)) throw new Error(`${path} no longer says “${from}”`);
     save(file, before, before.split(from).join(to));
+}
+
+// MARK: The Android app's own words
+
+const android = join(repository, 'packages/happy-android');
+const androidResources = join(android, 'app/src/main/res');
+
+/**
+ * Android's resources about Happy's hosted services only, as HOSTED_FILES
+ * are for iOS: a file of this name, or of this name and `_<more>`.
+ */
+const ANDROID_HOSTED = ['strings_agent_voice', 'strings_call', 'strings_cloud', 'strings_compute', 'strings_desktop_migration'];
+const isHosted = (name) => ANDROID_HOSTED.some((hosted) => name === `${hosted}.xml` || name.startsWith(`${hosted}_`));
+
+/**
+ * The Android tests that repeat a sentence of the resources (or the
+ * repository's name) word for word, under app/src/test/kotlin/com/slopus/happy.
+ * Add one here when a merge brings a test that pins a sentence this script
+ * rewrites; Kotlin that people read as the app's own words goes here too.
+ * A literal that repeats a hidden service's sentence is left as it is.
+ */
+const ANDROID_COPY = [
+    'conversation/MessageCheckTest.kt',
+    'push/BackgroundSendNotificationsTest.kt',
+    'ui/artifacts/ArtifactsListTest.kt',
+    'ui/browser/BrowserChromeTest.kt',
+    'ui/connect/ConnectFlowTest.kt',
+    'ui/connect/ScanRouteTableTest.kt',
+    'ui/connection/AgentConnectionSettingsTest.kt',
+    'ui/connection/AgentHomeLayoutTest.kt',
+    'ui/connection/AgentSharingTest.kt',
+    'ui/connection/PairingScreenTest.kt',
+    'ui/connection/ProviderAccountsTest.kt',
+    'ui/feed/FeedScreenTest.kt',
+    'ui/files/FilesLayoutTest.kt',
+    'ui/genui/GenUiSecretFormTest.kt',
+    'ui/guest/GuestChatScreenTest.kt',
+    'ui/home/AccountMenuTest.kt',
+    'ui/migration/DesktopMigrationTest.kt',
+    'ui/onboarding/LinkComputerLayoutTest.kt',
+    'ui/session/SessionInfoScreenTest.kt',
+    'ui/settings/AgentsLayoutTest.kt',
+    'ui/settings/SettingsLayoutTest.kt',
+    'ui/settings/SettingsSearchTest.kt',
+    'ui/start/InstallDesktopScreenTest.kt',
+    'ui/surfaces/SurfaceElsewhereTest.kt',
+].map((path) => `app/src/test/kotlin/com/slopus/happy/${path}`);
+
+/** Whole sentences that say something only Happy can, in each language: `[directory, file, from, to]`. */
+const ANDROID_SENTENCES = [
+    // The last welcome slide offered Happy's cloud ("or in ours").
+    ['values', 'strings_start.xml', 'Run it on your hardware, in your cloud, or in ours.', 'Run it on your hardware or in your own cloud.'],
+    ['values-b+zh+Hans', 'strings_start.xml', '在你的硬件、你的云或我们的云上运行它。', '在你的硬件或你自己的云上运行它。'],
+    ['values-b+zh+Hant', 'strings_start.xml', '在你的硬體、你的雲端或我們的雲端上執行它。', '在你的硬體或你自己的雲端上執行它。'],
+    ['values-ca', 'strings_start.xml', "Executa\\'l al teu maquinari, al teu núvol o al nostre.", "Executa\\'l al teu maquinari o al teu propi núvol."],
+    ['values-es', 'strings_start.xml', 'Ejecútalo en tu hardware, en tu nube o en la nuestra.', 'Ejecútalo en tu hardware o en tu propia nube.'],
+    ['values-it', 'strings_start.xml', 'Eseguilo sul tuo hardware, nel tuo cloud o nel nostro.', 'Eseguilo sul tuo hardware o nel tuo cloud.'],
+    ['values-ja', 'strings_start.xml', '自分のハードウェアでも、自分のクラウドでも、私たちのクラウドでも動かせます。', '自分のハードウェアでも、自分のクラウドでも動かせます。'],
+    ['values-pl', 'strings_start.xml', 'Uruchom go na swoim sprzęcie, w swojej chmurze albo w naszej.', 'Uruchom go na swoim sprzęcie albo we własnej chmurze.'],
+    ['values-pt', 'strings_start.xml', 'Execute-o no seu hardware, na sua nuvem ou na nossa.', 'Execute-o no seu hardware ou na sua própria nuvem.'],
+    ['values-ru', 'strings_start.xml', 'Запускайте его на своём оборудовании, в своём облаке или в нашем.', 'Запускайте его на своём оборудовании или в собственном облаке.'],
+];
+
+// Each language's values directory holds the same strings_<area>.xml files;
+// strings.xml is the generator's, from the catalogs above.
+for (const directory of readdirSync(androidResources).filter((name) => name === 'values' || name.startsWith('values-')).sort()) {
+    const own = readdirSync(join(androidResources, directory)).filter((name) => /^strings_\w+\.xml$/.test(name)).sort();
+    for (const name of own) {
+        if (isHosted(name)) continue;
+        const file = join(androidResources, directory, name), before = readFileSync(file, 'utf8');
+        // What a <string> or a plural's or an array's <item> holds, and nothing else.
+        const after = before.replace(/(<(string|item)\b[^>]*>)([\s\S]*?)(<\/\2>)/g, (whole, open, tag, words, close) => open + rebrand(words) + close);
+        save(file, before, after);
+    }
+}
+
+for (const [directory, name, from, to] of ANDROID_SENTENCES) {
+    const file = join(androidResources, directory, name), before = readFileSync(file, 'utf8');
+    if (!before.includes(from) && !before.includes(to)) throw new Error(`${directory}/${name} no longer says “${from}”`);
+    save(file, before, before.split(from).join(to));
+}
+
+// About's GitHub row and the report of a message that couldn't be shown name the fork's repository (config/Brand.kt).
+const REPOSITORY = constant('repository');
+const ownRepository = (text) => text.replace(/(?<![-\w])slopus\/happy(?![-\w])/g, REPOSITORY);
+
+/** `\'` and `\"` are a resource's and Kotlin's escapes for the same characters. */
+const plain = (text) => text.replace(/\\(['"])/g, '$1');
+
+/**
+ * What the hidden services say in English (ANDROID_HOSTED), as patterns in
+ * which a format's argument is anything: a test's literal that repeats one
+ * of these keeps saying Happy, as the resource does. Sentences only: the
+ * name alone, which a call's title is, says nothing about whose it is.
+ */
+const hostedSentences = readdirSync(join(androidResources, 'values')).filter(isHosted).sort()
+    .flatMap((name) => [...readFileSync(join(androidResources, 'values', name), 'utf8').matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)])
+    .map((found) => plain(found[2]))
+    .filter((words) => /\s/.test(words) && rebrand(words) !== words)
+    .map((words) => new RegExp('^' + words.split(/%(?:\d+\$)?[sd]/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+') + '$', 's'));
+
+for (const path of ANDROID_COPY) {
+    const file = join(android, path), before = readFileSync(file, 'utf8');
+    const after = before.split('\n').map((line) => {
+        // KDoc and comments say what upstream's do; only literals are read by people.
+        if (/^\s*(\/\/|\/?\*)/.test(line)) return line;
+        return line.replace(/"(?:[^"\\]|\\.)*"/g, (literal) => {
+            const words = plain(literal.slice(1, -1));
+            return hostedSentences.some((sentence) => sentence.test(words)) ? literal : ownRepository(rebrand(literal));
+        });
+    }).join('\n');
+    save(file, before, after);
 }
 
 // MARK: What is generated from the catalogs

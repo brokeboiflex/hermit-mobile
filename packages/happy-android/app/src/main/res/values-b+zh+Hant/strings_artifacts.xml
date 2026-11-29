@@ -28,7 +28,7 @@
     <string name="browser_close">關閉</string>
     <string name="browser_share_link">分享連結</string>
     <string name="browser_open_outside">在瀏覽器中開啟（不經代理）</string>
-    <string name="link_menu_open_in_app">在 Happy 瀏覽器中開啟</string>
+    <string name="link_menu_open_in_app">在 Hermit 瀏覽器中開啟</string>
     <string name="link_menu_open_in_app_direct">在 App 內，使用此手機的網路</string>
     <string name="link_menu_open_external">在外部瀏覽器中開啟</string>
     <string name="link_menu_open_external_proxied">不經過代理程式的網路</string>
@@ -38,7 +38,7 @@
     <string name="artifact_list_search">搜尋工件</string>
     <string name="artifact_list_empty">還沒有工件。請代理建立一個吧。</string>
     <string name="artifact_list_no_matches">沒有符合的工件。</string>
-    <string name="artifact_list_unsupported">此 Happy Agent 不保存工件。</string>
+    <string name="artifact_list_unsupported">此 Hermit Agent 不保存工件。</string>
     <string name="artifact_list_unavailable">無法載入工件。請確認你的電腦已開機。</string>
     <string name="artifact_list_open">開啟</string>
     <string name="artifact_list_copy_title">拷貝標題</string>
@@ -94,7 +94,7 @@
     <string name="feed_empty">還沒有任何動態。新的任務、機器人、文件、待辦清單和成品會顯示在這裡，連同它們的每一次變更。</string>
     <string name="feed_loading">正在載入動態…</string>
     <string name="feed_unavailable">無法載入動態。請檢查你的電腦是否開機。</string>
-    <string name="feed_unsupported">這個 Happy Agent 沒有動態。更新後即可使用。</string>
+    <string name="feed_unsupported">這個 Hermit Agent 沒有動態。更新後即可使用。</string>
     <string name="feed_everywhere">全域</string>
     <string name="feed_places">各個地方</string>
     <string name="feed_no_clusters">還沒有可追蹤的內容。任務、機器人、文件和待辦清單有動靜後會顯示在這裡。</string>

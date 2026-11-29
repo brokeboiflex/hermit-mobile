@@ -25,9 +25,9 @@
     <string name="files_truncated">Mostrati %1$s di %2$s file modificati. Apri lo spazio di lavoro sul computer per vedere l\'elenco completo.</string>
     <string name="files_counts_approximate">I conteggi delle modifiche per questo spazio di lavoro sono approssimativi.</string>
     <string name="files_conflicted">Questo spazio di lavoro ha conflitti di merge non risolti.</string>
-    <string name="files_changes_failed">Impossibile caricare le modifiche da Happy Agent.</string>
+    <string name="files_changes_failed">Impossibile caricare le modifiche da Hermit Agent.</string>
     <string name="files_file_failed">Impossibile caricare questo file. Ricarica le modifiche e riprova.</string>
-    <string name="files_update_agent">Aggiorna Happy Agent sul computer per vedere le modifiche di questa sessione.</string>
+    <string name="files_update_agent">Aggiorna Hermit Agent sul computer per vedere le modifiche di questa sessione.</string>
     <string name="files_no_comparison">Il confronto con origin/main non è disponibile per questo spazio di lavoro.</string>
     <string name="files_no_details">Nessun dettaglio dei file disponibile per questo confronto.</string>
     <string name="link_status_updating">sincronizzazione…</string>

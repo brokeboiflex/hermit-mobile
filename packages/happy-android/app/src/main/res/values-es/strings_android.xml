@@ -20,10 +20,10 @@
     <string name="settings_appearance_file_diffs_sidebar_description">Mostrar los cambios de git junto al chat en el escritorio</string>
     <string name="chat_scroll_to_bottom">Desplazarse al final</string>
     <string name="scan_unavailable">El escáner de QR no está disponible en este dispositivo. Pega el enlace en su lugar.</string>
-    <string name="scan_not_happy_code">Este código QR no es de Happy.</string>
+    <string name="scan_not_happy_code">Este código QR no es de Hermit.</string>
     <string name="scan_terminal_code_elsewhere">Este código conecta una terminal. Escanéalo desde Configuración › Escanea el código QR para autenticarte.</string>
     <string name="scan_account_code_elsewhere">Este código vincula un dispositivo nuevo. Escanéalo desde Configuración › Copia de seguridad y restauración › Vincular nuevo dispositivo.</string>
-    <string name="scan_pairing_unavailable">Este código conecta Happy Agent. Usa Añadir en el menú de cuentas de Inicio.</string>
+    <string name="scan_pairing_unavailable">Este código conecta Hermit Agent. Usa Añadir en el menú de cuentas de Inicio.</string>
     <string name="scan_close">Cerrar</string>
     <!-- ui/components/Toast.kt: its close button, for TalkBack. -->
     <string name="toast_close">Cerrar</string>

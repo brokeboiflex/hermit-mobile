@@ -11,7 +11,7 @@
     <string name="settings_change_avatar">アバターを変更</string>
     <string name="settings_edit_name">名前を編集</string>
     <string name="settings_hide_projects">プロジェクトを隠す</string>
-    <string name="settings_hide_projects_footer">ホームにプロジェクトを表示しません（ここと Happy Desktop の両方）。</string>
+    <string name="settings_hide_projects_footer">ホームにプロジェクトを表示しません（ここと Hermit Desktop の両方）。</string>
     <string name="settings_backup_restore">バックアップと復元</string>
     <string name="settings_show_secret_key">シークレットキーを表示</string>
     <string name="settings_hide_secret_key">シークレットキーを隠す</string>
@@ -29,7 +29,7 @@
     <string name="settings_agents_custom_model">カスタムモデル…</string>
     <string name="settings_agents_enter_model_id">正確なモデル ID を入力</string>
     <string name="settings_agents_no_machines">接続されたマシンはありません</string>
-    <string name="settings_agents_no_machines_subtitle">コンピューターで Happy を実行すると接続できます</string>
+    <string name="settings_agents_no_machines_subtitle">コンピューターで Hermit を実行すると接続できます</string>
     <string name="settings_agents_defaults">デフォルト</string>
     <string name="settings_agents_clear_overrides">上書きをクリア</string>
     <string name="settings_agents_clear_overrides_subtitle">すべてのエージェントをコードのデフォルトに戻す</string>
@@ -52,7 +52,7 @@
     <string name="agent_settings_default_access">デフォルトのアクセスモード</string>
     <string name="agent_settings_default_access_description">新しいセッションが確認なしで行えること。アカウントに保存されるため、すべてのデバイスで共通です。</string>
     <string name="agent_settings_new_sessions_unreadable">モデルを読み込めませんでした。接続を確認して、このページを開き直してください。</string>
-    <string name="settings_analytics_not_saved">アナリティクスは一時的にオフになっていますが、設定を保存できませんでした。次回 Happy を起動すると再びオンになります。</string>
+    <string name="settings_analytics_not_saved">アナリティクスは一時的にオフになっていますが、設定を保存できませんでした。次回 Hermit を起動すると再びオンになります。</string>
     <string name="settings_analytics_not_turned_on">アナリティクスをオンにできませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="settings_developer_mode_footer">開発者モードがオンです。オフにするには「バージョン」を10回タップしてください。</string>
 </resources>

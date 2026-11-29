@@ -25,9 +25,9 @@
     <string name="files_truncated">Es mostren %1$s de %2$s fitxers modificats. Obre l\'espai de treball a l\'ordinador per veure la llista completa.</string>
     <string name="files_counts_approximate">Els recomptes de canvis d\'aquest espai de treball són aproximats.</string>
     <string name="files_conflicted">Aquest espai de treball té conflictes de fusió sense resoldre.</string>
-    <string name="files_changes_failed">No s\'han pogut carregar els canvis de Happy Agent.</string>
+    <string name="files_changes_failed">No s\'han pogut carregar els canvis de Hermit Agent.</string>
     <string name="files_file_failed">No s\'ha pogut carregar aquest fitxer. Torna a carregar els canvis i torna-ho a provar.</string>
-    <string name="files_update_agent">Actualitza Happy Agent a l\'ordinador per veure els canvis d\'aquesta sessió.</string>
+    <string name="files_update_agent">Actualitza Hermit Agent a l\'ordinador per veure els canvis d\'aquesta sessió.</string>
     <string name="files_no_comparison">La comparació amb origin/main no està disponible per a aquest espai de treball.</string>
     <string name="files_no_details">No hi ha detalls de fitxers per a aquesta comparació.</string>
     <string name="link_status_updating">sincronitzant…</string>

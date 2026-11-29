@@ -383,7 +383,7 @@ class SessionInfoScreenTest {
                 put("id", "bot-1"); put("name", "Helper"); put("username", "helper")
                 put("workspaceId", "workspace-1"); put("orderKey", "a")
             }
-            putJsonObject("client") { put("id", "rig"); put("name", "Happy Agent"); put("version", "test") }
+            putJsonObject("client") { put("id", "rig"); put("name", "Hermit Agent"); put("version", "test") }
             put("currentModelCode", "GPT-6")
         })
         rule.onNode(hasText("Helper") and hasAnyAncestor(hasTestTag(ProfileHeaderTags.NAME)), useUnmergedTree = true).assertExists()
@@ -524,14 +524,14 @@ class SessionInfoScreenTest {
 
     @Test
     fun copiesTheMetadataWithTheClientLogs() {
-        logs = listOf("10-16 12:00:00.000 I Happy: one", "10-16 12:00:01.000 W Happy: two")
+        logs = listOf("10-16 12:00:00.000 I Hermit: one", "10-16 12:00:01.000 W Hermit: two")
         show(claudeSession())
         rule.node(SessionInfoTags.COPY_METADATA_AND_LOGS).performScrollTo().performClick()
         rule.waitForIdle()
         val text = copied.single()
         assertTrue(text.startsWith("=== Session Metadata ===\n{\n"))
         assertTrue(text.contains("\"claudeSessionId\": \"claude-0123456789-xyz\""))
-        assertTrue(text.endsWith("}\n\n=== Client Logs (2 entries) ===\n10-16 12:00:00.000 I Happy: one\n10-16 12:00:01.000 W Happy: two"))
+        assertTrue(text.endsWith("}\n\n=== Client Logs (2 entries) ===\n10-16 12:00:00.000 I Hermit: one\n10-16 12:00:01.000 W Hermit: two"))
         rule.onNodeWithText("Session metadata copied to clipboard").assertExists()
     }
 
@@ -574,7 +574,7 @@ class SessionInfoScreenTest {
         rule.onNodeWithText("session-...9-abcdef").assertExists()
         rule.node(SessionInfoTags.SESSION_ID).performScrollTo().performClick()
         assertEquals(listOf("session-0123456789-abcdef"), copied)
-        rule.onNodeWithText("Happy Session ID copied to clipboard").assertExists()
+        rule.onNodeWithText("Hermit Session ID copied to clipboard").assertExists()
     }
 
     /** info.tsx: a clipboard that refuses says so (sessionInfo.failedToCopy*), not "copied". */
@@ -583,8 +583,8 @@ class SessionInfoScreenTest {
         clipboardWorks = false
         show(claudeSession())
         rule.node(SessionInfoTags.SESSION_ID).performScrollTo().performClick()
-        rule.onNodeWithText("Failed to copy Happy Session ID").assertExists()
-        rule.onNodeWithText("Happy Session ID copied to clipboard").assertDoesNotExist()
+        rule.onNodeWithText("Failed to copy Hermit Session ID").assertExists()
+        rule.onNodeWithText("Hermit Session ID copied to clipboard").assertDoesNotExist()
     }
 
     @Test

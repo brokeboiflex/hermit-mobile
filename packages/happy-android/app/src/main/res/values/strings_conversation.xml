@@ -28,8 +28,8 @@
     <string name="conversation_compacted">Conversation compacted</string>
     <string name="conversation_compaction_failed">Compaction failed</string>
     <string name="conversation_artifact">Artifact</string>
-    <string name="conversation_artifact_unavailable">Open it in Happy Agent on your computer.</string>
-    <string name="conversation_file_unavailable">Files open in Happy Agent on your computer.</string>
+    <string name="conversation_artifact_unavailable">Open it in Hermit Agent on your computer.</string>
+    <string name="conversation_file_unavailable">Files open in Hermit Agent on your computer.</string>
     <string name="conversation_picture">Picture</string>
     <string name="conversation_picture_failed">Couldn\'t load this picture.</string>
     <string name="conversation_permission">Permission request</string>
@@ -57,8 +57,8 @@
     <string name="conversation_secret_answer">Answer again</string>
     <string name="conversation_secret_kept">Saved as %1$s. Answering again needs no retyping.</string>
     <string name="conversation_secret_answer_failed">The secret was saved, but the answer didn\'t get through. Try again.</string>
-    <string name="conversation_secret_malformed">This request doesn\'t say what it needs, so there\'s nothing to fill in. Answer it in Happy Agent on your computer.</string>
-    <string name="conversation_secret_unavailable">This asks for a secret. Answer it in Happy Agent on your computer.</string>
+    <string name="conversation_secret_malformed">This request doesn\'t say what it needs, so there\'s nothing to fill in. Answer it in Hermit Agent on your computer.</string>
+    <string name="conversation_secret_unavailable">This asks for a secret. Answer it in Hermit Agent on your computer.</string>
     <string name="conversation_older_failed">Couldn\'t load earlier messages.</string>
     <string name="conversation_load_failed">Couldn\'t load this conversation</string>
     <string name="conversation_close">Close</string>

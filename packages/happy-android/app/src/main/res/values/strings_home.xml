@@ -55,7 +55,7 @@
     <string name="home_dock_row_harness">HARNESS</string>
     <string name="home_dock_harness_help">Help</string>
     <!-- new/index.tsx offlineHelp for Happy Agent (English only upstream). -->
-    <string name="home_dock_happy_agent_offline">Happy Agent is offline on this computer</string>
+    <string name="home_dock_happy_agent_offline">Hermit Agent is offline on this computer</string>
     <string name="home_dock_harness_help_label">Harness setup help</string>
     <string name="home_dock_picker_machine">Machine</string>
     <string name="home_dock_picker_project">Project</string>
@@ -86,14 +86,14 @@
     <string name="home_dock_opening_bot">Opening bot…</string>
     <!-- useStartSessionFromDraft.ts's refusals and failures (StartRefusal, StartResult.Failed). -->
     <string name="home_start_no_machine">Please select a machine</string>
-    <string name="home_start_unknown_machine">This session’s computer is not registered with this account, so nothing can start a session on it. Check that Happy is running there and signed in to this account.</string>
-    <string name="home_start_happy_agent_missing">Happy Agent is not running on this computer</string>
+    <string name="home_start_unknown_machine">This session’s computer is not registered with this account, so nothing can start a session on it. Check that Hermit is running there and signed in to this account.</string>
+    <string name="home_start_happy_agent_missing">Hermit Agent is not running on this computer</string>
     <string name="home_start_happy_cli_missing">Happy CLI is not available on your computer. Run `happy daemon start` on your computer, then try again.</string>
     <string name="home_start_happy_cli_offline">Happy CLI is offline on your computer. Run `happy daemon start` on your computer, then try again.</string>
-    <string name="home_start_cannot_start_happy_agent">This machine cannot start Happy Agent sessions</string>
-    <string name="home_start_project_needs_happy_agent">Only Happy Agent knows where this project is, so no other harness can open it. Switch the harness back to Happy Agent, or pick the project’s folder.</string>
-    <string name="home_start_workspace_unavailable">The selected Happy Agent workspace is no longer available.</string>
-    <string name="home_start_bots_unsupported">Happy Agent on this computer cannot create bots yet. Update it and try again.</string>
+    <string name="home_start_cannot_start_happy_agent">This machine cannot start Hermit Agent sessions</string>
+    <string name="home_start_project_needs_happy_agent">Only Hermit Agent knows where this project is, so no other harness can open it. Switch the harness back to Hermit Agent, or pick the project’s folder.</string>
+    <string name="home_start_workspace_unavailable">The selected Hermit Agent workspace is no longer available.</string>
+    <string name="home_start_bots_unsupported">Hermit Agent on this computer cannot create bots yet. Update it and try again.</string>
     <string name="home_start_configuration_unavailable">The selected agent configuration is unavailable</string>
     <string name="home_start_still_syncing">The session was created, but it is still syncing. It should appear shortly.</string>
     <string name="home_start_failed">Failed to start session</string>

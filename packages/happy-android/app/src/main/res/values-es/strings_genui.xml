@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">Este secreto cambió desde que se abrió el formulario. Revísalo y guarda de nuevo.</string>
     <string name="genui_secret_exists">Ya existe un secreto con este nombre. Si guardas ahora, lo cambiarás.</string>
     <string name="genui_secret_refused">El ordenador rechazó este formulario. Revisa los nombres y los valores.</string>
-    <string name="genui_secret_unavailable">Este ordenador no puede guardar secretos desde aquí. Actualiza Happy Agent en él.</string>
+    <string name="genui_secret_unavailable">Este ordenador no puede guardar secretos desde aquí. Actualiza Hermit Agent en él.</string>
     <string name="genui_secret_conflict">No se pudo guardar: el agente que lo pidió está archivado o este secreto no se puede cambiar aquí.</string>
     <string name="genui_secret_failed">No se pudo guardar el secreto. Inténtalo de nuevo.</string>
     <string name="genui_secret_added">Se añadió %1$s</string>

@@ -34,7 +34,7 @@
     <string name="browser_close">Закрыть</string>
     <string name="browser_share_link">Поделиться ссылкой</string>
     <string name="browser_open_outside">Открыть в браузере (без прокси)</string>
-    <string name="link_menu_open_in_app">Открыть в браузере Happy</string>
+    <string name="link_menu_open_in_app">Открыть в браузере Hermit</string>
     <string name="link_menu_open_in_app_direct">В приложении, через сеть этого телефона</string>
     <string name="link_menu_open_external">Открыть во внешнем браузере</string>
     <string name="link_menu_open_external_proxied">Вне сети агента</string>
@@ -44,7 +44,7 @@
     <string name="artifact_list_search">Поиск артефактов</string>
     <string name="artifact_list_empty">Артефактов пока нет. Попросите агента создать артефакт.</string>
     <string name="artifact_list_no_matches">Подходящих артефактов нет.</string>
-    <string name="artifact_list_unsupported">Этот Happy Agent не хранит артефакты.</string>
+    <string name="artifact_list_unsupported">Этот Hermit Agent не хранит артефакты.</string>
     <string name="artifact_list_unavailable">Не удалось загрузить артефакты. Проверьте, что компьютер включён.</string>
     <string name="artifact_list_open">Открыть</string>
     <string name="artifact_list_copy_title">Скопировать название</string>
@@ -100,7 +100,7 @@
     <string name="feed_empty">Пока ничего не произошло. Здесь появятся новые задачи, боты, документы, списки дел и артефакты — со всеми их изменениями.</string>
     <string name="feed_loading">Загрузка активности…</string>
     <string name="feed_unavailable">Не удалось загрузить активность. Проверьте, что компьютер включён.</string>
-    <string name="feed_unsupported">Этот Happy Agent пока не отслеживает активность. Обновите его, чтобы она появилась здесь.</string>
+    <string name="feed_unsupported">Этот Hermit Agent пока не отслеживает активность. Обновите его, чтобы она появилась здесь.</string>
     <string name="feed_everywhere">Везде</string>
     <string name="feed_places">Места</string>
     <string name="feed_no_clusters">Пока не на что подписаться. Задачи, боты, документы и списки дел появятся здесь, когда в них что-нибудь произойдёт.</string>

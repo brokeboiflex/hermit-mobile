@@ -28,8 +28,8 @@
     <string name="conversation_compacted">對話已壓縮</string>
     <string name="conversation_compaction_failed">壓縮失敗</string>
     <string name="conversation_artifact">工件</string>
-    <string name="conversation_artifact_unavailable">請在電腦上的 Happy Agent 中開啟。</string>
-    <string name="conversation_file_unavailable">檔案會在電腦上的 Happy Agent 中開啟。</string>
+    <string name="conversation_artifact_unavailable">請在電腦上的 Hermit Agent 中開啟。</string>
+    <string name="conversation_file_unavailable">檔案會在電腦上的 Hermit Agent 中開啟。</string>
     <string name="conversation_picture">圖片</string>
     <string name="conversation_picture_failed">無法載入此圖片。</string>
     <string name="conversation_permission">權限請求</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">再次回答</string>
     <string name="conversation_secret_kept">已儲存為 %1$s。再次回答無需重新輸入。</string>
     <string name="conversation_secret_answer_failed">密鑰已儲存，但回答未送達。請再試一次。</string>
-    <string name="conversation_secret_malformed">此請求沒有說明需要什麼，因此沒有可填寫的內容。請在電腦上的 Happy Agent 中回答。</string>
-    <string name="conversation_secret_unavailable">這裡需要一個密鑰。請在電腦上的 Happy Agent 中回答。</string>
+    <string name="conversation_secret_malformed">此請求沒有說明需要什麼，因此沒有可填寫的內容。請在電腦上的 Hermit Agent 中回答。</string>
+    <string name="conversation_secret_unavailable">這裡需要一個密鑰。請在電腦上的 Hermit Agent 中回答。</string>
     <string name="conversation_older_failed">無法載入較早的訊息。</string>
     <string name="conversation_load_failed">無法載入此對話</string>
     <string name="conversation_close">關閉</string>

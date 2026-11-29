@@ -28,8 +28,8 @@
     <string name="conversation_compacted">Conversa compactada</string>
     <string name="conversation_compaction_failed">No s\'ha pogut compactar</string>
     <string name="conversation_artifact">Artefacte</string>
-    <string name="conversation_artifact_unavailable">Obre\'l a Happy Agent a l\'ordinador.</string>
-    <string name="conversation_file_unavailable">Els fitxers s\'obren a Happy Agent a l\'ordinador.</string>
+    <string name="conversation_artifact_unavailable">Obre\'l a Hermit Agent a l\'ordinador.</string>
+    <string name="conversation_file_unavailable">Els fitxers s\'obren a Hermit Agent a l\'ordinador.</string>
     <string name="conversation_picture">Imatge</string>
     <string name="conversation_picture_failed">No s\'ha pogut carregar aquesta imatge.</string>
     <string name="conversation_permission">Sol·licitud de permís</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">Torna a respondre</string>
     <string name="conversation_secret_kept">Desat com a %1$s. Per tornar a respondre no cal tornar-lo a escriure.</string>
     <string name="conversation_secret_answer_failed">El secret s\'ha desat, però la resposta no ha arribat. Torna-ho a provar.</string>
-    <string name="conversation_secret_malformed">Aquesta sol·licitud no diu què necessita, així que no hi ha res a omplir. Respon-la a Happy Agent a l\'ordinador.</string>
-    <string name="conversation_secret_unavailable">Això demana un secret. Respon-ho a Happy Agent a l\'ordinador.</string>
+    <string name="conversation_secret_malformed">Aquesta sol·licitud no diu què necessita, així que no hi ha res a omplir. Respon-la a Hermit Agent a l\'ordinador.</string>
+    <string name="conversation_secret_unavailable">Això demana un secret. Respon-ho a Hermit Agent a l\'ordinador.</string>
     <string name="conversation_older_failed">No s\'han pogut carregar els missatges anteriors.</string>
     <string name="conversation_load_failed">No s\'ha pogut carregar aquesta conversa</string>
     <string name="conversation_close">Tanca</string>

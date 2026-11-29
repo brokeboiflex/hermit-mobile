@@ -32,7 +32,7 @@
     <string name="browser_close">Cerrar</string>
     <string name="browser_share_link">Compartir enlace</string>
     <string name="browser_open_outside">Abrir en el navegador (sin proxy)</string>
-    <string name="link_menu_open_in_app">Abrir en el navegador de Happy</string>
+    <string name="link_menu_open_in_app">Abrir en el navegador de Hermit</string>
     <string name="link_menu_open_in_app_direct">En la app, en la red de este teléfono</string>
     <string name="link_menu_open_external">Abrir en un navegador externo</string>
     <string name="link_menu_open_external_proxied">Fuera de la red del agente</string>
@@ -42,7 +42,7 @@
     <string name="artifact_list_search">Buscar artefactos</string>
     <string name="artifact_list_empty">Aún no hay artefactos. Pide a un agente que cree uno.</string>
     <string name="artifact_list_no_matches">Ningún artefacto coincide.</string>
-    <string name="artifact_list_unsupported">Este Happy Agent no guarda artefactos.</string>
+    <string name="artifact_list_unsupported">Este Hermit Agent no guarda artefactos.</string>
     <string name="artifact_list_unavailable">No se pudieron cargar los artefactos. Comprueba que tu ordenador esté encendido.</string>
     <string name="artifact_list_open">Abrir</string>
     <string name="artifact_list_copy_title">Copiar título</string>
@@ -98,7 +98,7 @@
     <string name="feed_empty">Todavía no ha pasado nada. Aquí aparecen las nuevas tareas, bots, documentos, listas de tareas y artefactos, con cada cambio que tengan.</string>
     <string name="feed_loading">Cargando la actividad…</string>
     <string name="feed_unavailable">No se pudo cargar la actividad. Comprueba que tu ordenador esté encendido.</string>
-    <string name="feed_unsupported">Este Happy Agent aún no registra actividad. Actualízalo para verla aquí.</string>
+    <string name="feed_unsupported">Este Hermit Agent aún no registra actividad. Actualízalo para verla aquí.</string>
     <string name="feed_everywhere">En todas partes</string>
     <string name="feed_places">Lugares</string>
     <string name="feed_no_clusters">Todavía no hay nada que seguir. Las tareas, bots, documentos y listas de tareas aparecen aquí cuando pasa algo en ellos.</string>

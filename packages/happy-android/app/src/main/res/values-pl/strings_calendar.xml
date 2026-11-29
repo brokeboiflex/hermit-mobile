@@ -9,7 +9,7 @@
     <string name="calendar_next">Następny okres</string>
     <string name="calendar_loading">Ładowanie kalendarza…</string>
     <string name="calendar_missing">Ten kalendarz nie jest już dostępny.</string>
-    <string name="calendar_unsupported">Ten Happy Agent nie obsługuje jeszcze kalendarzy.</string>
+    <string name="calendar_unsupported">Ten Hermit Agent nie obsługuje jeszcze kalendarzy.</string>
     <string name="calendar_retrying">Nie można pobrać kalendarza. Próba zostanie automatycznie ponowiona.</string>
     <string name="calendar_truncated">Wyświetlono tylko pierwsze 5000 wystąpień. Wybierz krótszy okres.</string>
     <plurals name="calendar_more"><item quantity="one">+%1$d więcej</item><item quantity="few">+%1$d więcej</item><item quantity="many">+%1$d więcej</item><item quantity="other">+%1$d więcej</item></plurals>

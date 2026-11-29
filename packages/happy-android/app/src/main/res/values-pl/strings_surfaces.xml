@@ -8,13 +8,13 @@
     <string name="conversation_jump_to_latest">Przejdź do najnowszych</string>
     <string name="conversation_jump_working">pracuje</string>
     <string name="surface_join_failed">Nie udało się dołączyć do „%1$s”</string>
-    <string name="surface_missing">Tego tu nie ma. Może należy do Happy Agent, do którego ten nie ma dostępu.</string>
+    <string name="surface_missing">Tego tu nie ma. Może należy do Hermit Agent, do którego ten nie ma dostępu.</string>
     <string name="document_untitled">Bez tytułu</string>
     <string name="document_saved">Zapisano</string>
     <string name="document_saving">Zapisywanie…</string>
     <string name="document_waiting">Czeka na synchronizację</string>
     <string name="document_unavailable">Nie udało się otworzyć tego dokumentu.</string>
-    <string name="document_markdown_only">Edycja tego dokumentu wymaga nowszej wersji Happy Agent.</string>
+    <string name="document_markdown_only">Edycja tego dokumentu wymaga nowszej wersji Hermit Agent.</string>
     <string name="document_gone">Tego dokumentu już nie ma.</string>
     <string name="document_refused">Agent nie przyjął zmiany, więc dokument wczytano ponownie.</string>
     <string name="document_rename_title">Zmień nazwę dokumentu</string>
@@ -40,7 +40,7 @@
     <string name="document_task_not_done">Niezrobione</string>
     <string name="document_picture">Obraz</string>
     <string name="document_table">Tabela</string>
-    <string name="document_unsupported">Coś, czego Happy nie może tu pokazać</string>
+    <string name="document_unsupported">Coś, czego Hermit nie może tu pokazać</string>
     <string name="document_someone">Ktoś</string>
     <string name="document_history">Historia</string>
     <string name="document_history_empty">Na razie brak zmian</string>

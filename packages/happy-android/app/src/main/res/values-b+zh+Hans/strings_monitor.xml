@@ -8,7 +8,7 @@
     <string name="monitor_live">实时</string>
     <string name="monitor_reconnecting">正在重新连接 · 显示上次采样</string>
     <string name="monitor_missing">此系统监视器已不可用。</string>
-    <string name="monitor_unsupported">此Happy Agent尚不支持系统监视器。</string>
+    <string name="monitor_unsupported">此Hermit Agent尚不支持系统监视器。</string>
     <string name="monitor_short_loading">正在连接…</string>
     <string name="monitor_short_reconnecting">正在重新连接</string>
     <string name="monitor_short_missing">不可用</string>

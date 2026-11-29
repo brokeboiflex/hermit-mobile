@@ -3,7 +3,7 @@
 <resources>
     <string name="conversation_models_not_configured">未設定模型</string>
     <string name="conversation_model_hidden_account">隱藏的帳戶。它仍然可用，只是不顯示在列表中。</string>
-    <string name="conversation_model_account_removed">%1$s 帳戶已不再設定在此 Happy Agent 上。</string>
+    <string name="conversation_model_account_removed">%1$s 帳戶已不再設定在此 Hermit Agent 上。</string>
     <string name="conversation_model_account_off">%1$s 帳戶已關閉，因此不會向它傳送任何內容。</string>
     <string name="conversation_model_chip">模型：%1$s</string>
     <string name="conversation_effort_chip">思考強度：%1$s</string>

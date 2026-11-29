@@ -11,7 +11,7 @@
     <string name="settings_change_avatar">更换头像</string>
     <string name="settings_edit_name">编辑名称</string>
     <string name="settings_hide_projects">隐藏项目</string>
-    <string name="settings_hide_projects_footer">主页不显示你的项目，此处和 Happy Desktop 中均如此。</string>
+    <string name="settings_hide_projects_footer">主页不显示你的项目，此处和 Hermit Desktop 中均如此。</string>
     <string name="settings_backup_restore">备份与恢复</string>
     <string name="settings_show_secret_key">显示密钥</string>
     <string name="settings_hide_secret_key">隐藏密钥</string>
@@ -29,7 +29,7 @@
     <string name="settings_agents_custom_model">自定义模型…</string>
     <string name="settings_agents_enter_model_id">输入准确的模型 ID</string>
     <string name="settings_agents_no_machines">没有已连接的设备</string>
-    <string name="settings_agents_no_machines_subtitle">在电脑上运行 Happy 以连接它</string>
+    <string name="settings_agents_no_machines_subtitle">在电脑上运行 Hermit 以连接它</string>
     <string name="settings_agents_defaults">默认值</string>
     <string name="settings_agents_clear_overrides">清除覆盖设置</string>
     <string name="settings_agents_clear_overrides_subtitle">将所有代理恢复为代码默认值</string>
@@ -52,7 +52,7 @@
     <string name="agent_settings_default_access">默认访问模式</string>
     <string name="agent_settings_default_access_description">新会话无需询问即可执行的操作。保存在你的账户中，因此在你的所有设备上都生效。</string>
     <string name="agent_settings_new_sessions_unreadable">无法读取模型。请检查连接后重新打开此页面。</string>
-    <string name="settings_analytics_not_saved">分析暂时已关闭，但无法保存此设置。下次启动 Happy 时将重新开启。</string>
+    <string name="settings_analytics_not_saved">分析暂时已关闭，但无法保存此设置。下次启动 Hermit 时将重新开启。</string>
     <string name="settings_analytics_not_turned_on">无法开启分析。请稍后重试。</string>
     <string name="settings_developer_mode_footer">开发者模式已开启。连续点按“版本”十次即可关闭。</string>
 </resources>

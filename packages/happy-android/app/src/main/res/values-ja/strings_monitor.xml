@@ -8,7 +8,7 @@
     <string name="monitor_live">更新中</string>
     <string name="monitor_reconnecting">再接続中 · 前回の測定値を表示</string>
     <string name="monitor_missing">このシステムモニターは利用できなくなりました。</string>
-    <string name="monitor_unsupported">このHappy Agentはシステムモニターにまだ対応していません。</string>
+    <string name="monitor_unsupported">このHermit Agentはシステムモニターにまだ対応していません。</string>
     <string name="monitor_short_loading">接続中…</string>
     <string name="monitor_short_reconnecting">再接続中</string>
     <string name="monitor_short_missing">利用不可</string>

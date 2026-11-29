@@ -25,9 +25,9 @@
     <string name="files_truncated">Показано %1$s из %2$s изменённых файлов. Откройте рабочее пространство на компьютере, чтобы увидеть весь список.</string>
     <string name="files_counts_approximate">Число изменений в этом рабочем пространстве приблизительное.</string>
     <string name="files_conflicted">В этом рабочем пространстве есть неразрешённые конфликты слияния.</string>
-    <string name="files_changes_failed">Не удалось загрузить изменения из Happy Agent.</string>
+    <string name="files_changes_failed">Не удалось загрузить изменения из Hermit Agent.</string>
     <string name="files_file_failed">Не удалось загрузить этот файл. Обновите изменения и попробуйте снова.</string>
-    <string name="files_update_agent">Обновите Happy Agent на компьютере, чтобы видеть изменения в этой сессии.</string>
+    <string name="files_update_agent">Обновите Hermit Agent на компьютере, чтобы видеть изменения в этой сессии.</string>
     <string name="files_no_comparison">Для этого рабочего пространства сравнение с origin/main недоступно.</string>
     <string name="files_no_details">Для этого сравнения нет сведений о файлах.</string>
     <string name="link_status_updating">синхронизация…</string>

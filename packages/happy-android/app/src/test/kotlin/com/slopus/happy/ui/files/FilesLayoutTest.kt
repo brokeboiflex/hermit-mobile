@@ -153,7 +153,7 @@ class FilesLayoutTest {
         rule.onNodeWithText("A comparison with origin/main is not available for this workspace.").assertExists()
         content = ChangesContent.Agent(AgentChanges.State(), supported = false)
         rule.waitForIdle()
-        rule.onNodeWithText("Update Happy Agent on your computer to view changes in this session.").assertExists()
+        rule.onNodeWithText("Update Hermit Agent on your computer to view changes in this session.").assertExists()
     }
 
     @Test

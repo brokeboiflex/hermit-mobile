@@ -34,11 +34,11 @@
     <string name="team_server_profile_required">Adicione seu nome para continuar usando este servidor.</string>
     <string name="team_server_add_name">Adicionar seu nome</string>
     <string name="happy_link_unknown_title">Não é possível abrir o link</string>
-    <string name="happy_link_unknown_server">Este link pertence a um servidor Happy ao qual você não está conectado.</string>
-    <string name="team_server_code_invalid">Não é possível usar este código de servidor. Escaneie de novo o código do Happy no seu computador.</string>
+    <string name="happy_link_unknown_server">Este link pertence a um servidor Hermit ao qual você não está conectado.</string>
+    <string name="team_server_code_invalid">Não é possível usar este código de servidor. Escaneie de novo o código do Hermit no seu computador.</string>
     <string name="team_server_error_wrong_server">Este código não corresponde ao servidor para o qual aponta.</string>
-    <string name="team_server_code_path">Este servidor está configurado em um caminho de um endereço web, e o Happy para Android ainda não consegue se conectar a ele.</string>
-    <string name="team_server_code_scan_only">Um código de servidor só funciona quando escaneado. Escaneie o código do Happy no seu computador.</string>
+    <string name="team_server_code_path">Este servidor está configurado em um caminho de um endereço web, e o Hermit para Android ainda não consegue se conectar a ele.</string>
+    <string name="team_server_code_scan_only">Um código de servidor só funciona quando escaneado. Escaneie o código do Hermit no seu computador.</string>
     <string name="team_server_error_cross_origin">As configurações de login deste servidor enviariam seu login para outro site, então não podem ser usadas.</string>
     <string name="team_server_error_wrong_audience">Este login é de outro servidor.</string>
     <string name="share_link_copy_task">Copiar link da tarefa</string>

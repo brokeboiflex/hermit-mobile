@@ -35,7 +35,7 @@
     <string name="plugins_refused_gone">它已不存在。</string>
     <string name="plugins_refused_failed">操作未成功，請重試。</string>
     <string name="plugins_field_required">必填</string>
-    <string name="plugins_not_installable">Happy Agent 暫時無法安裝此外掛程式。</string>
+    <string name="plugins_not_installable">Hermit Agent 暫時無法安裝此外掛程式。</string>
     <string name="plugins_signed_in_browser">請在瀏覽器中完成登入，然後回到這裡。</string>
     <string name="plugins_uninstall">解除安裝</string>
     <string name="plugins_uninstall_title">解除安裝%1$s？</string>

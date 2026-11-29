@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">Aquest secret ha canviat des que s’ha obert el formulari. Revisa’l i torna’l a desar.</string>
     <string name="genui_secret_exists">Ja existeix un secret amb aquest nom. Si deses ara, el canviaràs.</string>
     <string name="genui_secret_refused">L’ordinador ha rebutjat aquest formulari. Revisa els noms i els valors.</string>
-    <string name="genui_secret_unavailable">Aquest ordinador no pot desar secrets des d’aquí. Actualitza-hi Happy Agent.</string>
+    <string name="genui_secret_unavailable">Aquest ordinador no pot desar secrets des d’aquí. Actualitza-hi Hermit Agent.</string>
     <string name="genui_secret_conflict">No s’ha pogut desar: l’agent que ho ha demanat està arxivat o aquest secret no es pot canviar aquí.</string>
     <string name="genui_secret_failed">No s’ha pogut desar el secret. Torna-ho a provar.</string>
     <string name="genui_secret_added">S’ha afegit %1$s</string>

@@ -11,7 +11,7 @@
     <string name="settings_change_avatar">Cambia avatar</string>
     <string name="settings_edit_name">Modifica nome</string>
     <string name="settings_hide_projects">Nascondi progetti</string>
-    <string name="settings_hide_projects_footer">La home non mostra i tuoi progetti, qui e in Happy Desktop.</string>
+    <string name="settings_hide_projects_footer">La home non mostra i tuoi progetti, qui e in Hermit Desktop.</string>
     <string name="settings_backup_restore">Backup e ripristino</string>
     <string name="settings_show_secret_key">Mostra chiave segreta</string>
     <string name="settings_hide_secret_key">Nascondi chiave segreta</string>
@@ -29,7 +29,7 @@
     <string name="settings_agents_custom_model">Modello personalizzato…</string>
     <string name="settings_agents_enter_model_id">Inserisci l\'ID esatto del modello</string>
     <string name="settings_agents_no_machines">Nessuna macchina connessa</string>
-    <string name="settings_agents_no_machines_subtitle">Esegui Happy su un computer per connetterlo</string>
+    <string name="settings_agents_no_machines_subtitle">Esegui Hermit su un computer per connetterlo</string>
     <string name="settings_agents_defaults">Predefiniti</string>
     <string name="settings_agents_clear_overrides">Cancella le personalizzazioni</string>
     <string name="settings_agents_clear_overrides_subtitle">Riporta tutti gli agenti ai valori del codice</string>
@@ -52,7 +52,7 @@
     <string name="agent_settings_default_access">Accesso predefinito</string>
     <string name="agent_settings_default_access_description">Cosa può fare una nuova sessione senza chiedere. Salvato nel tuo account, quindi ti segue su tutti i dispositivi.</string>
     <string name="agent_settings_new_sessions_unreadable">Impossibile leggere i modelli. Controlla la connessione e riapri questa pagina.</string>
-    <string name="settings_analytics_not_saved">Analytics è disattivato per ora, ma non è stato possibile salvare l’impostazione. Si riattiverà al prossimo avvio di Happy.</string>
+    <string name="settings_analytics_not_saved">Analytics è disattivato per ora, ma non è stato possibile salvare l’impostazione. Si riattiverà al prossimo avvio di Hermit.</string>
     <string name="settings_analytics_not_turned_on">Non è stato possibile attivare Analytics. Riprova più tardi.</string>
     <string name="settings_developer_mode_footer">La modalità sviluppatore è attiva. Tocca Versione dieci volte per disattivarla.</string>
 </resources>

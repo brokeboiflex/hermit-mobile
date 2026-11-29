@@ -18,10 +18,10 @@
     <string name="settings_appearance_file_diffs_sidebar_description">デスクトップでチャットの横に git の変更を表示</string>
     <string name="chat_scroll_to_bottom">一番下までスクロール</string>
     <string name="scan_unavailable">このデバイスでは QR スキャナーを使えません。代わりにリンクを貼り付けてください。</string>
-    <string name="scan_not_happy_code">この QR コードは Happy のものではありません。</string>
+    <string name="scan_not_happy_code">この QR コードは Hermit のものではありません。</string>
     <string name="scan_terminal_code_elsewhere">このコードはターミナルを接続します。「設定 › QRコードをスキャンして認証」からスキャンしてください。</string>
     <string name="scan_account_code_elsewhere">このコードは新しいデバイスをリンクします。「設定 › バックアップと復元 › 新しいデバイスをリンク」からスキャンしてください。</string>
-    <string name="scan_pairing_unavailable">このコードは Happy Agent を接続します。ホームのアカウントメニューにある「追加」を使ってください。</string>
+    <string name="scan_pairing_unavailable">このコードは Hermit Agent を接続します。ホームのアカウントメニューにある「追加」を使ってください。</string>
     <string name="scan_close">閉じる</string>
     <!-- ui/components/Toast.kt: its close button, for TalkBack. -->
     <string name="toast_close">閉じる</string>

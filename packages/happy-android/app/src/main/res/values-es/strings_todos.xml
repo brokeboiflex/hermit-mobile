@@ -3,7 +3,7 @@
     <string name="todo_create_failed">No se ha podido crear. %1$s</string>
     <string name="todo_empty">Todavía no hay nada aquí. ¿Qué hay que hacer?</string>
     <string name="todo_loading">Cargando tareas…</string>
-    <string name="todo_missing">Esta lista de tareas no está aquí. Puede pertenecer a un Happy Agent al que este no puede acceder.</string>
+    <string name="todo_missing">Esta lista de tareas no está aquí. Puede pertenecer a un Hermit Agent al que este no puede acceder.</string>
     <string name="todo_show_completed">Mostrar completadas: %1$d</string>
     <string name="todo_hide_completed">Ocultar completadas: %1$d</string>
     <string name="todo_completed">Tareas completadas</string>
@@ -40,10 +40,10 @@
     <string name="todo_new_document">Nuevo documento</string>
     <string name="todo_no_lists">Aún no hay listas de tareas. Toca + para crear una.</string>
     <string name="todo_loading_lists">Cargando listas de tareas…</string>
-    <string name="todo_unsupported">Este Happy Agent no admite listas de tareas.</string>
+    <string name="todo_unsupported">Este Hermit Agent no admite listas de tareas.</string>
     <string name="surface_lists_documents">Documentos</string>
     <string name="surface_lists_todos">Tareas</string>
     <string name="document_lists_empty">Aún no hay documentos. Toca + para crear uno.</string>
     <string name="document_lists_loading">Cargando documentos…</string>
-    <string name="document_lists_unsupported">Este Happy Agent no admite documentos.</string>
+    <string name="document_lists_unsupported">Este Hermit Agent no admite documentos.</string>
 </resources>

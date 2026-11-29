@@ -58,9 +58,9 @@ class InstallDesktopScreenTest {
     fun phoneLayout() {
         show()
         rule.node(HeaderTags.BAR).assertExists()
-        rule.onNodeWithText("Open Happy on your computer").assertExists()
+        rule.onNodeWithText("Open Hermit on your computer").assertExists()
         rule.onNodeWithText("Choose Link\u00A0Mobile\u00A0App during onboarding.\nOr go to Settings\u00A0›\u00A0Mobile\u00A0Access.").assertExists()
-        rule.onNodeWithContentDescription("Download from happy.engineering").assertExists()
+        rule.onNodeWithContentDescription("Download from hermit.bot").assertExists()
         rule.node(InstallDesktopTags.BACKGROUND).assertExists()
 
         // The TV 96, the title 24 under it, the two lines 8 under that, the site 4 under; Scan 48 above the bottom.
@@ -128,7 +128,7 @@ class InstallDesktopScreenTest {
     fun scanTheSiteAndBack() {
         show()
         rule.onNodeWithText("Scan QR code").performClick()
-        rule.onNodeWithContentDescription("Download from happy.engineering").performClick()
+        rule.onNodeWithContentDescription("Download from hermit.bot").performClick()
         rule.node(HeaderTags.LEFT).performClick()
         assertEquals(listOf("scan", "site", "back"), taps)
     }

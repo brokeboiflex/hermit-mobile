@@ -32,7 +32,7 @@
     <string name="browser_close">Fechar</string>
     <string name="browser_share_link">Compartilhar link</string>
     <string name="browser_open_outside">Abrir no navegador (fora do proxy)</string>
-    <string name="link_menu_open_in_app">Abrir no navegador do Happy</string>
+    <string name="link_menu_open_in_app">Abrir no navegador do Hermit</string>
     <string name="link_menu_open_in_app_direct">No app, na rede deste telefone</string>
     <string name="link_menu_open_external">Abrir em navegador externo</string>
     <string name="link_menu_open_external_proxied">Fora da rede do agente</string>
@@ -42,7 +42,7 @@
     <string name="artifact_list_search">Buscar artefatos</string>
     <string name="artifact_list_empty">Ainda não há artefatos. Peça a um agente para criar um.</string>
     <string name="artifact_list_no_matches">Nenhum artefato corresponde.</string>
-    <string name="artifact_list_unsupported">Este Happy Agent não guarda artefatos.</string>
+    <string name="artifact_list_unsupported">Este Hermit Agent não guarda artefatos.</string>
     <string name="artifact_list_unavailable">Não foi possível carregar os artefatos. Verifique se o computador está ligado.</string>
     <string name="artifact_list_open">Abrir</string>
     <string name="artifact_list_copy_title">Copiar título</string>
@@ -98,7 +98,7 @@
     <string name="feed_empty">Nada aconteceu ainda. Novas tarefas, bots, documentos, listas de tarefas e artefatos aparecem aqui, com cada mudança neles.</string>
     <string name="feed_loading">Carregando a atividade…</string>
     <string name="feed_unavailable">Não foi possível carregar a atividade. Verifique se o computador está ligado.</string>
-    <string name="feed_unsupported">Este Happy Agent ainda não registra atividade. Atualize-o para vê-la aqui.</string>
+    <string name="feed_unsupported">Este Hermit Agent ainda não registra atividade. Atualize-o para vê-la aqui.</string>
     <string name="feed_everywhere">Em todo lugar</string>
     <string name="feed_places">Lugares</string>
     <string name="feed_no_clusters">Ainda não há nada para seguir. Tarefas, bots, documentos e listas de tarefas aparecem aqui quando algo acontece neles.</string>

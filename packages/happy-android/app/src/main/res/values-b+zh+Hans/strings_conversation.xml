@@ -28,8 +28,8 @@
     <string name="conversation_compacted">对话已压缩</string>
     <string name="conversation_compaction_failed">压缩失败</string>
     <string name="conversation_artifact">工件</string>
-    <string name="conversation_artifact_unavailable">请在电脑上的 Happy Agent 中打开。</string>
-    <string name="conversation_file_unavailable">文件会在电脑上的 Happy Agent 中打开。</string>
+    <string name="conversation_artifact_unavailable">请在电脑上的 Hermit Agent 中打开。</string>
+    <string name="conversation_file_unavailable">文件会在电脑上的 Hermit Agent 中打开。</string>
     <string name="conversation_picture">图片</string>
     <string name="conversation_picture_failed">无法加载此图片。</string>
     <string name="conversation_permission">权限请求</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">再次回答</string>
     <string name="conversation_secret_kept">已保存为 %1$s。再次回答无需重新输入。</string>
     <string name="conversation_secret_answer_failed">密钥已保存，但回答未送达。请重试。</string>
-    <string name="conversation_secret_malformed">此请求没有说明需要什么，因此没有可填写的内容。请在电脑上的 Happy Agent 中回答。</string>
-    <string name="conversation_secret_unavailable">这里需要一个密钥。请在电脑上的 Happy Agent 中回答。</string>
+    <string name="conversation_secret_malformed">此请求没有说明需要什么，因此没有可填写的内容。请在电脑上的 Hermit Agent 中回答。</string>
+    <string name="conversation_secret_unavailable">这里需要一个密钥。请在电脑上的 Hermit Agent 中回答。</string>
     <string name="conversation_older_failed">无法加载更早的消息。</string>
     <string name="conversation_load_failed">无法加载此对话</string>
     <string name="conversation_close">关闭</string>

@@ -106,7 +106,7 @@ class AgentConnectionSettingsTest {
         show(daemonVersion = "0.4.109")
         val row = rule.node(AgentSettingsTags.DAEMON_VERSION)
         row.performScrollTo().assertHasNoClickAction()
-        rule.onNodeWithText("Happy Agent · Version").assertIsDisplayed()
+        rule.onNodeWithText("Hermit Agent · Version").assertIsDisplayed()
         rule.onNodeWithText("0.4.109").assertIsDisplayed()
         assertDp("version row height", 64, row.bounds.height)
         rule.onNode(hasTestTag(ItemTags.CHEVRON) and hasAnyAncestor(hasTestTag(AgentSettingsTags.DAEMON_VERSION)), useUnmergedTree = true).assertDoesNotExist()
@@ -348,10 +348,10 @@ class AgentConnectionSettingsTest {
     fun disconnectingAsksAndCancelKeepsTheConnection() {
         show()
         rule.node(SettingsPageTags.REMOVE).performScrollTo().performClick()
-        rule.onNodeWithText("Disconnect Happy Agent?").assertIsDisplayed()
+        rule.onNodeWithText("Disconnect Hermit Agent?").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Disconnect Happy Agent?").assertDoesNotExist()
+        rule.onNodeWithText("Disconnect Hermit Agent?").assertDoesNotExist()
         assertEquals(emptyList<String>(), done)
 
         rule.node(SettingsPageTags.REMOVE).performClick()
@@ -397,7 +397,7 @@ class AgentConnectionSettingsTest {
         assertEquals(listOf(ThemePreference.Light), themes)
         rule.node(AgentPagesTags.HIDE_PROJECTS).assertIsOn().performClick()
         assertEquals(listOf(false), hidden)
-        rule.onNodeWithText("Home leaves your projects out, here and in Happy Desktop.").assertIsDisplayed()
+        rule.onNodeWithText("Home leaves your projects out, here and in Hermit Desktop.").assertIsDisplayed()
     }
 
     @Test

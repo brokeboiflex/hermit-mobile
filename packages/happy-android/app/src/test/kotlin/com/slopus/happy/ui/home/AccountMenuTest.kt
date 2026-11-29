@@ -57,9 +57,9 @@ class AccountMenuTest {
         rule.onNodeWithText("selfhost.test").assertExists()
         rule.onNodeWithText("Studio").assertExists()
         rule.onAllNodesWithText("Agent connection").assertCountEquals(0)
-        rule.onAllNodesWithText("Happy Agent").assertCountEquals(0)
+        rule.onAllNodesWithText("Hermit Agent").assertCountEquals(0)
         // The rows look alike, so TalkBack hears each one's kind.
-        rule.node(AccountMenuTags.entry("agent-connection-1")).assert(hasContentDescription("Studio, Happy Agent"))
+        rule.node(AccountMenuTags.entry("agent-connection-1")).assert(hasContentDescription("Studio, Hermit Agent"))
         rule.node(AccountMenuTags.entry("0123456789abcdef")).assert(hasContentDescription("Steve, Happy CLI"))
         rule.node(AccountMenuTags.entry("fedcba9876543210")).assert(hasContentDescription("Happy CLI"))
         rule.node(AccountMenuTags.entry("0123456789abcdef")).assertIsSelected()

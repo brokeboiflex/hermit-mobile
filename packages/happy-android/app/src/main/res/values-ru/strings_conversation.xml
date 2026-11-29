@@ -28,8 +28,8 @@
     <string name="conversation_compacted">Разговор сжат</string>
     <string name="conversation_compaction_failed">Не удалось сжать</string>
     <string name="conversation_artifact">Артефакт</string>
-    <string name="conversation_artifact_unavailable">Откройте его в Happy Agent на компьютере.</string>
-    <string name="conversation_file_unavailable">Файлы открываются в Happy Agent на компьютере.</string>
+    <string name="conversation_artifact_unavailable">Откройте его в Hermit Agent на компьютере.</string>
+    <string name="conversation_file_unavailable">Файлы открываются в Hermit Agent на компьютере.</string>
     <string name="conversation_picture">Изображение</string>
     <string name="conversation_picture_failed">Не удалось загрузить изображение.</string>
     <string name="conversation_permission">Запрос разрешения</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">Ответить снова</string>
     <string name="conversation_secret_kept">Сохранено как %1$s. Для повторного ответа вводить заново не нужно.</string>
     <string name="conversation_secret_answer_failed">Секрет сохранён, но ответ не дошёл. Попробуйте снова.</string>
-    <string name="conversation_secret_malformed">В этом запросе не сказано, что нужно, поэтому заполнять нечего. Ответьте на него в Happy Agent на компьютере.</string>
-    <string name="conversation_secret_unavailable">Здесь запрашивается секрет. Ответьте в Happy Agent на компьютере.</string>
+    <string name="conversation_secret_malformed">В этом запросе не сказано, что нужно, поэтому заполнять нечего. Ответьте на него в Hermit Agent на компьютере.</string>
+    <string name="conversation_secret_unavailable">Здесь запрашивается секрет. Ответьте в Hermit Agent на компьютере.</string>
     <string name="conversation_older_failed">Не удалось загрузить предыдущие сообщения.</string>
     <string name="conversation_load_failed">Не удалось загрузить этот разговор</string>
     <string name="conversation_close">Закрыть</string>

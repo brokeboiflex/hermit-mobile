@@ -11,7 +11,7 @@
     <string name="settings_change_avatar">Сменить аватар</string>
     <string name="settings_edit_name">Изменить имя</string>
     <string name="settings_hide_projects">Скрыть проекты</string>
-    <string name="settings_hide_projects_footer">Главный экран не показывает ваши проекты — здесь и в Happy Desktop.</string>
+    <string name="settings_hide_projects_footer">Главный экран не показывает ваши проекты — здесь и в Hermit Desktop.</string>
     <string name="settings_backup_restore">Резервная копия и восстановление</string>
     <string name="settings_show_secret_key">Показать секретный ключ</string>
     <string name="settings_hide_secret_key">Скрыть секретный ключ</string>
@@ -29,7 +29,7 @@
     <string name="settings_agents_custom_model">Своя модель…</string>
     <string name="settings_agents_enter_model_id">Введите точный ID модели</string>
     <string name="settings_agents_no_machines">Нет подключённых машин</string>
-    <string name="settings_agents_no_machines_subtitle">Запустите Happy на компьютере, чтобы подключить его</string>
+    <string name="settings_agents_no_machines_subtitle">Запустите Hermit на компьютере, чтобы подключить его</string>
     <string name="settings_agents_defaults">По умолчанию</string>
     <string name="settings_agents_clear_overrides">Сбросить переопределения</string>
     <string name="settings_agents_clear_overrides_subtitle">Вернуть всем агентам значения из кода</string>
@@ -52,7 +52,7 @@
     <string name="agent_settings_default_access">Доступ по умолчанию</string>
     <string name="agent_settings_default_access_description">Что новая сессия может делать без вопросов. Сохраняется в вашем аккаунте и действует на всех ваших устройствах.</string>
     <string name="agent_settings_new_sessions_unreadable">Не удалось загрузить модели. Проверьте подключение и откройте эту страницу снова.</string>
-    <string name="settings_analytics_not_saved">Аналитика пока выключена, но настройку не удалось сохранить. Она снова включится при следующем запуске Happy.</string>
+    <string name="settings_analytics_not_saved">Аналитика пока выключена, но настройку не удалось сохранить. Она снова включится при следующем запуске Hermit.</string>
     <string name="settings_analytics_not_turned_on">Не удалось включить аналитику. Повторите попытку позже.</string>
     <string name="settings_developer_mode_footer">Режим разработчика включён. Нажмите «Версия» десять раз, чтобы выключить его.</string>
 </resources>

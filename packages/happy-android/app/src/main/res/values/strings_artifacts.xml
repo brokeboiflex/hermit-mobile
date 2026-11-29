@@ -37,7 +37,7 @@
     <string name="browser_open_outside">Open in browser (outside proxy)</string>
 
     <!-- A link's long-press menu (ui/browser/Links.kt), in chats and documents. -->
-    <string name="link_menu_open_in_app">Open in Happy browser</string>
+    <string name="link_menu_open_in_app">Open in Hermit browser</string>
     <string name="link_menu_open_in_app_direct">In the app, on this phone’s network</string>
     <string name="link_menu_open_external">Open in external browser</string>
     <string name="link_menu_open_external_proxied">Outside the agent’s network</string>
@@ -48,7 +48,7 @@
     <string name="artifact_list_search">Search artifacts</string>
     <string name="artifact_list_empty">No artifacts yet. Ask an agent to make one.</string>
     <string name="artifact_list_no_matches">No artifacts match.</string>
-    <string name="artifact_list_unsupported">This Happy Agent doesn’t keep artifacts.</string>
+    <string name="artifact_list_unsupported">This Hermit Agent doesn’t keep artifacts.</string>
     <string name="artifact_list_unavailable">Artifacts couldn’t be loaded. Check that your computer is on.</string>
     <string name="artifact_list_open">Open</string>
     <string name="artifact_list_copy_title">Copy Title</string>
@@ -115,7 +115,7 @@
     <string name="feed_empty">Nothing has happened yet. New tasks, bots, documents, todo lists and artifacts show up here, with every change to them.</string>
     <string name="feed_loading">Loading activity…</string>
     <string name="feed_unavailable">Activity couldn’t be loaded. Check that your computer is on.</string>
-    <string name="feed_unsupported">This Happy Agent doesn’t track activity yet. Update it to see activity here.</string>
+    <string name="feed_unsupported">This Hermit Agent doesn’t track activity yet. Update it to see activity here.</string>
     <string name="feed_everywhere">Everywhere</string>
     <string name="feed_places">Places</string>
     <string name="feed_no_clusters">Nothing to follow yet. Tasks, bots, documents and todo lists show up here once something happens in them.</string>

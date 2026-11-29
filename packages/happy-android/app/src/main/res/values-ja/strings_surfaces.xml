@@ -8,13 +8,13 @@
     <string name="conversation_jump_to_latest">最新へ移動</string>
     <string name="conversation_jump_working">作業中</string>
     <string name="surface_join_failed">「%1$s」に参加できませんでした</string>
-    <string name="surface_missing">ここにはありません。この Happy Agent からは届かない別の Happy Agent のものかもしれません。</string>
+    <string name="surface_missing">ここにはありません。この Hermit Agent からは届かない別の Hermit Agent のものかもしれません。</string>
     <string name="document_untitled">無題</string>
     <string name="document_saved">保存済み</string>
     <string name="document_saving">保存中…</string>
     <string name="document_waiting">同期待ち</string>
     <string name="document_unavailable">このドキュメントを開けませんでした。</string>
-    <string name="document_markdown_only">このドキュメントを編集するには、新しいバージョンの Happy Agent が必要です。</string>
+    <string name="document_markdown_only">このドキュメントを編集するには、新しいバージョンの Hermit Agent が必要です。</string>
     <string name="document_gone">このドキュメントはなくなりました。</string>
     <string name="document_refused">エージェントが変更を受け付けなかったため、このドキュメントを読み込み直しました。</string>
     <string name="document_rename_title">ドキュメント名を変更</string>
@@ -40,7 +40,7 @@
     <string name="document_task_not_done">未完了</string>
     <string name="document_picture">画像</string>
     <string name="document_table">表</string>
-    <string name="document_unsupported">Happy がここで表示できないもの</string>
+    <string name="document_unsupported">Hermit がここで表示できないもの</string>
     <string name="document_someone">誰か</string>
     <string name="document_history">履歴</string>
     <string name="document_history_empty">まだ変更はありません</string>

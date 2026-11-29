@@ -9,7 +9,7 @@
     <string name="calendar_next">下一时段</string>
     <string name="calendar_loading">正在加载日历…</string>
     <string name="calendar_missing">此日历已不可用。</string>
-    <string name="calendar_unsupported">此Happy Agent尚不支持日历。</string>
+    <string name="calendar_unsupported">此Hermit Agent尚不支持日历。</string>
     <string name="calendar_retrying">无法连接到日历。正在自动重试。</string>
     <string name="calendar_truncated">仅显示前5,000次日程。请选择更短的时段。</string>
     <plurals name="calendar_more"><item quantity="other">另有%1$d项</item></plurals>

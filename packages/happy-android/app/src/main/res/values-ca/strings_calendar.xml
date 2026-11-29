@@ -9,7 +9,7 @@
     <string name="calendar_next">Període següent</string>
     <string name="calendar_loading">S’està carregant el calendari…</string>
     <string name="calendar_missing">Aquest calendari ja no està disponible.</string>
-    <string name="calendar_unsupported">Aquest Happy Agent encara no admet calendaris.</string>
+    <string name="calendar_unsupported">Aquest Hermit Agent encara no admet calendaris.</string>
     <string name="calendar_retrying">No s’ha pogut accedir al calendari. Es tornarà a intentar automàticament.</string>
     <string name="calendar_truncated">Només es mostren les primeres 5.000 ocurrències. Tria un període més curt.</string>
     <plurals name="calendar_more"><item quantity="one">+%1$d més</item><item quantity="many">+%1$d més</item><item quantity="other">+%1$d més</item></plurals>

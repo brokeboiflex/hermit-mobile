@@ -32,7 +32,7 @@
     <string name="browser_close">Tanca</string>
     <string name="browser_share_link">Comparteix l\'enllaç</string>
     <string name="browser_open_outside">Obre al navegador (sense proxy)</string>
-    <string name="link_menu_open_in_app">Obre al navegador de Happy</string>
+    <string name="link_menu_open_in_app">Obre al navegador de Hermit</string>
     <string name="link_menu_open_in_app_direct">A l\'app, a la xarxa d\'aquest telèfon</string>
     <string name="link_menu_open_external">Obre en un navegador extern</string>
     <string name="link_menu_open_external_proxied">Fora de la xarxa de l\'agent</string>
@@ -42,7 +42,7 @@
     <string name="artifact_list_search">Cerca artefactes</string>
     <string name="artifact_list_empty">Encara no hi ha artefactes. Demana a un agent que en creï un.</string>
     <string name="artifact_list_no_matches">Cap artefacte no coincideix.</string>
-    <string name="artifact_list_unsupported">Aquest Happy Agent no desa artefactes.</string>
+    <string name="artifact_list_unsupported">Aquest Hermit Agent no desa artefactes.</string>
     <string name="artifact_list_unavailable">No s\'han pogut carregar els artefactes. Comprova que l\'ordinador estigui engegat.</string>
     <string name="artifact_list_open">Obre</string>
     <string name="artifact_list_copy_title">Copia el títol</string>
@@ -98,7 +98,7 @@
     <string name="feed_empty">Encara no ha passat res. Aquí apareixen les noves tasques, bots, documents, llistes de tasques i artefactes, amb cada canvi que tinguin.</string>
     <string name="feed_loading">S’està carregant l’activitat…</string>
     <string name="feed_unavailable">No s’ha pogut carregar l’activitat. Comprova que l’ordinador estigui encès.</string>
-    <string name="feed_unsupported">Aquest Happy Agent encara no registra l’activitat. Actualitza’l per veure-la aquí.</string>
+    <string name="feed_unsupported">Aquest Hermit Agent encara no registra l’activitat. Actualitza’l per veure-la aquí.</string>
     <string name="feed_everywhere">Arreu</string>
     <string name="feed_places">Llocs</string>
     <string name="feed_no_clusters">Encara no hi ha res per seguir. Les tasques, bots, documents i llistes de tasques apareixen aquí quan hi passa alguna cosa.</string>

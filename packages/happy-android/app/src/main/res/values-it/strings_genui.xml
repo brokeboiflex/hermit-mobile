@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">Questo segreto è cambiato da quando il modulo è stato aperto. Controllalo e salva di nuovo.</string>
     <string name="genui_secret_exists">Esiste già un segreto con questo nome. Salvando ora lo modifichi.</string>
     <string name="genui_secret_refused">Il computer ha rifiutato questo modulo. Controlla nomi e valori.</string>
-    <string name="genui_secret_unavailable">Questo computer non può salvare segreti da qui. Aggiorna Happy Agent su di esso.</string>
+    <string name="genui_secret_unavailable">Questo computer non può salvare segreti da qui. Aggiorna Hermit Agent su di esso.</string>
     <string name="genui_secret_conflict">Impossibile salvare: l’agente che l’ha chiesto è archiviato oppure questo segreto non si può modificare qui.</string>
     <string name="genui_secret_failed">Impossibile salvare il segreto. Riprova.</string>
     <string name="genui_secret_added">%1$s aggiunto</string>

@@ -115,11 +115,11 @@ class SettingsSearchTest {
         rule.setHappyContent { AboutCard(AboutInfo("1.8.0 (412)", devMode = devMode), AboutActions()) }
         val line = "Developer mode is on. Tap Version ten times to turn it off."
         rule.onAllNodesWithText(line, substring = true).assertCountEquals(1)
-        rule.onAllNodesWithText("Happy Coder is a Codex", substring = true).assertCountEquals(1)
+        rule.onAllNodesWithText("Hermit is a Codex", substring = true).assertCountEquals(1)
         devMode = false
         rule.waitForIdle()
         rule.onAllNodesWithText(line, substring = true).assertCountEquals(0)
-        rule.onAllNodesWithText("Happy Coder is a Codex", substring = true).assertCountEquals(1)
+        rule.onAllNodesWithText("Hermit is a Codex", substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -163,7 +163,7 @@ class SettingsSearchTest {
         assertEquals(listOf("Ada Lovelace", "Work", "Studio"), titles.take(3))
         assertTrue("no sign out in $titles", titles.none { it == "Logout" })
         // Each says its kind by its product: Happy Agent, or Happy CLI for a Happy account (iOS 64edb6a34).
-        rule.onNodeWithText("Happy Agent", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Hermit Agent", useUnmergedTree = true).assertExists()
         rule.onAllNodesWithText("Happy CLI", useUnmergedTree = true).assertCountEquals(2)
         rule.node(SettingsSearchTags.profile("fedcba9876543210")).performClick()
         assertEquals(listOf("switch:fedcba9876543210"), done)

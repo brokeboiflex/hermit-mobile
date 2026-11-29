@@ -35,7 +35,7 @@
     <string name="plugins_refused_gone">それはもうありません。</string>
     <string name="plugins_refused_failed">うまくいきませんでした。もう一度お試しください。</string>
     <string name="plugins_field_required">必須</string>
-    <string name="plugins_not_installable">Happy Agent はまだこのプラグインをインストールできません。</string>
+    <string name="plugins_not_installable">Hermit Agent はまだこのプラグインをインストールできません。</string>
     <string name="plugins_signed_in_browser">ブラウザーでサインインを完了してから、ここに戻ってください。</string>
     <string name="plugins_uninstall">アンインストール</string>
     <string name="plugins_uninstall_title">%1$sをアンインストールしますか？</string>

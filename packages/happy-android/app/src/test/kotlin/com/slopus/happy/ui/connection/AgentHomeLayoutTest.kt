@@ -111,7 +111,7 @@ class AgentHomeLayoutTest {
                 Wire.surface("s4", "Week", "calendar", mapOf(Wire.USER to "3")),
             ),
             bots = listOf(
-                Wire.bot("b1", "Happy", Wire.agent("ab1", updatedAt = NOW - 20 * 60_000, subtasks = listOf(Wire.agent("as1", title = "Review the PR", subtask = true, parent = "ab1", updatedAt = NOW - 5 * 60_000)))),
+                Wire.bot("b1", "Hermit", Wire.agent("ab1", updatedAt = NOW - 20 * 60_000, subtasks = listOf(Wire.agent("as1", title = "Review the PR", subtask = true, parent = "ab1", updatedAt = NOW - 5 * 60_000)))),
                 Wire.bot("b2", "Research", Wire.agent("ab2", updatedAt = NOW - 3 * 3_600_000), orderKey = "2"),
             ),
             tasks = listOf(
@@ -335,7 +335,7 @@ class AgentHomeLayoutTest {
         // The card 16 in from the window, the mark 16 in from the card.
         assertBox("bot mark", mark, 32.dp, bot.top + 9.dp, 30.dp, 30.dp)
         fun titleStart(title: String) = rule.onNodeWithText(title, useUnmergedTree = true).bounds.left
-        assertDp("a bot's title follows its mark", 32 + 30 + 12, titleStart("Happy"))
+        assertDp("a bot's title follows its mark", 32 + 30 + 12, titleStart("Hermit"))
         assertDp("a task's too", 32 + 30 + 12, titleStart("Fix login redirect"))
         assertDp("a subtask's starts under its parent's title", 32 + 42, titleStart("Review the PR"))
         assertDp("a project's title follows its mark", 32 + 30 + 12, titleStart("happy"))
@@ -378,7 +378,7 @@ class AgentHomeLayoutTest {
         val pictures = AgentPictures("agent-connection-1") { path -> read += path; ByteArray(0) }
         val bootstrap = Wire.bootstrap(
             bots = listOf(
-                Wire.bot("b1", "Happy", Wire.agent("ab1"), thumbhash = "nvgJPJpwd3eAh4d3d4eAcAj4eA=="),
+                Wire.bot("b1", "Hermit", Wire.agent("ab1"), thumbhash = "nvgJPJpwd3eAh4d3d4eAcAj4eA=="),
                 Wire.bot("b2", "Research", Wire.agent("ab2"), orderKey = "2"),
             ),
         )
@@ -573,7 +573,7 @@ class AgentHomeLayoutTest {
         rule.waitForIdle()
         rule.node(AgentHomeTags.SEARCH).performClick()
         rule.node(AgentSearchTags.FIELD).performTextInput("connect")
-        rule.onNodeWithText("Connect Happy Agent").assertExists()
+        rule.onNodeWithText("Connect Hermit Agent").assertExists()
         rule.node(AgentSearchTags.FIELD).performTextReplacement("Settings")
         rule.node(AgentSearchTags.result("entry-settings")).performClick()
         assertEquals(1, settings)
@@ -713,7 +713,7 @@ class AgentHomeLayoutTest {
             // A pairing to redo is said by the list's first row, which pushes the rows down (iOS ba0d7da0e).
             if (next == AgentLinkStatus.Revoked) {
                 val notice = rule.node(AgentHomeTags.BANNER).bounds
-                rule.onNodeWithText("This phone was removed in Happy Agent. Connect the agent again to use it.", useUnmergedTree = true).assertExists()
+                rule.onNodeWithText("This phone was removed in Hermit Agent. Connect the agent again to use it.", useUnmergedTree = true).assertExists()
                 val pushed = rule.node(AgentHomeTags.row("section-places")).bounds
                 assertDp("notice content at the top with its 8 outer and 16 inner padding", first.top + 24.dp, notice.top)
                 assertTrue("the rows pushed under it", pushed.top >= notice.bottom && pushed.top > first.top)
@@ -746,7 +746,7 @@ class AgentHomeLayoutTest {
         status = AgentLinkStatus.Revoked
         rule.waitForIdle()
         rule.node(AgentHomeTags.UNAVAILABLE).assertExists()
-        rule.onNodeWithText("This phone was removed in Happy Agent. Connect the agent again to use it.", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("This phone was removed in Hermit Agent. Connect the agent again to use it.", useUnmergedTree = true).assertExists()
         // With a cached home: the rows, the notice, and connecting in the name's place.
         current = feed()
         rule.waitForIdle()

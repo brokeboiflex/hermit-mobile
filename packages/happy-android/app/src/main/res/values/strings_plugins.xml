@@ -40,7 +40,7 @@
     <string name="plugins_refused_gone">That\'s no longer there.</string>
     <string name="plugins_refused_failed">That didn\'t work. Try again.</string>
     <string name="plugins_field_required">Required</string>
-    <string name="plugins_not_installable">Happy Agent can\'t install this plugin yet.</string>
+    <string name="plugins_not_installable">Hermit Agent can\'t install this plugin yet.</string>
     <string name="plugins_signed_in_browser">Finish signing in in your browser, then come back here.</string>
     <string name="plugins_uninstall">Uninstall</string>
     <string name="plugins_uninstall_title">Uninstall %1$s?</string>

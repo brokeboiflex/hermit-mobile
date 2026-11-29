@@ -141,7 +141,7 @@ class SettingsLayoutTest {
             rule.node(tag).performScrollTo().performClick()
         }
         assertEquals(listOf("account", "backup", "appearance", "language", "voice", "agents", "storage", "scan", "url", "privacy"), opened)
-        for (title in listOf("What's New", "GitHub", "slopus/happy", "Report an Issue", "Privacy Policy", "Terms of Service", "1.8.0 (412)", "Commit 2026-10-16 03:12 UTC / abc1234")) {
+        for (title in listOf("What's New", "GitHub", "brokeboiflex/hermit-mobile", "Report an Issue", "Privacy Policy", "Terms of Service", "1.8.0 (412)", "Commit 2026-10-16 03:12 UTC / abc1234")) {
             rule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
         }
     }
@@ -172,7 +172,7 @@ class SettingsLayoutTest {
 
         rule.node(SettingsPageTags.account("agent-connection-1")).performTouchInput { longClick() }
         rule.onNodeWithText("Disconnect").performClick()
-        rule.onNodeWithText("Disconnect Happy Agent?").assertIsDisplayed()
+        rule.onNodeWithText("Disconnect Hermit Agent?").assertIsDisplayed()
         rule.onNode(hasText("Disconnect") and hasAnyAncestor(isDialog())).performClick()
         rule.waitForIdle()
         assertEquals(listOf("agent-connection-1"), removed)

@@ -3,7 +3,7 @@
 <resources>
     <string name="conversation_models_not_configured">Models not configured</string>
     <string name="conversation_model_hidden_account">Hidden account. It still works; it’s only kept out of the lists.</string>
-    <string name="conversation_model_account_removed">The %1$s account is no longer configured on this Happy Agent.</string>
+    <string name="conversation_model_account_removed">The %1$s account is no longer configured on this Hermit Agent.</string>
     <string name="conversation_model_account_off">The %1$s account is switched off, so nothing is sent to it.</string>
     <string name="conversation_model_chip">Model: %1$s</string>
     <string name="conversation_effort_chip">Effort: %1$s</string>

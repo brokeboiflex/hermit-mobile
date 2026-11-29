@@ -3,7 +3,7 @@
     <string name="todo_create_failed">作成できませんでした。%1$s</string>
     <string name="todo_empty">まだ何もありません。何をする必要がありますか？</string>
     <string name="todo_loading">ToDo を読み込み中…</string>
-    <string name="todo_missing">この ToDo リストはここにありません。このエージェントから接続できない Happy Agent に属している可能性があります。</string>
+    <string name="todo_missing">この ToDo リストはここにありません。このエージェントから接続できない Hermit Agent に属している可能性があります。</string>
     <string name="todo_show_completed">完了済み %1$d 件を表示</string>
     <string name="todo_hide_completed">完了済み %1$d 件を非表示</string>
     <string name="todo_completed">完了済みの ToDo</string>
@@ -40,10 +40,10 @@
     <string name="todo_new_document">新しいドキュメント</string>
     <string name="todo_no_lists">ToDo リストはまだありません。+ をタップして作成してください。</string>
     <string name="todo_loading_lists">ToDo リストを読み込み中…</string>
-    <string name="todo_unsupported">この Happy Agent は ToDo リストに対応していません。</string>
+    <string name="todo_unsupported">この Hermit Agent は ToDo リストに対応していません。</string>
     <string name="surface_lists_documents">ドキュメント</string>
     <string name="surface_lists_todos">ToDo</string>
     <string name="document_lists_empty">ドキュメントはまだありません。+ をタップして作成してください。</string>
     <string name="document_lists_loading">ドキュメントを読み込み中…</string>
-    <string name="document_lists_unsupported">この Happy Agent はドキュメントに対応していません。</string>
+    <string name="document_lists_unsupported">この Hermit Agent はドキュメントに対応していません。</string>
 </resources>

@@ -249,7 +249,7 @@ class MessageCheckTest {
             body,
         )
         val url = UndisplayableReport.url(null, "agent1", row, "2026.11.1")
-        assertTrue(url.startsWith("https://github.com/slopus/happy/issues/new?title=Android%3A%20a%20message%20failed%20to%20display&body="))
+        assertTrue(url.startsWith("https://github.com/brokeboiflex/hermit-mobile/issues/new?title=Android%3A%20a%20message%20failed%20to%20display&body="))
         assertTrue(java.net.URLDecoder.decode(url.substringAfter("body="), "UTF-8").contains("- Server: paired agent\n"))
     }
 }

@@ -32,7 +32,7 @@
     <string name="browser_close">Chiudi</string>
     <string name="browser_share_link">Condividi link</string>
     <string name="browser_open_outside">Apri nel browser (senza proxy)</string>
-    <string name="link_menu_open_in_app">Apri nel browser di Happy</string>
+    <string name="link_menu_open_in_app">Apri nel browser di Hermit</string>
     <string name="link_menu_open_in_app_direct">Nell\'app, sulla rete di questo telefono</string>
     <string name="link_menu_open_external">Apri in un browser esterno</string>
     <string name="link_menu_open_external_proxied">Fuori dalla rete dell\'agente</string>
@@ -42,7 +42,7 @@
     <string name="artifact_list_search">Cerca artefatti</string>
     <string name="artifact_list_empty">Ancora nessun artefatto. Chiedi a un agente di crearne uno.</string>
     <string name="artifact_list_no_matches">Nessun artefatto corrisponde.</string>
-    <string name="artifact_list_unsupported">Questo Happy Agent non conserva artefatti.</string>
+    <string name="artifact_list_unsupported">Questo Hermit Agent non conserva artefatti.</string>
     <string name="artifact_list_unavailable">Impossibile caricare gli artefatti. Verifica che il computer sia acceso.</string>
     <string name="artifact_list_open">Apri</string>
     <string name="artifact_list_copy_title">Copia titolo</string>
@@ -98,7 +98,7 @@
     <string name="feed_empty">Non è ancora successo niente. Qui compaiono nuovi task, bot, documenti, liste di cose da fare e artefatti, con ogni loro modifica.</string>
     <string name="feed_loading">Caricamento dell’attività…</string>
     <string name="feed_unavailable">Impossibile caricare l’attività. Controlla che il computer sia acceso.</string>
-    <string name="feed_unsupported">Questo Happy Agent non registra ancora l’attività. Aggiornalo per vederla qui.</string>
+    <string name="feed_unsupported">Questo Hermit Agent non registra ancora l’attività. Aggiornalo per vederla qui.</string>
     <string name="feed_everywhere">Ovunque</string>
     <string name="feed_places">Luoghi</string>
     <string name="feed_no_clusters">Non c’è ancora niente da seguire. Task, bot, documenti e liste di cose da fare compaiono qui quando vi succede qualcosa.</string>

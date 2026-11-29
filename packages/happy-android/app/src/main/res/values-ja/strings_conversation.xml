@@ -28,8 +28,8 @@
     <string name="conversation_compacted">会話を圧縮しました</string>
     <string name="conversation_compaction_failed">圧縮に失敗しました</string>
     <string name="conversation_artifact">アーティファクト</string>
-    <string name="conversation_artifact_unavailable">コンピュータの Happy Agent で開いてください。</string>
-    <string name="conversation_file_unavailable">ファイルはコンピュータの Happy Agent で開きます。</string>
+    <string name="conversation_artifact_unavailable">コンピュータの Hermit Agent で開いてください。</string>
+    <string name="conversation_file_unavailable">ファイルはコンピュータの Hermit Agent で開きます。</string>
     <string name="conversation_picture">画像</string>
     <string name="conversation_picture_failed">この画像を読み込めませんでした。</string>
     <string name="conversation_permission">許可のリクエスト</string>
@@ -56,8 +56,8 @@
     <string name="conversation_secret_answer">もう一度回答</string>
     <string name="conversation_secret_kept">%1$s として保存しました。もう一度回答するときに入力し直す必要はありません。</string>
     <string name="conversation_secret_answer_failed">シークレットは保存されましたが、回答が届きませんでした。もう一度お試しください。</string>
-    <string name="conversation_secret_malformed">このリクエストには必要なものが書かれていないため、入力する項目がありません。コンピュータの Happy Agent で回答してください。</string>
-    <string name="conversation_secret_unavailable">シークレットを求めています。コンピュータの Happy Agent で回答してください。</string>
+    <string name="conversation_secret_malformed">このリクエストには必要なものが書かれていないため、入力する項目がありません。コンピュータの Hermit Agent で回答してください。</string>
+    <string name="conversation_secret_unavailable">シークレットを求めています。コンピュータの Hermit Agent で回答してください。</string>
     <string name="conversation_older_failed">以前のメッセージを読み込めませんでした。</string>
     <string name="conversation_load_failed">この会話を読み込めませんでした</string>
     <string name="conversation_close">閉じる</string>

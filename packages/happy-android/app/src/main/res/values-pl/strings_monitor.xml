@@ -8,7 +8,7 @@
     <string name="monitor_live">Na żywo</string>
     <string name="monitor_reconnecting">Ponowne łączenie · ostatni pomiar</string>
     <string name="monitor_missing">Ten monitor systemu nie jest już dostępny.</string>
-    <string name="monitor_unsupported">Ten Happy Agent nie obsługuje jeszcze monitora systemu.</string>
+    <string name="monitor_unsupported">Ten Hermit Agent nie obsługuje jeszcze monitora systemu.</string>
     <string name="monitor_short_loading">Łączenie…</string>
     <string name="monitor_short_reconnecting">Ponowne łączenie</string>
     <string name="monitor_short_missing">Niedostępne</string>

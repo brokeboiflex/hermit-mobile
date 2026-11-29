@@ -111,7 +111,7 @@ class ProviderAccountsTest {
         // Nothing to press on a row but the row, and nothing under the card.
         rule.node(ProviderAccountsTags.signIn("codex")).assertDoesNotExist()
         rule.node(ProviderAccountsTags.token("claude_work")).assertDoesNotExist()
-        rule.onNodeWithText("Signing in here gives this account a login only Happy uses, so it stops using the system login.").assertDoesNotExist()
+        rule.onNodeWithText("Signing in here gives this account a login only Hermit uses, so it stops using the system login.").assertDoesNotExist()
     }
 
     /** No state makes a row taller: two lines, the second cut short. */
@@ -168,7 +168,7 @@ class ProviderAccountsTest {
         showAccounts(ProviderAccountsState.Loaded(listOf(codex, claude, grok).map { it.copy(enabled = false) }))
         rule.node(ProviderAccountsTags.LIST).assertDoesNotExist()
         rule.node(ProviderAccountsTags.EMPTY).assertExists()
-        rule.onNodeWithText("Every account on this Happy Agent is switched off.").assertExists()
+        rule.onNodeWithText("Every account on this Hermit Agent is switched off.").assertExists()
         rule.onNodeWithText("No accounts sign in with a subscription.").assertDoesNotExist()
     }
 
@@ -215,12 +215,12 @@ class ProviderAccountsTest {
         // The vendor, plan and email under the name.
         rule.onNodeWithText("Claude · Max · ada@example.com", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Source", useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("Signed in to Happy", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Signed in to Hermit", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("30m ago", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("In 7h", useUnmergedTree = true).assertExists()
         // Never used, and no error: a dash, never a missing row.
         assertEquals(2, rule.onAllNodes(androidx.compose.ui.test.hasText("—"), useUnmergedTree = true).fetchSemanticsNodes().size)
-        rule.onNodeWithText("Signing in here gives this account a login only Happy uses, so it stops using the system login.", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Signing in here gives this account a login only Hermit uses, so it stops using the system login.", useUnmergedTree = true).assertExists()
         rule.node(ProviderAccountsTags.ENABLED).performClick()
         rule.node(ProviderAccountsTags.signIn("claude_work")).performScrollTo().performClick()
         rule.node(ProviderAccountsTags.token("claude_work")).performScrollTo().performClick()

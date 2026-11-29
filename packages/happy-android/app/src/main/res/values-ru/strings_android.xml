@@ -21,10 +21,10 @@
     <string name="settings_appearance_file_diffs_sidebar_description">Показывать изменения git рядом с чатом на компьютере</string>
     <string name="chat_scroll_to_bottom">Прокрутить вниз</string>
     <string name="scan_unavailable">QR-сканер недоступен на этом устройстве. Вставьте ссылку вместо этого.</string>
-    <string name="scan_not_happy_code">Это не QR-код Happy.</string>
+    <string name="scan_not_happy_code">Это не QR-код Hermit.</string>
     <string name="scan_terminal_code_elsewhere">Этот код подключает терминал. Отсканируйте его в «Настройки › Отсканируйте QR-код для авторизации».</string>
     <string name="scan_account_code_elsewhere">Этот код привязывает новое устройство. Отсканируйте его в «Настройки › Резервная копия и восстановление › Привязать новое устройство».</string>
-    <string name="scan_pairing_unavailable">Этот код подключает Happy Agent. Используйте «Добавить» в меню аккаунтов на главном экране.</string>
+    <string name="scan_pairing_unavailable">Этот код подключает Hermit Agent. Используйте «Добавить» в меню аккаунтов на главном экране.</string>
     <string name="scan_close">Закрыть</string>
     <!-- ui/components/Toast.kt: its close button, for TalkBack. -->
     <string name="toast_close">Закрыть</string>

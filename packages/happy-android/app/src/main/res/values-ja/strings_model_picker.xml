@@ -3,7 +3,7 @@
 <resources>
     <string name="conversation_models_not_configured">モデルが設定されていません</string>
     <string name="conversation_model_hidden_account">非表示のアカウントです。引き続き使えますが、一覧には表示されません。</string>
-    <string name="conversation_model_account_removed">%1$s アカウントはこの Happy Agent に設定されていません。</string>
+    <string name="conversation_model_account_removed">%1$s アカウントはこの Hermit Agent に設定されていません。</string>
     <string name="conversation_model_account_off">%1$s アカウントはオフになっているため、何も送信されません。</string>
     <string name="conversation_model_chip">モデル: %1$s</string>
     <string name="conversation_effort_chip">思考量: %1$s</string>

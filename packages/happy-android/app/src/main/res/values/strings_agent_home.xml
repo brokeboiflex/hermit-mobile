@@ -7,8 +7,8 @@
     <string name="agent_home_working">Working…</string>
     <string name="agent_home_empty_title">No conversations yet</string>
     <string name="agent_home_empty_body">Start a chat with this agent and it shows here.</string>
-    <string name="agent_home_revoked">This phone was removed in Happy Agent. Connect the agent again to use it.</string>
-    <string name="agent_home_update_required">This agent needs a newer Happy. Update the app to use it.</string>
+    <string name="agent_home_revoked">This phone was removed in Hermit Agent. Connect the agent again to use it.</string>
+    <string name="agent_home_update_required">This agent needs a newer Hermit. Update the app to use it.</string>
 
     <string name="agent_artifacts_untitled">Untitled</string>
     <string name="agent_surface_add_todo">Add a todo</string>
@@ -52,7 +52,7 @@
     <string name="agent_settings_edit_avatar_prefix">"Change your avatar to "</string>
     <string name="agent_settings_connected">Connected</string>
     <string name="agent_settings_connecting">Connecting</string>
-    <string name="agent_settings_revoked">Removed from Happy Agent</string>
+    <string name="agent_settings_revoked">Removed from Hermit Agent</string>
     <string name="agent_settings_update">Update required</string>
-    <string name="agent_settings_remove_message">Happy forgets this agent on this phone. Happy Agent keeps listing the phone until you remove it there too.</string>
+    <string name="agent_settings_remove_message">Hermit forgets this agent on this phone. Hermit Agent keeps listing the phone until you remove it there too.</string>
 </resources>

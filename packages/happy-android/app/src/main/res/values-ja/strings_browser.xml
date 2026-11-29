@@ -9,9 +9,9 @@
     <string name="browser_problem_offline_title">オフラインです</string>
     <string name="browser_problem_offline_message">このスマートフォンはインターネットに接続されていません。接続されるとページが開きます。</string>
     <string name="browser_problem_unreachable_title">%1$s に接続できません</string>
-    <string name="browser_problem_unreachable_message">ページは %1$s を経由して開きますが、応答がありません。スリープしておらず、Happy が起動していることを確認してください。</string>
+    <string name="browser_problem_unreachable_message">ページは %1$s を経由して開きますが、応答がありません。スリープしておらず、Hermit が起動していることを確認してください。</string>
     <string name="browser_problem_unavailable_title">このページを開けません</string>
-    <string name="browser_problem_unavailable_message">ページは Happy Agent が動いているコンピュータを経由して開きますが、このページを開くための接続がありません。</string>
+    <string name="browser_problem_unavailable_message">ページは Hermit Agent が動いているコンピュータを経由して開きますが、このページを開くための接続がありません。</string>
     <string name="browser_problem_live_unavailable_title">このページのコンピュータを利用できません</string>
     <string name="browser_problem_live_unavailable_message">このページは、共有したエージェントが作業しているコンピュータで動いています。そのコンピュータを今は利用できないか、ページの共有が終了しています。</string>
     <string name="browser_problem_compute_disconnected_title">コンピュータが切断されました</string>

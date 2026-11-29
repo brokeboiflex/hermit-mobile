@@ -7,8 +7,8 @@
     <string name="agent_home_working">Pracuje…</string>
     <string name="agent_home_empty_title">Brak rozmów</string>
     <string name="agent_home_empty_body">Rozpocznij czat z tym agentem, a pojawi się tutaj.</string>
-    <string name="agent_home_revoked">Ten telefon został usunięty w Happy Agent. Połącz agenta ponownie, aby z niego korzystać.</string>
-    <string name="agent_home_update_required">Ten agent wymaga nowszej wersji Happy. Zaktualizuj aplikację, aby z niego korzystać.</string>
+    <string name="agent_home_revoked">Ten telefon został usunięty w Hermit Agent. Połącz agenta ponownie, aby z niego korzystać.</string>
+    <string name="agent_home_update_required">Ten agent wymaga nowszej wersji Hermit. Zaktualizuj aplikację, aby z niego korzystać.</string>
     <string name="agent_artifacts_untitled">Bez tytułu</string>
     <string name="agent_surface_add_todo">Dodaj zadanie</string>
     <string name="agent_surface_no_todos">Na razie nic tu nie ma.</string>
@@ -46,7 +46,7 @@
     <string name="agent_settings_edit_avatar_prefix">"Zmień swój awatar na "</string>
     <string name="agent_settings_connected">Połączono</string>
     <string name="agent_settings_connecting">Łączenie</string>
-    <string name="agent_settings_revoked">Usunięto z Happy Agent</string>
+    <string name="agent_settings_revoked">Usunięto z Hermit Agent</string>
     <string name="agent_settings_update">Wymagana aktualizacja</string>
-    <string name="agent_settings_remove_message">Happy zapomni tego agenta na tym telefonie. Happy Agent będzie wyświetlać telefon, dopóki nie usuniesz go także tam.</string>
+    <string name="agent_settings_remove_message">Hermit zapomni tego agenta na tym telefonie. Hermit Agent będzie wyświetlać telefon, dopóki nie usuniesz go także tam.</string>
 </resources>

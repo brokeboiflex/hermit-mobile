@@ -83,7 +83,7 @@ class AgentSharingTest {
         rule.setHappyContent { AgentSharingScreen(AgentSharingState.Ready(true, null), { _, _ -> }, {}) }
         rule.node(AgentSharingTags.toggle(AutoJoinKind.Tasks)).assertIsOn()
         rule.node(AgentSharingTags.toggle(AutoJoinKind.Surfaces)).assertDoesNotExist()
-        rule.onNodeWithText("Update this connection’s Happy Agent to change this preference.").assertExists()
+        rule.onNodeWithText("Update this connection’s Hermit Agent to change this preference.").assertExists()
     }
 
     @Test fun darkSharingUsesTheNormalSettingsCard() {

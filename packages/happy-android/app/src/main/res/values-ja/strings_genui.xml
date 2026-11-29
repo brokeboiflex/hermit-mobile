@@ -27,7 +27,7 @@
     <string name="genui_secret_stale">フォームを開いた後にこのシークレットが変更されました。確認してもう一度保存してください。</string>
     <string name="genui_secret_exists">この名前のシークレットはすでにあります。今保存するとそれを変更します。</string>
     <string name="genui_secret_refused">コンピューターがこのフォームを受け付けませんでした。名前と値を確認してください。</string>
-    <string name="genui_secret_unavailable">このコンピューターではここからシークレットを保存できません。Happy Agent を更新してください。</string>
+    <string name="genui_secret_unavailable">このコンピューターではここからシークレットを保存できません。Hermit Agent を更新してください。</string>
     <string name="genui_secret_conflict">保存できませんでした。依頼したエージェントがアーカイブされているか、このシークレットはここでは変更できません。</string>
     <string name="genui_secret_failed">シークレットを保存できませんでした。もう一度お試しください。</string>
     <string name="genui_secret_added">%1$s を追加しました</string>

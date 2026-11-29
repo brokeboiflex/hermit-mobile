@@ -35,7 +35,7 @@
     <string name="plugins_refused_gone">Això ja no hi és.</string>
     <string name="plugins_refused_failed">No ha funcionat. Torna-ho a provar.</string>
     <string name="plugins_field_required">Obligatori</string>
-    <string name="plugins_not_installable">Happy Agent encara no pot instal·lar aquest connector.</string>
+    <string name="plugins_not_installable">Hermit Agent encara no pot instal·lar aquest connector.</string>
     <string name="plugins_signed_in_browser">Acaba d’iniciar la sessió al navegador i torna aquí.</string>
     <string name="plugins_uninstall">Desinstal·la</string>
     <string name="plugins_uninstall_title">Vols desinstal·lar %1$s?</string>

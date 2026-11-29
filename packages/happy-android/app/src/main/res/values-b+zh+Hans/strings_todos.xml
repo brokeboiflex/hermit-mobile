@@ -3,7 +3,7 @@
     <string name="todo_create_failed">无法创建。%1$s</string>
     <string name="todo_empty">这里还没有内容。有什么需要做的？</string>
     <string name="todo_loading">正在加载待办事项…</string>
-    <string name="todo_missing">这里没有此待办清单。它可能属于此代理无法连接的 Happy Agent。</string>
+    <string name="todo_missing">这里没有此待办清单。它可能属于此代理无法连接的 Hermit Agent。</string>
     <string name="todo_show_completed">显示 %1$d 项已完成事项</string>
     <string name="todo_hide_completed">隐藏 %1$d 项已完成事项</string>
     <string name="todo_completed">已完成的待办事项</string>
@@ -40,10 +40,10 @@
     <string name="todo_new_document">新建文档</string>
     <string name="todo_no_lists">还没有待办清单。点击 + 创建一个。</string>
     <string name="todo_loading_lists">正在加载待办清单…</string>
-    <string name="todo_unsupported">此 Happy Agent 不支持待办清单。</string>
+    <string name="todo_unsupported">此 Hermit Agent 不支持待办清单。</string>
     <string name="surface_lists_documents">文档</string>
     <string name="surface_lists_todos">待办</string>
     <string name="document_lists_empty">还没有文档。点击 + 创建一个。</string>
     <string name="document_lists_loading">正在加载文档…</string>
-    <string name="document_lists_unsupported">此 Happy Agent 不支持文档。</string>
+    <string name="document_lists_unsupported">此 Hermit Agent 不支持文档。</string>
 </resources>

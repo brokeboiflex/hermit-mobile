@@ -18,10 +18,10 @@
     <string name="settings_appearance_file_diffs_sidebar_description">在桌面版於聊天旁顯示 git 變更</string>
     <string name="chat_scroll_to_bottom">捲動到底部</string>
     <string name="scan_unavailable">此裝置無法使用 QR 碼掃描器。請改為貼上連結。</string>
-    <string name="scan_not_happy_code">這不是 Happy 的 QR 碼。</string>
+    <string name="scan_not_happy_code">這不是 Hermit 的 QR 碼。</string>
     <string name="scan_terminal_code_elsewhere">此代碼用於連線終端機。請在「設定 › 掃描 QR Code 進行驗證」中掃描。</string>
     <string name="scan_account_code_elsewhere">此代碼用於連結新裝置。請在「設定 › 備份與還原 › 連結新裝置」中掃描。</string>
-    <string name="scan_pairing_unavailable">此代碼用於連線 Happy Agent。請使用首頁帳戶選單中的「新增」。</string>
+    <string name="scan_pairing_unavailable">此代碼用於連線 Hermit Agent。請使用首頁帳戶選單中的「新增」。</string>
     <string name="scan_close">關閉</string>
     <!-- ui/components/Toast.kt: its close button, for TalkBack. -->
     <string name="toast_close">關閉</string>

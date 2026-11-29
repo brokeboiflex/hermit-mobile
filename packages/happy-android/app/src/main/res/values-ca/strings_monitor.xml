@@ -8,7 +8,7 @@
     <string name="monitor_live">En directe</string>
     <string name="monitor_reconnecting">S’està reconnectant · última mostra</string>
     <string name="monitor_missing">Aquest monitor del sistema ja no està disponible.</string>
-    <string name="monitor_unsupported">Aquest Happy Agent encara no admet el monitor del sistema.</string>
+    <string name="monitor_unsupported">Aquest Hermit Agent encara no admet el monitor del sistema.</string>
     <string name="monitor_short_loading">S’està connectant…</string>
     <string name="monitor_short_reconnecting">S’està reconnectant</string>
     <string name="monitor_short_missing">No disponible</string>

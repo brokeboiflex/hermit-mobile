@@ -35,7 +35,7 @@
     <string name="plugins_refused_gone">Isso não existe mais.</string>
     <string name="plugins_refused_failed">Não deu certo. Tente de novo.</string>
     <string name="plugins_field_required">Obrigatório</string>
-    <string name="plugins_not_installable">O Happy Agent ainda não consegue instalar este plugin.</string>
+    <string name="plugins_not_installable">O Hermit Agent ainda não consegue instalar este plugin.</string>
     <string name="plugins_signed_in_browser">Termine o login no navegador e volte aqui.</string>
     <string name="plugins_uninstall">Desinstalar</string>
     <string name="plugins_uninstall_title">Desinstalar %1$s?</string>
