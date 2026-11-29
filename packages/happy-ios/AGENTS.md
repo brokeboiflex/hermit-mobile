@@ -11,6 +11,86 @@ are authoritative. Shared translations are plain JSON in
 RN-based icon, sending and diff generators are retired; their generated assets
 and fixtures remain. Preserve credential and push compatibility on upgrades.
 
+## Hermit
+
+This checkout is **Hermit**, a fork of Happy (`upstream` is slopus/happy).
+Its iPhone app pairs straight to an agent on the person's own computer with
+a `happy://direct?` code and uses none of the services Happy hosts. Where
+this section and the rest of the file disagree, this section is right: the
+rest is upstream's, left as it is so upstream's changes keep merging.
+
+- **The brand is in one place.** `Sources/HappyCore/Environment/Brand.swift`
+  holds the name, the bundle id, the site and the repository; the build's
+  configuration holds the rest (`project.yml`, `xtool.yml`,
+  `App/Info-*.plist`, `App/*.entitlements`, the asset catalogs, `AppClip/`).
+  Targets, schemes, modules, files and Info.plist keys keep Happy's names:
+  don't rename them, and don't scatter "Hermit" through the sources.
+- **Ids.** `bot.hermit.app` (Release), `bot.hermit.app.preview`,
+  `bot.hermit.app.dev`; the Mac app `bot.hermit.app.mac[.dev|.preview]`;
+  tests and harnesses `bot.hermit.app.<name>`. The built app is `Hermit.app`.
+- **What stays Happy's, as contracts.** The `happy://` scheme and the
+  pairing link's format (the agent and the desktop app emit them), wire
+  names, `X-Happy-Client`, Keychain and settings names, key-derivation
+  labels. `CloudPushDevice.appIds` stays Happy's too, so Hermit never
+  registers with Happy's push relay.
+- **Hosted services are hidden, not removed.** The app's Info.plists say
+  `HappyHostedServices` false, which `Brand.offersHostedServices()` reads:
+  no Use Happy Cloud on Start or Connect in the account menu
+  (`HappyCloud.isOfferedByDefault`), no call button (`HeaderBar.trailing`),
+  no Voice or Support rows in Settings or its search
+  (`SettingsIndex.offered`). A bundle without the key (the tests, the
+  harnesses) keeps upstream's behaviour, so upstream's tests still cover
+  those screens. The plists name no Google client, so Continue with Google
+  refuses. The App Clip exists only in the opt-in `AppClip/` specs.
+  Analytics and purchases send nothing without their build-time keys
+  (`HAPPY_POSTHOG_API_KEY`, `HAPPY_REVENUE_CAT_APPLE_KEY`); don't set them.
+- **No capabilities, no team.** `App/*.entitlements` are empty (no push,
+  no Sign in with Apple, no associated domains) and no file names a
+  development team, so a personal Apple team can sign a device build: pass
+  `DEVELOPMENT_TEAM=<id>`. Guard a code path rather than add one back.
+- **Copy is rewritten by script.** `node scripts/hermit/rebrand-copy.mjs`
+  puts the brand's name into the values of
+  `packages/happy-i18n/translations/*.json` and into the copy files it
+  lists, then runs both catalog generators. It leaves "Happy Cloud" and
+  "Happy CLI" (Happy's own cloud and command-line client) and the copy of
+  the hidden services. Run it after every upstream merge; in a conflict in
+  a file it writes, take upstream's side and run it again.
+- **Art is made by script.** `node scripts/hermit/make-brand-art.mjs` draws
+  the app icons, the mark (`logo-black.png`) and the HERMIT wordmark
+  (`logotype-*.png`) from `scripts/hermit/hermit-logo.png`, under
+  upstream's file names and sizes.
+- **Building here.** This Mac has Xcode 26.2 (Swift 6.2.3); upstream writes
+  for a newer one. The tree builds without raised type-checker limits. When
+  a merge brings an expression Swift 6.2.3 gives up on ("unable to
+  type-check this expression in reasonable time") or a concurrency capture
+  it refuses, split or annotate that expression; never raise the solver's
+  limits. XcodeGen isn't installed: use a copy of the 2.49.0 release
+  (`xcodegen.zip` from github.com/yonaskolb/XcodeGen/releases) from any
+  folder.
+
+  ```sh
+  xcodegen generate                        # writes Happy.xcodeproj (ignored)
+  xcodebuild -project Happy.xcodeproj -scheme Happy -configuration Debug \
+    -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath .build-sim \
+    -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+  xcrun simctl install <udid> .build-sim/Build/Products/Debug-iphonesimulator/Hermit.app
+  xcrun simctl launch <udid> bot.hermit.app.dev
+  xcrun simctl openurl <udid> 'happy://direct?…'   # a pairing code, as a link
+  swift test --build-system native         # the suites that need no simulator
+  ```
+
+  In a fresh checkout SwiftPM's first fetch can stop at "… already exists
+  in file system"; run the command again and it goes on. For the UIKit
+  bundles, `xcodebuild … build-for-testing` then `test-without-building
+  -testLanguage en -testRegion US` (schemes `Happy` and `HappyUIKitHosted`):
+  this Mac's simulators are not in English, and the tests read English.
+
+  On a fresh simulator `openurl` stops at iOS's "Open in Hermit?" prompt.
+  `xcrun simctl spawn <udid> defaults write
+  com.apple.launchservices.schemeapproval
+  'com.apple.CoreSimulator.CoreSimulatorBridge-->happy' -string
+  bot.hermit.app.dev`, then a restart of the simulator, answers it.
+
 ## Rules
 
 1. **UIKit only, never SwiftUI.** No Core Data, SwiftData or CloudKit.
