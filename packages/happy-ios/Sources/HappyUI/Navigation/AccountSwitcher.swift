@@ -223,9 +223,19 @@ final class AccountSwitcher: NSObject {
         let cloudSignOut = UIDeferredMenuElement.uncached { completion in
             MainActor.assumeIsolated { completion(Self.cloudSignOut()) }
         }
+        // The agent on this device, until it is one of the accounts above.
+        var thisDevice: [UIMenuElement] = []
+        if AccountAdding.offersThisDevice(context), let name = context.account.phoneAgent?.name {
+            let open = UIAction(title: name, image: UIImage(systemName: "iphone")) { [weak self] _ in
+                guard let self, let controller else { return }
+                AccountAdding.openThisDevice(context: context, from: controller)
+            }
+            open.accessibilityIdentifier = "account-this-device"
+            thisDevice = [open]
+        }
         return [
             UIMenu(options: .displayInline, children: choices),
-            UIMenu(options: .displayInline, children: HappyCloud.isOffered(in: context.variant) ? [add, cloud, cloudSignOut] : [add, cloudSignOut]),
+            UIMenu(options: .displayInline, children: thisDevice + (HappyCloud.isOffered(in: context.variant) ? [add, cloud, cloudSignOut] : [add, cloudSignOut])),
         ]
     }
 
