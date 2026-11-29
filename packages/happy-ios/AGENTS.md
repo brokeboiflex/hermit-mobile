@@ -102,12 +102,18 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   xcodegen generate                        # writes Happy.xcodeproj (ignored)
   xcodebuild -project Happy.xcodeproj -scheme Happy -configuration Debug \
     -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath .build-sim \
-    -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+    -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY=- build
   xcrun simctl install <udid> .build-sim/Build/Products/Debug-iphonesimulator/Hermit.app
   xcrun simctl launch <udid> bot.hermit.app.dev
   xcrun simctl openurl <udid> 'happy://direct?…'   # a pairing code, as a link
   swift test --build-system native         # the suites that need no simulator
   ```
+
+  `CODE_SIGN_IDENTITY=-` is Xcode's own signing to run locally: ad hoc,
+  with no team, no certificate and no prompt. Never build the simulator
+  app with `CODE_SIGNING_ALLOWED=NO`: an unsigned app has no
+  `application-identifier`, so the simulator's Keychain refuses it
+  (-34018) and a pairing the computer accepted can't be kept.
 
   In a fresh checkout SwiftPM's first fetch can stop at "… already exists
   in file system"; run the command again and it goes on. For the UIKit
@@ -120,6 +126,11 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   com.apple.launchservices.schemeapproval
   'com.apple.CoreSimulator.CoreSimulatorBridge-->happy' -string
   bot.hermit.app.dev`, then a restart of the simulator, answers it.
+
+- **A pairing's failure says what failed** (`PairingFailure`,
+  `Strings.PairingFailures`): for a code with an HTTPS address, a
+  certificate the phone doesn't trust, a name it can't find and a port
+  nothing answers on; and a connection the Keychain wouldn't keep.
 
 ## Rules
 

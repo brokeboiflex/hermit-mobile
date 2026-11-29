@@ -152,7 +152,10 @@ final class AgentPairingViewController: UIViewController {
         finished = true; job?.cancel(); expiry?.cancel()
         let service = service; Task { await service.cancel() }
         screen.primary.isLoading = false; screen.primary.isEnabled = false; screen.primary.title = "Pairing ended"
-        identity.body.string = error is PairingError ? error.localizedDescription : PairingError.unavailable.localizedDescription
+        // What went wrong as far as the phone can tell: a certificate it
+        // doesn't trust, a name it can't find and a connection it couldn't
+        // save are not "could not reach the agent".
+        identity.body.string = Strings.PairingFailures.words(PairingFailure(error, link: link))
         identity.emoji.string = ""; screen.secondary.title = "Back"
         view.setNeedsLayout()
     }
