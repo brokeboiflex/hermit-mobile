@@ -66,6 +66,8 @@ const COPY = [
     'Tests/HappyCoreTests/AccountKindNamingTests.swift',
     'Tests/HappyUIKitTests/AccountKindStringsTests.swift',
     'Tests/HappyUIKitTests/ChatLocalizedStringsTests.swift',
+    'Tests/HappyUIKitHostedTests/HostedComposeTargetTests.swift',
+    'Tests/HappyUIKitHostedTests/HostedProviderAccountsTests.swift',
 ];
 
 /**

@@ -160,7 +160,7 @@ final class HostedComposeTargetTests: XCTestCase {
         var agent = template
         agent.id = todaysAgent
         agent.createdAt += 11
-        agent.metadata = rigMetadata(host: "Mac", displayName: "Mac — Happy Agent", sibling: todaysMac)
+        agent.metadata = rigMetadata(host: "Mac", displayName: "Mac — Hermit Agent", sibling: todaysMac)
         try store.upsertMachine(agent)
         var server = template
         server.id = Self.server
@@ -189,7 +189,7 @@ final class HostedComposeTargetTests: XCTestCase {
         let today = machine(todaysMac, createdAt: base + 10, metadata: .object([
             "host": .string("MacBook-Pro-7.local"), "platform": .string("darwin"), "happyCliVersion": .string("1.2.6"), "homeDir": .string(SeededAccount.home),
         ]))
-        let agent = machine(todaysAgent, createdAt: base + 11, metadata: rigMetadata(host: "Mac", displayName: "Mac — Happy Agent", sibling: todaysMac))
+        let agent = machine(todaysAgent, createdAt: base + 11, metadata: rigMetadata(host: "Mac", displayName: "Mac — Hermit Agent", sibling: todaysMac))
         let server = machine(Self.server, createdAt: base + 5, metadata: rigMetadata(host: "happy-core", displayName: nil, sibling: nil))
         return ([old, today], [agent, server])
     }
@@ -260,7 +260,7 @@ final class HostedComposeTargetTests: XCTestCase {
         XCTAssertEqual(window.traitCollection.horizontalSizeClass, .compact, "run on a phone")
         let (chat, card, panel, start) = try await emptyChat(home, navigation)
         keep(window, "target-0-empty-chat-old-offline-mac")
-        XCTAssertEqual(start.kinds, [.session, .bot, .task], "Happy Agent on this account makes both")
+        XCTAssertEqual(start.kinds, [.session, .bot, .task], "Hermit Agent on this account makes both")
 
         panel.kind.selectedSegmentIndex = try XCTUnwrap(panel.sessionKinds.firstIndex(of: .bot))
         panel.kind.sendActions(for: .valueChanged)
@@ -281,7 +281,7 @@ final class HostedComposeTargetTests: XCTestCase {
             XCTAssertLessThan(frame.maxY, composerTop, "\(row) over the composer")
         }
         let machines = Self.actions(start.machineMenuElements()).map(\.title)
-        XCTAssertEqual(Set(machines), ["MacBook-Pro-7.local", "happy-core"], "only computers whose Happy Agent makes bots")
+        XCTAssertEqual(Set(machines), ["MacBook-Pro-7.local", "happy-core"], "only computers whose Hermit Agent makes bots")
         let asked = Self.frames(chat.view).filter { $0.contains(":NewWorkPanel") } + ["panel \(panel.convert(panel.bounds, to: chat.view))"]
 
         card.setText("yo", selection: NSRange(location: 2, length: 0))
@@ -475,7 +475,7 @@ final class HostedComposeTargetTests: XCTestCase {
         keep(window, "target-5-offline-in-row")
 
         let elements = start.machineMenuElements()
-        XCTAssertEqual((elements.first as? UIMenu)?.title, "This computer is offline. Start Happy on it or pick another.", "the menu says why at its head")
+        XCTAssertEqual((elements.first as? UIMenu)?.title, "This computer is offline. Start Hermit on it or pick another.", "the menu says why at its head")
         let actions = Self.actions(elements)
         XCTAssertEqual(actions.map(\.title), ["MacBook-Pro-7.local", "happy-core", "MacBook-Pro.local"], "online first")
         XCTAssertEqual(actions.map { $0.subtitle ?? "" }.prefix(2), ["online", "online"])
@@ -485,7 +485,7 @@ final class HostedComposeTargetTests: XCTestCase {
         card.delegate?.agentInputCardDidChangeText(card)
         card.delegate?.agentInputCardDidPressSend(card)
         try await until { chat.presentedViewController is UIAlertController }
-        XCTAssertEqual((chat.presentedViewController as? UIAlertController)?.message, "This computer is offline. Start Happy on it or pick another.")
+        XCTAssertEqual((chat.presentedViewController as? UIAlertController)?.message, "This computer is offline. Start Hermit on it or pick another.")
         try await Task.sleep(for: .milliseconds(400))
         keep(window, "target-5b-offline-send-explains")
         try await until {
@@ -605,7 +605,7 @@ final class HostedComposeTargetTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
         chat.view.layoutIfNeeded()
         keep(window, "late-2-happy-cli-only")
-        XCTAssertTrue(start.drafts.createsBot, "still a bot: Happy Agent may be on its way")
+        XCTAssertTrue(start.drafts.createsBot, "still a bot: Hermit Agent may be on its way")
         XCTAssertTrue(panel.isHidden, "still not known")
 
         // Happy Agent's arrive and the list is whole.
@@ -620,7 +620,7 @@ final class HostedComposeTargetTests: XCTestCase {
         XCTAssertFalse(panel.kind.isHidden)
         XCTAssertEqual(panel.sessionKind, .bot)
         XCTAssertFalse(panel.name.superview!.isHidden, "the name field shows")
-        XCTAssertEqual(start.drafts.draft.selectedMachineId, Self.todaysMac, "it went to the Happy Agent that makes bots")
+        XCTAssertEqual(start.drafts.draft.selectedMachineId, Self.todaysMac, "it went to the Hermit Agent that makes bots")
         XCTAssertEqual(start.drafts.draft.agentType, .rig)
         try assertBalanced(panel.machine, "arrived")
 
@@ -663,7 +663,7 @@ final class HostedComposeTargetTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
         chat.view.layoutIfNeeded()
         keep(window, "late-session-1-arrived")
-        XCTAssertFalse(panel.kind.isHidden, "Happy Agent makes bots and tasks: the kinds show")
+        XCTAssertFalse(panel.kind.isHidden, "Hermit Agent makes bots and tasks: the kinds show")
         XCTAssertEqual([panel.machine, panel.folder, panel.harness].map(\.isHidden), [false, false, false])
         XCTAssertEqual(panel.harness.title, "Codex")
         try assertBalanced(panel.machine, "session arrived")
@@ -700,7 +700,7 @@ final class HostedComposeTargetTests: XCTestCase {
         let english = [nil, .happyAgent, .happyCLI].map { Strings.ComposeTarget.label(target, offline: $0, now: now) }
             + ages.map { Strings.ComposeTarget.label(target, offline: .computer(lastSeenAt: now - $0), now: now) }
         XCTAssertEqual(english, [
-            "● Online", "● Happy Agent offline", "● Happy CLI offline",
+            "● Online", "● Hermit Agent offline", "● Happy CLI offline",
             "● Offline · now", "● Offline · 59m", "● Offline · 23h", "● Offline · 6d",
             "● Offline · 4w", "● Offline · 12mo", "● Offline · 99y",
         ])
@@ -775,7 +775,7 @@ final class HostedComposeTargetTests: XCTestCase {
             ("online", ("● Online", UIColor(Palette.sessionStatusOnline))),
             ("offline", ("● Offline · 2h", UIColor(Palette.warningText))),
             ("unknown", nil),
-            ("agent-offline", ("● Happy Agent offline", UIColor(Palette.warningText))),
+            ("agent-offline", ("● Hermit Agent offline", UIColor(Palette.warningText))),
             ("loading", ("● …", UIColor(Palette.textSecondary))),
         ]
         var chipAnchor: (maxX: CGFloat, midY: CGFloat)?
@@ -898,7 +898,7 @@ final class HostedComposeTargetTests: XCTestCase {
         try await until { start.drafts.draft.selectedMachineId == Self.server && panel.machine.title == "happy-core" && panel.machine.statusText == "● Online" }
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertTrue(start.drafts.createsTask)
-        XCTAssertEqual(frames(), before, "moving to the Happy Agent that came online moved the panel")
+        XCTAssertEqual(frames(), before, "moving to the Hermit Agent that came online moved the panel")
         try assertBalanced(panel.machine, "moved")
         keep(window, "target-10-task-moved-to-online-agent")
 

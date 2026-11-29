@@ -115,10 +115,10 @@ final class HostedProviderAccountsTests: XCTestCase {
         XCTAssertEqual(detail.shownRow("provider-detail-used")?.value, "4m ago")
         XCTAssertEqual(detail.shownRow("provider-detail-expires")?.value, "—")
         XCTAssertEqual(detail.shownRow("provider-detail-error")?.subtitle, "—")
-        XCTAssertEqual(detail.shownRow("provider-detail-source")?.value, "Signed in to Happy")
+        XCTAssertEqual(detail.shownRow("provider-detail-source")?.value, "Signed in to Hermit")
         XCTAssertNil(detail.shownRow("provider-detail-source")?.subtitle)
         XCTAssertEqual(detail.shownRow("provider-detail-name")?.subtitle, "Claude · Max · ada@example.com")
-        XCTAssertEqual(detail.shownFooters.last, "Signing in here gives this account a login only Happy uses, so it stops using the system login.")
+        XCTAssertEqual(detail.shownFooters.last, "Signing in here gives this account a login only Hermit uses, so it stops using the system login.")
         navigation.popViewController(animated: false)
         let codex = try await page("codex", list, navigation)
         XCTAssertEqual(codex.shownRowIDs.dropLast(), rows.dropLast(), "the same rows whatever the state")
@@ -145,7 +145,7 @@ final class HostedProviderAccountsTests: XCTestCase {
         navigation.popViewController(animated: false)
         _ = try await until { list.shownRowIDs == [["provider-accounts-all-off"]] ? true : nil }
         XCTAssertEqual(list.shownRow("provider-accounts-all-off")?.title, "No accounts")
-        XCTAssertEqual(list.shownRow("provider-accounts-all-off")?.subtitle, "Every account on this Happy Agent is switched off.")
+        XCTAssertEqual(list.shownRow("provider-accounts-all-off")?.subtitle, "Every account on this Hermit Agent is switched off.")
         XCTAssertEqual(list.shownRow("provider-accounts-all-off")?.dimmed, true)
     }
 
@@ -202,7 +202,7 @@ final class HostedProviderAccountsTests: XCTestCase {
         XCTAssertEqual(detail.shownRow("provider-sign-in-codex")?.value, "Owner only")
         XCTAssertEqual(detail.shownRow("provider-sign-in-codex")?.hint, "Only the team owner can change how accounts sign in.")
         XCTAssertNil(detail.shownRow("provider-detail-enabled")?.toggled, "the switch is the owner's too")
-        XCTAssertEqual(detail.shownFooters.last, "Signing in here gives this account a login only Happy uses, so it stops using the system login.", "the footer never changes")
+        XCTAssertEqual(detail.shownFooters.last, "Signing in here gives this account a login only Hermit uses, so it stops using the system login.", "the footer never changes")
         navigation.popViewController(animated: false)
         let claude = try await page("claude", list, navigation)
         XCTAssertEqual(claude.shownRow("provider-token-claude")?.dimmed, true)
