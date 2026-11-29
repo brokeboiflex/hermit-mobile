@@ -109,7 +109,9 @@ final class StartLayoutTests: XCTestCase {
         XCTAssertEqual(layout.metal.midX, layout.art.midX, accuracy: 0.001)
         XCTAssertEqual(layout.metal.midY, layout.art.midY, accuracy: 0.001)
         XCTAssertEqual(Set(layout.titles.map(\.minY)), [120])
-        XCTAssertEqual(Set(layout.bodies.map(\.minY)), [120 + 68 + 8])
+        // Typed first: Swift 6.2 finds the sum ambiguous inside the set literal.
+        let bodyY: CGFloat = 120 + 68 + 8
+        XCTAssertEqual(Set(layout.bodies.map(\.minY)), [bodyY])
         for (title, body) in zip(layout.titles, layout.bodies) {
             XCTAssertEqual(title.minX, 24)
             XCTAssertEqual(title.width, 345)

@@ -111,7 +111,8 @@ final class NewWorkLayoutTests: XCTestCase {
     }
 
     /// The kind, the note and the rows.
-    private let whole: CGFloat = 32 + 16 + 72 + 16 + 2 * 44 + 8
+    /// Summed as integers: Swift 6.2's type checker gives up on the CGFloat sum.
+    private let whole = CGFloat(32 + 16 + 72 + 16 + 2 * 44 + 8 as Int)
 
     /// Short of room nothing closes or shrinks, as on Happy Agent's new
     /// work: it stands a margin over the composer and runs up, until the

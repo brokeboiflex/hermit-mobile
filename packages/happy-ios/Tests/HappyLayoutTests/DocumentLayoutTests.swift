@@ -107,7 +107,8 @@ final class DocumentLayoutTests: XCTestCase {
         assertFrame(layout.strip, rect(8, 2, 317, 52))
         assertFrame(layout.buttons[0], rect(4, 4, 44, 44))
         assertFrame(layout.buttons[1], rect(50, 4, 44, 44))
-        let contentWidth: CGFloat = 4 + 12 * 44 + 11 * 2 + 4
+        // Summed as integers: Swift 6.2's type checker gives up on the CGFloat sum.
+        let contentWidth = CGFloat(4 + 12 * 44 + 11 * 2 + 4 as Int)
         XCTAssertEqual(layout.content.width, contentWidth)
         let few = DocumentToolbarLayout(width: 393, safeArea: .zero, count: 2)
         XCTAssertEqual(few.content.width, 317, "never narrower than the strip")
