@@ -370,11 +370,19 @@ public struct UsageOverview: Equatable, Sendable {
             for window in ["day", "week", "month"] {
                 for model in (windows[window]?[id] ?? [:]).keys.sorted() where !modelIds.contains(model) { modelIds.append(model) }
             }
-            let models = modelIds.map { model in
-                ModelLine(id: model, day: windows["day"]?[id]?[model]?.total ?? 0, week: windows["week"]?[id]?[model]?.total ?? 0, month: windows["month"]?[id]?[model]?.total ?? 0)
+            // Typed and one step each: Swift 6.2's type checker gives up on the
+            // three optional chains inside one inferred closure.
+            func total(_ window: String, _ model: String) -> Int {
+                guard let counts: TokenCounts = windows[window]?[id]?[model] else { return 0 }
+                return counts.total
             }
-            .filter { $0.day + $0.week + $0.month > 0 }
-            .sorted { $0.month != $1.month ? $0.month > $1.month : $0.id < $1.id }
+            let lines: [ModelLine] = modelIds.map { (model: String) -> ModelLine in
+                ModelLine(id: model, day: total("day", model), week: total("week", model), month: total("month", model))
+            }
+            let used: [ModelLine] = lines.filter { (line: ModelLine) -> Bool in line.day + line.week + line.month > 0 }
+            let models: [ModelLine] = used.sorted { (a: ModelLine, b: ModelLine) -> Bool in
+                a.month != b.month ? a.month > b.month : a.id < b.id
+            }
             let tokens = historyTokens[id] ?? 0
             guard plan != nil || !models.isEmpty || tokens > 0 else { continue }
             var strip: [UsageActivityDay]?

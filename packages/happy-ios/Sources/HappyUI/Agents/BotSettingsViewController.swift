@@ -39,8 +39,10 @@ final class BotSettingsViewController: UIViewController, UITextFieldDelegate, UI
     private let spinner = UIActivityIndicatorView(style: .medium)
     private lazy var picker = ProfilePhotoPicker { [weak self] in self?.choose($0) }
     private lazy var saveItem = UIBarButtonItem(title: Strings.Bots.save, primaryAction: UIAction { [weak self] _ in
-        Task { await self?.save() }
+        self?.saveTapped()
     })
+    /// Its own method: Swift 6.2 refuses the Task inside the lazy closure.
+    private func saveTapped() { Task { await save() } }
     private lazy var retryItem = UIBarButtonItem(title: Strings.Bots.tryAgain, primaryAction: UIAction { [weak self] _ in self?.load() })
 
     private static let captionFont = Fonts.ui(.semiBold, size: 17)

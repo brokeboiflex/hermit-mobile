@@ -15,8 +15,10 @@ final class PolicyDocumentViewController: UIViewController, UITextViewDelegate {
     private let note = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private lazy var saveItem = UIBarButtonItem(title: Strings.PolicyDocuments.save, primaryAction: UIAction { [weak self] _ in
-        Task { await self?.save() }
+        self?.saveTapped()
     })
+    /// Its own method: Swift 6.2 refuses the Task inside the lazy closure.
+    private func saveTapped() { Task { await save() } }
     /// The text as the server last had it; nil until read.
     private(set) var saved: String?
     private var saving = false

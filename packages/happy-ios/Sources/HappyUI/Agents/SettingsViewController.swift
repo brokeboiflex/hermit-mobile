@@ -556,6 +556,14 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
             // start on, Inference, Compute, Zones, Secrets, Usage). The phone's own cards keep their
             // places: the accounts and the server at the top, Support
             // Happy under the first group, Privacy and About at the end.
+            // One step each: Swift 6.2's type checker gives up on the single sum.
+            var agentRows: [SettingsRow] = [Row(Index.agents, action: { [weak self] in self?.open(.agents) })]
+            agentRows += providersRows(id)
+            agentRows += providerAccountRows(id)
+            agentRows += computeRows
+            agentRows += metadataRows
+            agentRows += usageRows
+            agentRows += pluginRows
             let groups: [[SettingsRow]] = [
                 [
                     Row(Index.appearance, action: { [weak self] in self?.open(.appearance) }),
@@ -564,7 +572,7 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
                     Row(Index.dataStorage, action: { [weak self] in self?.open(.dataStorage) }),
                 ],
                 [supportRow()],
-                ([Row(Index.agents, action: { [weak self] in self?.open(.agents) })] + providersRows(id) + providerAccountRows(id) + computeRows + metadataRows + usageRows + pluginRows).withHeader(Strings.SettingsGroups.agents),
+                agentRows.withHeader(Strings.SettingsGroups.agents),
             ]
             return ([
                 accountRows(),

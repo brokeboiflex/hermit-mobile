@@ -424,8 +424,12 @@ final class UsageAccountView: UIView {
 
     /// What it says: for the tests.
     var texts: [String] {
-        ([name, plan] + limits.flatMap { [$0.label, $0.resets] } + notes + models.flatMap { [$0.id, $0.totals] })
-            .filter { !$0.isHidden }.compactMap(\.text)
+        // One step each: Swift 6.2's type checker gives up on the single sum.
+        var labels: [UILabel] = [name, plan]
+        for row in limits { labels.append(contentsOf: [row.label, row.resets]) }
+        labels.append(contentsOf: notes)
+        for row in models { labels.append(contentsOf: [row.id, row.totals]) }
+        return labels.filter { !$0.isHidden }.compactMap(\.text)
     }
 }
 #endif
