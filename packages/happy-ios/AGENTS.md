@@ -127,6 +127,19 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   'com.apple.CoreSimulator.CoreSimulatorBridge-->happy' -string
   bot.hermit.app.dev`, then a restart of the simulator, answers it.
 
+- **Devices.** Settings › Devices (`DevicesViewController`, after Profile,
+  as desktop's Devices follows Account) is there only on a connection
+  whose health says `capabilities.mesh` (`AgentClient.servesMesh`): the
+  computer the phone is connected to, then each one linked with it, what
+  it offers, and Wake for an offline one a signal can be aimed at. The wire
+  types mirror the agent's `protocol/mesh.ts` field for field
+  (`Agents/Mesh.swift`; a nullable field is required, only `error` is
+  optional). `DevicesMonitor` reads the registry when the page opens and
+  then only follows `mesh.updated`, the greater version winning: nothing
+  polls, and a computer turns online when an event says so, never because
+  Wake was tapped. What a person reads says "devices" and "computers",
+  never mesh, node, peer or daemon, and never the agent's own sentence
+  (`Strings.Devices`, `NativeTranslations+Devices`).
 - **A pairing's failure says what failed** (`PairingFailure`,
   `Strings.PairingFailures`): for a code with an HTTPS address, a
   certificate the phone doesn't trust, a name it can't find and a port

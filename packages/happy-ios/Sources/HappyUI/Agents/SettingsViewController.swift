@@ -110,6 +110,10 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
     /// Whether the shown computer serves plugins: its home has their row.
     private var pluginsServed = false
     private var providerSignInRead: Task<Void, Never>?
+    /// Whether the shown computer keeps the computers linked with it
+    /// (`capabilities.mesh`); read from its health each time it is shown.
+    private var devicesServed = false
+    private var devicesRead: Task<Void, Never>?
     /// What the shown computer's new sessions start on, and its models
     /// followed while its page shows, for New Sessions.
     private var modelPreferences = ModelPreferences()
@@ -385,6 +389,8 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         pluginsServed = false
         providerSignIn = false
         providerSignInRead?.cancel(); providerSignInRead = nil
+        devicesServed = false
+        devicesRead?.cancel(); devicesRead = nil
         modelPreferences = ModelPreferences()
         modelsWatch?.invalidate()
         modelsWatch = nil
@@ -429,6 +435,11 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
                 providerSignIn = true
                 rebuild()
             }
+        }
+        devicesRead = Task { [weak self, client = session.client] in
+            guard (try? await client.servesMesh()) == true, !Task.isCancelled, let self else { return }
+            devicesServed = true
+            rebuild()
         }
         prioritizingWatch = session.watch { [weak self] snapshot in
             guard let self, prioritizing != snapshot.prioritizing else { return }
@@ -568,13 +579,18 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
             agentRows += metadataRows
             agentRows += usageRows
             agentRows += pluginRows
+            // Devices follows Profile, as desktop's Devices follows Account.
+            var generalRows: [SettingsRow] = [
+                Row(Index.appearance, action: { [weak self] in self?.open(.appearance) }),
+                Row(Index.profile, image: profilePhoto, value: profileName.isEmpty ? nil : profileName, action: { [weak self] in self?.openProfile() }),
+            ]
+            generalRows += devicesRows(id)
+            generalRows += [
+                Row(Index.agentVoice, value: voiceValue(), action: { [weak self] in self?.open(.agentVoice) }),
+                Row(Index.dataStorage, action: { [weak self] in self?.open(.dataStorage) }),
+            ]
             let groups: [[SettingsRow]] = [
-                [
-                    Row(Index.appearance, action: { [weak self] in self?.open(.appearance) }),
-                    Row(Index.profile, image: profilePhoto, value: profileName.isEmpty ? nil : profileName, action: { [weak self] in self?.openProfile() }),
-                    Row(Index.agentVoice, value: voiceValue(), action: { [weak self] in self?.open(.agentVoice) }),
-                    Row(Index.dataStorage, action: { [weak self] in self?.open(.dataStorage) }),
-                ],
+                generalRows,
                 [supportRow()],
                 agentRows.withHeader(Strings.SettingsGroups.agents),
             ]
@@ -912,6 +928,16 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         let cloud = shown.flatMap { Session.session(for: $0.id, context: context) }?.isCloud == true
         let about = cloud ? Strings.HappyCloud.aboutFooter : Strings.Settings.aboutFooter
         return context.account.localSettings.devModeEnabled ? Strings.developerModeFooter + "\n\n" + about : about
+    }
+
+    /// Devices, where the shown computer's health says it keeps the
+    /// computers linked with it (`capabilities.mesh`): one that keeps
+    /// none has no row.
+    private func devicesRows(_ id: String) -> [SettingsRow] {
+        guard devicesServed, let session = Session.session(for: id, context: context) else { return [] }
+        return [SettingsRow(SettingsIndex.devices, action: { [weak self] in
+            self?.navigationController?.pushViewController(DevicesViewController(session: session), animated: true)
+        })]
     }
 
     /// What search looks through: the page's rows and the profiles.

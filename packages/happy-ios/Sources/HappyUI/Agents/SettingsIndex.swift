@@ -24,6 +24,10 @@ enum SettingsIndex {
     static var groupToolCalls: Entry { Entry(id: "group-tool-calls", title: Strings.ToolSections.title, glyph: "layers-outline", tile: .indigo) }
     static var connection: Entry { Entry(id: "connection", title: Strings.Connection.title, glyph: "pulse-outline", tile: .teal) }
     static var computes: Entry { Entry(id: "computes", title: Strings.Compute.title, glyph: "server-outline", tile: .blue) }
+    /// The computer and the ones linked with it, where its health says it
+    /// keeps them. Not in `computer`, which home's search reads: a
+    /// computer that keeps none has no such row.
+    static var devices: Entry { Entry(id: "devices", title: Strings.Devices.title, glyph: "desktop-outline", tile: .blue) }
     static var zones: Entry { Entry(id: "zones", title: Strings.CloudMetadata.zones, glyph: "shield-checkmark-outline", tile: .purple) }
     static var secrets: Entry { Entry(id: "secrets", title: Strings.CloudMetadata.secrets, glyph: "key-outline", tile: .indigo) }
     static var account: Entry { Entry(id: "account", title: Strings.Settings.account, glyph: "person-circle-outline", tile: .blue) }
