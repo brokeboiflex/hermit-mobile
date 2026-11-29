@@ -44,9 +44,13 @@ final class HostedPhotoEditorPerformanceTests: XCTestCase {
                 context.fill(CGRect(x: x, y: 0, width: 32, height: 2048))
             }
         }
-        let strokes = (0..<24).map { n in
-            PhotoStroke(tool: n % 4 == 0 ? .neon : .marker, color: RGBA(red: 0.2, green: 0.8, blue: 0.3), width: 40,
-                        points: (0..<60).map { p in CGPoint(x: 100 + p * 30, y: 100 + n * 70 + p % 6 * 5) })
+        // Typed and one step each: Swift 6.2's type checker gives up on the nested maps.
+        let strokes: [PhotoStroke] = (0..<24).map { (n: Int) -> PhotoStroke in
+            let points: [CGPoint] = (0..<60).map { (p: Int) -> CGPoint in
+                let x: Int = 100 + p * 30, y: Int = 100 + n * 70 + p % 6 * 5
+                return CGPoint(x: x, y: y)
+            }
+            return PhotoStroke(tool: n % 4 == 0 ? .neon : .marker, color: RGBA(red: 0.2, green: 0.8, blue: 0.3), width: 40, points: points)
         }
         let edit = PhotoEdit(canvas: size, strokes: strokes)
         let draw = PhotoDrawViewController(picture: image, edit: edit)
