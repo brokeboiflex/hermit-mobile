@@ -14,6 +14,131 @@ remain compatibility baselines. Version and voice agent configuration are
 owned by `app/build.gradle.kts`, Firebase by `app/google-services.json`.
 Preserve credential and push compatibility on upgrades.
 
+## Hermit
+
+This checkout is **Hermit**, a fork of Happy (`upstream` is slopus/happy).
+Its Android app pairs straight to an agent on the person's own computer with
+a `happy://direct?` code and uses none of the services Happy hosts. Where
+this section and the rest of the file disagree, this section is right: the
+rest is upstream's, left as it is so upstream's changes keep merging.
+`packages/happy-ios/AGENTS.md` has the same section for the iPhone app; a
+decision made for one app is made for both.
+
+- **The brand is in the build's configuration and one file.**
+  `app/build.gradle.kts` holds the name (`brandName`), the application ids
+  (`brandId`) and the hosted-services switch (`hostedServices`);
+  `config/Brand.kt` holds the site and the repository and reads the switch.
+  The namespace (`com.slopus.happy`), modules, classes, resource names,
+  themes and preference names keep Happy's: don't rename them, and don't
+  scatter "Hermit" through the sources. `BrandTest` holds the name, the id,
+  the site and the repository to happy-ios's `Brand.swift`.
+- **Ids.** `bot.hermit.app` (`release`), `bot.hermit.app.preview`,
+  `bot.hermit.app.dev` (`debug`), `bot.hermit.app.bench`; on the launcher
+  "Hermit", "Hermit (preview)", "Hermit (dev)". Where the rest of this file
+  names `com.slopus.happy.dev` or `com.ex3ndr.happy` in an `adb` command,
+  read these.
+- **What stays Happy's, as contracts.** The `happy://` scheme and the
+  pairing link's format (the agent and the desktop app emit them), wire
+  names, `X-Happy-Client`, preference and Keystore names, key-derivation
+  labels, and the launcher's alias `com.ex3ndr.happy.MainActivity`.
+  `CloudPushApi.APP_IDS` stays Happy's too, so Hermit never registers with
+  Happy's push relay.
+- **Hosted services are hidden, not removed.** `hostedServices` is false,
+  which reaches the app as `BuildConfig.HOSTED_SERVICES` and is read only
+  through `Brand.offersHostedServices`: no Use Happy Cloud on the first
+  screen or Connect to Happy Cloud in the account menu
+  (`HappyCloud.offeredByDefault`; with them goes Continue with Google,
+  which lives on Happy Cloud's sign-in), no voice button on either home
+  (`AgentHome`, `HomeListHost`), no Voice, Support us, Manage subscriptions
+  or Support Happy rows in Settings, its search or home's search
+  (`ui/settings/HostedRows`), and Get help offers the fork's issues only.
+  `HAPPY_HOSTED_SERVICES=1` or `-Phappy.hostedServices=true` brings all of
+  it back. The unit tests' JVM sets `happy.hostedServices=true`
+  (`testOptions` in `app/build.gradle.kts`), so upstream's tests still
+  cover those screens: guard a new entry point with
+  `Brand.offersHostedServices` rather than change its test. A release or
+  preview build needs no voice agent ID while the switch is off.
+  Analytics and purchases send nothing without their build-time keys
+  (`EXPO_PUBLIC_POSTHOG_API_KEY`, `EXPO_PUBLIC_REVENUE_CAT_GOOGLE`); don't
+  set them.
+- **No push.** `app/google-services.json` is Happy's and has no client for
+  Hermit's ids, so the build generates no Firebase resources (see "Push":
+  there is no google-services plugin to fail), `FirebaseStart.ensure` is
+  false and push reports unsupported: no prompt, no token, nothing
+  registered. Don't add a made-up client. `FirebaseStartTest` skips itself
+  while the build has no `google_app_id`. Push comes back with a
+  `google-services.json` from Hermit's own Firebase project that lists the
+  three ids, and a server that sends to it.
+- **Happy's web links are still claimed.** The main and release manifests
+  keep upstream's verified App Links (`app.happy.engineering`,
+  `link.happy.page`, Happy Cloud's `/join`), which `AppLinksManifestTest`
+  holds to the built manifest. They can't verify for Hermit's ids, so such
+  a link opens the browser; at install Play services asks Google's Digital
+  Asset Links API about them.
+- **What a start without a pairing sends: nothing of the app's own.**
+  Measured on the emulator (per-uid `dumpsys netstats --poll`, and the
+  wire with Wi-Fi off): no request from the app in its first 45 s. The one
+  download in its name is androidx's: `EmojiCompatInitializer` asks Play
+  services' font provider for the emoji font, which Play services fetches
+  from Google once per device (about 3 MB, on an unmetered network).
+- **Copy is rewritten by script.**
+  `node ../happy-ios/scripts/hermit/rebrand-copy.mjs` puts the brand's name
+  into the shared catalogs (and so `res/values*/strings.xml`), into the text
+  of every `res/values*/strings_<area>.xml`, and into the string literals of
+  the tests its `ANDROID_COPY` lists, which repeat those sentences. It
+  leaves "Happy Cloud" and "Happy CLI" (Happy's own cloud and command-line
+  client) and the copy of the hidden services (its `ANDROID_HOSTED`: voice,
+  calls, Happy Cloud, Compute, the migration card), in the resources and in
+  a test's literal that repeats one. Run it after every upstream merge; in
+  a conflict in a file it writes, take upstream's side and run it again.
+  When a merged test then fails on a sentence that now says Hermit, add its
+  file to `ANDROID_COPY` and run the script; never retype the sentence.
+  What it doesn't reach still says Happy: `res/raw/changelog.json`
+  (upstream's release notes), Kotlin literals no person reads as the app's
+  own words (diagnostics, logs, protocol errors, each error's English twin
+  of its resource), and comments.
+- **Art is made by script.**
+  `node ../happy-ios/scripts/hermit/make-brand-art.mjs` draws the adaptive
+  launcher icon's three layers (`mipmap-*/ic_launcher_*`: the mark inside
+  the 66 dp safe circle, the flat `#101014` ground, the mark's silhouette
+  for themed icons), the notification icon, the mark (`logo_black`,
+  `happy_logo`) and the HERMIT wordmark (`logotype_*`) from the logo beside
+  it, under upstream's file names and pixel sizes, by nearest neighbour
+  only.
+- **Building here.** This Mac has no system Java and no `ANDROID_HOME`.
+  Gradle runs on Android Studio's bundled JDK (25) and provisions the
+  toolchain's JDK 21 itself (foojay, into `~/.gradle/jdks`); the SDK is
+  Android Studio's, named by an untracked `local.properties`
+  (`sdk.dir=/Users/<you>/Library/Android/sdk`).
+
+  ```sh
+  export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+  export ANDROID_HOME="$HOME/Library/Android/sdk"
+  cd packages/happy-android
+  ./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk, bot.hermit.app.dev
+  ./gradlew :app:testDebugUnitTest   # the app's unit and Robolectric tests, about 11 minutes
+  $ANDROID_HOME/build-tools/36.1.0/aapt2 dump badging app/build/outputs/apk/debug/app-debug.apk
+  ```
+
+  To see it without a window, on an emulator that keeps nothing
+  (`-read-only`: the AVD is left as it was), always naming the emulator so
+  a phone on USB is left alone:
+
+  ```sh
+  $ANDROID_HOME/emulator/emulator -avd medium_phone -read-only -no-window -no-audio -no-boot-anim -no-snapshot-save -port 5560 &
+  adb=$ANDROID_HOME/platform-tools/adb
+  until [ "$($adb -s emulator-5560 shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+  $adb -s emulator-5560 install -r app/build/outputs/apk/debug/app-debug.apk
+  $adb -s emulator-5560 shell am start -W -n bot.hermit.app.dev/com.ex3ndr.happy.MainActivity
+  $adb -s emulator-5560 exec-out screencap -p > first-screen.png
+  $adb -s emulator-5560 shell am start -a android.intent.action.VIEW -d 'happy://direct?…'   # a pairing code, as a link
+  $adb -s emulator-5560 emu kill
+  ```
+
+  The debug build also puts upstream's "Gen UI fixtures" on the launcher.
+  The emulator's `-tcpdump` sees only its mobile interface: turn Wi-Fi off
+  (`svc wifi disable`) before reading what a start sends from it.
+
 ## Scope
 
 - **Latest protocol only.** `packages/happy-wire`, the CLI/agent producers,
