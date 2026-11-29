@@ -27,6 +27,8 @@ public final class AccountController {
     public private(set) var localSettings: LocalSettings
     public private(set) var isAddingAccount = false
     public let agentConnections: AgentConnections
+    /// The agent that runs on this device, where the app has one.
+    public let phoneAgent: PhoneAgent?
     /// With no Happy account to open (none chosen at launch, or the last
     /// one signed out), a paired computer opens instead of Welcome, at once.
     /// Set by builds
@@ -100,6 +102,7 @@ public final class AccountController {
         accountCredentialStore: AccountCredentialStore? = nil,
         agentConnectionCredentialStore: any AgentConnectionCredentialStore = InMemoryAgentConnectionCredentialStore(),
         agentTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) },
+        phoneAgent: PhoneAgent? = nil,
         rnServerImport: @escaping @Sendable () -> ImportedAccountServer = { RNServerConfigImporter.readFromDocuments() },
         localSettingsFactory: ((String) -> KeyValueStore)? = nil,
         transport: HTTPTransport = URLSessionTransport(),
@@ -120,7 +123,13 @@ public final class AccountController {
         self.appState = appState
         self.deliveryActivity = deliveryActivity
         pushQueue = PushUnregisterQueue(store: pushUnregisterStore, transport: transport, clientID: clientID)
-        self.agentConnections = AgentConnections(credentials: agentConnectionCredentialStore, directory: storeDirectory, makeTransport: agentTransport)
+        self.phoneAgent = phoneAgent
+        // This device's own agent is reached in process; every computer as before.
+        self.agentConnections = AgentConnections(credentials: agentConnectionCredentialStore, directory: storeDirectory, makeTransport: { credentials in
+            if credentials.onThisDevice == true, let phoneAgent { return phoneAgent.transport() }
+            return agentTransport(credentials)
+        })
+        phoneAgent?.connections.value = agentConnections
         self.agentConnections.onChange = { [weak self] in
             guard let self else { return }
             self.notifyAccounts()
@@ -1064,6 +1073,18 @@ public final class AccountController {
         profileDirty = true
         notifyAccounts()
         scheduleProfilePersistence()
+    }
+
+    /// Opens the agent that runs on this device, making its connection the
+    /// first time: beside the person's computers from then on.
+    public func openThisDevice() async throws {
+        guard let phoneAgent else { throw AccountSwitchError.unknownAccount }
+        guard !busy else { throw AccountSwitchError.operationInProgress }
+        busy = true; defer { finishOperation() }
+        _ = await prepareStorageDirectory()
+        let account = try await agentConnections.openThisDevice(name: phoneAgent.name)
+        isAddingAccount = false
+        try await activateAgentConnection(account.id)
     }
 
     public func addAgentConnection(_ credentials: AgentConnectionCredentials, name: String) async throws {

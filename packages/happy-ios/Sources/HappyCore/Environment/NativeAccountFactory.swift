@@ -12,7 +12,8 @@ public enum NativeAccountFactory {
         defaultsNamespace: String? = nil,
         importLegacyServer: @escaping @Sendable () -> ImportedAccountServer = { RNServerConfigImporter.readFromDocuments() },
         appState: @escaping @Sendable () async -> String = AccountSession.Dependencies.alwaysActive,
-        deliveryActivity: @escaping @Sendable (Bool) async -> Void = AccountSession.Dependencies.noDeliveryActivity
+        deliveryActivity: @escaping @Sendable (Bool) async -> Void = AccountSession.Dependencies.noDeliveryActivity,
+        phoneAgent: PhoneAgent? = nil
     ) -> AccountController {
         func suite(_ name: String) -> String { defaultsNamespace.map { "\($0).\(name)" } ?? name }
         return AccountController(
@@ -23,6 +24,7 @@ public enum NativeAccountFactory {
             localSettings: UserDefaultsStore(suiteName: suite(LocalSettings.storageSuite)),
             accountCredentialStore: KeychainAccountCredentialStore(backend: backend),
             agentConnectionCredentialStore: KeychainAgentConnectionCredentialStore(backend: backend),
+            phoneAgent: phoneAgent,
             rnServerImport: importLegacyServer,
             localSettingsFactory: { UserDefaultsStore(suiteName: suite(LocalSettings.storageSuite(accountID: $0))) },
             appState: appState,
