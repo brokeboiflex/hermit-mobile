@@ -8,18 +8,34 @@ plugins {
     alias(libs.plugins.androidx.baselineprofile)
 }
 
-// One application ID per build type, preserving the existing store identities:
+// Hermit (AGENTS.md "Hermit"): this fork's name and application ids, the ones
+// happy-ios's Brand.swift has. The code's namespace, the happy:// scheme and
+// every wire name stay Happy's.
+val brandName = "Hermit"
+val brandId = "bot.hermit.app"
+
+// One application ID per build type:
 //   debug   -> development variant
 //   preview -> preview variant
 //   release -> production variant
 // and one of our own that never ships:
 //   bench   -> release code, debug-signed, installed beside the others (research/cold-start.md)
 val applicationIds = mapOf(
-    "debug" to "com.slopus.happy.dev",
-    "preview" to "com.slopus.happy.preview",
-    "release" to "com.ex3ndr.happy",
-    "bench" to "com.slopus.happy.bench",
+    "debug" to "$brandId.dev",
+    "preview" to "$brandId.preview",
+    "release" to brandId,
+    "bench" to "$brandId.bench",
 )
+
+// Whether the build offers the services Happy hosts (Happy Cloud's ways in,
+// voice calls, the subscription that pays for them, Happy's own help links).
+// Hermit pairs straight to an agent and uses none of them, so it says no and
+// config/Brand.kt hides their entry points; nothing is removed.
+// HAPPY_HOSTED_SERVICES=1 or -Phappy.hostedServices=true brings them back.
+val hostedServices = (
+    providers.environmentVariable("HAPPY_HOSTED_SERVICES").orNull?.takeIf { it.isNotBlank() }
+        ?: providers.gradleProperty("happy.hostedServices").orNull
+    )?.let { it == "1" || it == "true" } ?: false
 
 // The commit the build is from, for Settings > Version: the environment's, else git's.
 fun git(vararg args: String): String? = runCatching {
@@ -152,6 +168,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://api.cluster-fluster.com\"")
+        buildConfigField("boolean", "HOSTED_SERVICES", hostedServices.toString())
         buildConfigField("String", "HAPPY_CLOUD_BASE", groovy.json.JsonOutput.toJson(happyCloudBase))
         buildConfigField("String", "HAPPY_CLOUD_ACCOUNTS", groovy.json.JsonOutput.toJson(happyCloudAccounts))
         buildConfigField("String", "HAPPY_CLOUD_API", groovy.json.JsonOutput.toJson(happyCloudApi))
@@ -186,7 +203,7 @@ android {
 
     buildTypes {
         debug {
-            resValue("string", "app_name", "Happy (dev)")
+            resValue("string", "app_name", "$brandName (dev)")
             // -Phappy.debuggable=false: a debug build ART compiles ahead of time, for
             // frame measurements (research/telegram-chat.md). A debuggable app runs
             // interpreted and reads two to three times slower than it ships.
@@ -198,7 +215,7 @@ android {
             // Embed native symbols in the bundle when the libraries supply them.
             ndk { debugSymbolLevel = "FULL" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "app_name", "Happy")
+            resValue("string", "app_name", brandName)
             signingConfig = signingConfigs.findByName("release")
         }
         create("preview") {
@@ -208,7 +225,7 @@ android {
             ndk { debugSymbolLevel = "FULL" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             matchingFallbacks += "release"
-            resValue("string", "app_name", "Happy (preview)")
+            resValue("string", "app_name", "$brandName (preview)")
             signingConfig = signingConfigs.findByName("preview") ?: signingConfigs.getByName("debug")
         }
         // Release code after R8, installable beside the dev build: what cold start is
@@ -218,7 +235,7 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             isProfileable = true
-            resValue("string", "app_name", "Happy (bench)")
+            resValue("string", "app_name", "$brandName (bench)")
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -262,6 +279,9 @@ android {
                 // framework's resources, and native text layouts it never frees) is ~400 MB of
                 // the default 512 MB by the end, which left no room for a test's own.
                 it.maxHeapSize = "1g"
+                // The tests keep upstream's behaviour, hosted services offered, so upstream's
+                // tests still cover those screens (config/Brand.kt reads this before the build's no).
+                it.systemProperty("happy.hostedServices", "true")
             }
         }
     }
@@ -319,15 +339,17 @@ tasks.configureEach {
 // voice isn't set up: every release and preview build, signed or not, needs
 // HAPPY_CALL_AGENT_V3_ID (an ElevenLabs agent ID, as CallAgent.id reads it).
 // CI, which has no secrets, says so with HAPPY_RELEASE_WITHOUT_CALL_AGENT=1.
-// Debug, bench and tests never need it.
+// Debug, bench and tests never need it, nor does a build without Happy's
+// hosted services (hostedServices above), which shows no voice button.
 tasks.configureEach {
     if (name == "preReleaseBuild" || name == "prePreviewBuild") {
         val taskName = if (name == "preReleaseBuild") "release build" else "preview build"
         val agentId = callAgentId?.trim()
         val agentIdValid = agentId != null && Regex("agent_[A-Za-z0-9_]+").matches(agentId)
-        val waived = providers.environmentVariable("HAPPY_RELEASE_WITHOUT_CALL_AGENT").orNull == "1"
+        val unhosted = !hostedServices
+        val waived = unhosted || providers.environmentVariable("HAPPY_RELEASE_WITHOUT_CALL_AGENT").orNull == "1"
         doFirst {
-            if (waived && !agentIdValid) {
+            if (waived && !unhosted && !agentIdValid) {
                 logger.warn("HAPPY_RELEASE_WITHOUT_CALL_AGENT=1: this $taskName has no voice agent; voice says it isn't set up.")
             }
             check(waived || agentIdValid) {

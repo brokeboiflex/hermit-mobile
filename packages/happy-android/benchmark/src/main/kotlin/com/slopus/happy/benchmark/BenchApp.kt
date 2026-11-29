@@ -6,12 +6,12 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 
 /**
- * The app under test: the bench build (com.slopus.happy.bench, release code
+ * The app under test: the bench build (bot.hermit.app.bench, release code
  * beside the dev build), or whichever the baseline profile plugin built for
  * it (`targetAppId`).
  */
 object BenchApp {
-    val packageName: String = InstrumentationRegistry.getArguments().getString("targetAppId") ?: "com.slopus.happy.bench"
+    val packageName: String = InstrumentationRegistry.getArguments().getString("targetAppId") ?: "bot.hermit.app.bench"
 
     /** What home's first card shows from the fixture's kept catalog. */
     const val HOME_ROW = "Chief of Staff"

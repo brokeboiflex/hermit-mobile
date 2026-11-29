@@ -7,6 +7,15 @@
 //   Sources/HappyUI/Resources/Images/logo-black.png      the mark, a template image
 //   Sources/HappyUI/Resources/Images/logotype-*.png      the HERMIT wordmark
 //
+// and the Android app's, under packages/happy-android/app/src/main/res, at
+// each density (mdpi to xxxhdpi):
+//
+//   mipmap-*/ic_launcher_{foreground,background,monochrome}.png   the adaptive launcher icon's layers
+//   drawable-*/notification_icon.png                              a notification's small icon, white
+//   drawable-*/happy_logo.png                                     the mark beside an avatar, a template image
+//   drawable-*/logotype_{dark,light}.png                          the HERMIT wordmark
+//   drawable-nodpi/logo_black.png                                 the mark, a template image
+//
 // They keep upstream's file names and pixel sizes, so no code or asset
 // catalog changes. Run from anywhere, after the logo changes:
 //
@@ -17,18 +26,33 @@
 // stay hard at every size.
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
+const repository = resolve(root, '../..');
+const android = join(repository, 'packages/happy-android/app/src/main/res');
 const logoPath = process.argv[2] ? resolve(process.argv[2]) : join(here, 'hermit-logo.png');
 
 /** The icon's ground: near-black, the strongest contrast the red has. */
 const GROUND = [0x10, 0x10, 0x14];
 /** The mark's widest side, as a share of the icon: padding all round, inside iOS's rounded mask. */
 const ICON_FILL = 0.64;
+/**
+ * An Android adaptive icon's layers are 108 dp squares of which a launcher
+ * shows the middle 72 dp at most, under its own mask; only a 66 dp circle is
+ * never cut. The mark takes ICON_FILL of what shows, as on iOS, which keeps
+ * it inside that circle.
+ */
+const ADAPTIVE_SHOWN = 72 / 108;
+/** The mark's widest side in a notification's 24 dp small icon: the padding upstream's has. */
+const NOTIFICATION_FILL = 0.8;
+/** Android's densities, as multiples of mdpi, and upstream's logotype size at each. */
+const DENSITIES = [
+    ['mdpi', 1, [300, 80]], ['hdpi', 1.5, [450, 120]], ['xhdpi', 2, [600, 160]], ['xxhdpi', 3, [900, 240]], ['xxxhdpi', 4, [1200, 319]],
+];
 /** The wordmark's inks, upstream's: dark on light grounds, white on dark. */
 const INK_DARK = [24, 23, 28];
 const INK_LIGHT = [255, 255, 255];
@@ -114,7 +138,7 @@ function encode(file, image, { opaque = false } = {}) {
         Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
         chunk('IHDR', header), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0)),
     ]));
-    console.log(`${file.slice(root.length + 1)}  ${width} × ${height}`);
+    console.log(`${relative(repository, file)}  ${width} × ${height}`);
 }
 
 // MARK: Drawing
@@ -160,6 +184,19 @@ function icon(logo, size) {
     const scale = size * ICON_FILL / Math.max(box.width, box.height);
     const width = Math.max(1, Math.round(box.width * scale)), height = Math.max(1, Math.round(box.height * scale));
     stamp(image, logo, box, Math.round((size - width) / 2), Math.round((size - height) / 2), width, height);
+    return image;
+}
+
+/**
+ * The mark alone on a transparent `size` square, centred, its widest side
+ * `fill` of the square. `ink` recolours it: a template image, or a layer
+ * that is read by its alpha only.
+ */
+function markOn(logo, size, fill, ink) {
+    const box = inkBox(logo), image = canvas(size, size);
+    const scale = size * fill / Math.max(box.width, box.height);
+    const width = Math.max(1, Math.round(box.width * scale)), height = Math.max(1, Math.round(box.height * scale));
+    stamp(image, logo, box, Math.round((size - width) / 2), Math.round((size - height) / 2), width, height, ink);
     return image;
 }
 
@@ -214,3 +251,19 @@ for (const [suffix, scale] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
     encode(join(root, `Sources/HappyUI/Resources/Images/logotype-dark${suffix}.png`), wordmark(1965 * scale, 523 * scale, INK_DARK));
     encode(join(root, `Sources/HappyUI/Resources/Images/logotype-light${suffix}.png`), wordmark(1965 * scale, 523 * scale, INK_LIGHT));
 }
+
+// MARK: The Android app's files
+
+for (const [density, scale, [logotypeWidth, logotypeHeight]] of DENSITIES) {
+    // The launcher icon: the mark in its own red over the flat ground, and its silhouette for a themed icon.
+    const layer = 108 * scale;
+    encode(join(android, `mipmap-${density}/ic_launcher_background.png`), canvas(layer, layer, GROUND, 255), { opaque: true });
+    encode(join(android, `mipmap-${density}/ic_launcher_foreground.png`), markOn(logo, layer, ICON_FILL * ADAPTIVE_SHOWN));
+    encode(join(android, `mipmap-${density}/ic_launcher_monochrome.png`), markOn(logo, layer, ICON_FILL * ADAPTIVE_SHOWN, INK_LIGHT));
+    // The system draws a small icon from its alpha; the app tints the mark beside an avatar.
+    encode(join(android, `drawable-${density}/notification_icon.png`), markOn(logo, 24 * scale, NOTIFICATION_FILL, INK_LIGHT));
+    encode(join(android, `drawable-${density}/happy_logo.png`), markOn(logo, Math.round(19 * scale), 1, [0, 0, 0]));
+    encode(join(android, `drawable-${density}/logotype_dark.png`), wordmark(logotypeWidth, logotypeHeight, INK_DARK));
+    encode(join(android, `drawable-${density}/logotype_light.png`), wordmark(logotypeWidth, logotypeHeight, INK_LIGHT));
+}
+encode(join(android, 'drawable-nodpi/logo_black.png'), mark);

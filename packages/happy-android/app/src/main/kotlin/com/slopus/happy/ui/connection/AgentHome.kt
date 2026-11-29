@@ -1003,7 +1003,8 @@ private fun SignedInAgentHome(
             onOpenFeed = onOpenFeed,
             onLeaveSurface = { session.leaveSurface(it.id) },
             onSignIn = { graph.agentConnections.accounts.value.firstOrNull { it.id == id }?.server?.let(onSignIn) },
-            onVoice = voice.takeIf { canCompose },
+            // No voice button in a build without Happy's hosted voice (Brand).
+            onVoice = voice.takeIf { canCompose && com.slopus.happy.config.Brand.offersHostedServices },
             onOpenVaultItem = onOpenVaultItem,
             canCompose = canCompose,
             canAskChief = canAskChief,

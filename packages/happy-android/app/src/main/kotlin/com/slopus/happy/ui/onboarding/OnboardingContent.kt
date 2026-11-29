@@ -170,8 +170,8 @@ fun LinkComputerContent(
     }
 }
 
-/** happy.engineering, where the desktop app is downloaded. */
-const val DESKTOP_URL = "https://happy.engineering"
+/** The product's site ([com.slopus.happy.config.Brand.SITE]), where the desktop app is downloaded. */
+const val DESKTOP_URL = "https://${com.slopus.happy.config.Brand.SITE}"
 
 /**
  * One checklist row (ChecklistRow): a 26 checkbox (checkmark-circle in

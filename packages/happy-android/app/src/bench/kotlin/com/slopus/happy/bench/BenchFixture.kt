@@ -28,7 +28,7 @@ import kotlin.concurrent.thread
  * start draws a home from disk as Steve's phone does. Its agent is at an
  * address nothing answers, so home stays the kept one.
  *
- * `am broadcast -f 0x20 -n com.slopus.happy.bench/com.slopus.happy.bench.BenchFixture -a com.slopus.happy.bench.SEED`
+ * `am broadcast -f 0x20 -n bot.hermit.app.bench/com.slopus.happy.bench.BenchFixture -a com.slopus.happy.bench.SEED`
  * answers 1 once it is written (the benchmark's setup sends it, then kills the process, so the
  * next start reads what was written).
  */

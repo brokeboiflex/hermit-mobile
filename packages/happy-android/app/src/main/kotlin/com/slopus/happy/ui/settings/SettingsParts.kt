@@ -429,7 +429,7 @@ fun aboutSection(about: AboutInfo, actions: AboutActions) = SettingsSection(
             id = SettingsTags.GITHUB,
             title = stringResource(R.string.settings_github),
             icon = { SettingsTile(Ionicon.LogoGithub, SettingsTiles.gray) },
-            detail = "slopus/happy",
+            detail = com.slopus.happy.config.Brand.REPOSITORY,
             onClick = { actions.onOpenUrl(SettingsSpec.GITHUB_URL) },
             onLongClick = rememberLinkMenu(SettingsSpec.GITHUB_URL),
         ),

@@ -145,7 +145,7 @@ fun agentSettingsIndex(projectsAvailable: Boolean = true, notificationsAvailable
         row(SettingsTags.PRIVACY, stringResource(R.string.settings_privacy_policy), Ionicon.ShieldCheckmarkOutline),
         row(SettingsTags.TERMS, stringResource(R.string.settings_terms_of_service), Ionicon.DocumentTextOutline),
         row(SettingsTags.VERSION, stringResource(R.string.common_version), Ionicon.InformationCircleOutline),
-    )
+    ).filter { com.slopus.happy.ui.settings.HostedRows.offers(it.id) }
 }
 
 /**
@@ -434,7 +434,7 @@ fun AgentConnectionSettingsScreen(
         ),
         // Support Happy's boba row is this page's Support us, and its page manages subscriptions.
         aboutSection(about, aboutActions),
-    ).filter { it.rows.isNotEmpty() }
+    ).let { com.slopus.happy.ui.settings.HostedRows.offered(it) }.filter { it.rows.isNotEmpty() }
     // The bar on the page's own grey (black in dark), the groups on it: one surface, as the chat's details.
     Screen(
         header = {
@@ -470,7 +470,8 @@ fun AgentConnectionSettingsScreen(
                     entry(AgentSharingTags.row(AutoJoinKind.Surfaces), stringResource(R.string.sharing_surfaces), Ionicon.PeopleOutline),
                 )
             }.orEmpty()
-            val rows = listOf(addAgentEntry(accountActions), supportBobaEntry(aboutActions.onSupport)) + sections.flatMap { it.rows } + appearance + notifications
+            val rows = (listOf(addAgentEntry(accountActions), supportBobaEntry(aboutActions.onSupport)) + sections.flatMap { it.rows } + appearance + notifications)
+                .filter { com.slopus.happy.ui.settings.HostedRows.offers(it.id) }
             SettingsSearchResults(search, settingsSearchResults(search.query, profiles, asks, rows))
         } else {
             SettingsDissolveBox {
@@ -480,7 +481,7 @@ fun AgentConnectionSettingsScreen(
                     // Support Happy right under the first group.
                     for ((index, section) in sections.withIndex()) {
                         SettingsCard(section)
-                        if (index == 0) SupportBobaCard(aboutActions.onSupport, subscribed = voice.offer == Offer.Subscribed)
+                        if (index == 0 && com.slopus.happy.ui.settings.HostedRows.offers(AgentVoiceTags.SUPPORT)) SupportBobaCard(aboutActions.onSupport, subscribed = voice.offer == Offer.Subscribed)
                     }
                     RemoveCard(agent = true, name = profile.name, onRemove = actions.onRemove)
                 }

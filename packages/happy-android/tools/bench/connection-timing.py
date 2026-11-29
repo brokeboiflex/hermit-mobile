@@ -8,7 +8,7 @@
     ANDROID_SERIAL=<device> tools/bench/connection-timing.py signing --apk app/build/outputs/apk/bench/app-bench.apk
     tools/bench/connection-timing.py report <out-dir>/runs.jsonl
 
-Scenarios, each run against com.slopus.happy.bench (--package for another):
+Scenarios, each run against bot.hermit.app.bench (--package for another):
 
   cold  force-stop, launch, until home.current (home drawn, connected, its
         snapshot read). Times are since_start (process start).
@@ -301,7 +301,7 @@ def main():
     parser.add_argument("scenario", choices=["cold", "chat", "warm", "net", "signing", "report"])
     parser.add_argument("path", nargs="?", help="report: a runs.jsonl")
     parser.add_argument("-n", type=int, default=5)
-    parser.add_argument("--package", default="com.slopus.happy.bench")
+    parser.add_argument("--package", default="bot.hermit.app.bench")
     parser.add_argument("--url", help="a conversation's external link, happy://<instanceId>/agents/<agentId>")
     parser.add_argument("--away", type=float, default=60, help="warm: seconds in the background")
     parser.add_argument("--timeout", type=float, default=60, help="seconds a run may take to reach its end mark")

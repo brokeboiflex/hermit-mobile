@@ -11,7 +11,7 @@ import java.net.URLEncoder
  * at most [URL_LIMIT] long.
  */
 object UndisplayableReport {
-    const val NEW_ISSUE_URL = "https://github.com/slopus/happy/issues/new"
+    const val NEW_ISSUE_URL = "https://github.com/${com.slopus.happy.config.Brand.REPOSITORY}/issues/new"
 
     /** The longest address the report opens; the reason, then the server, give way first. */
     const val URL_LIMIT = 2000

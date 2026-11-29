@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Cold start on a device (research/cold-start.md): StartupBenchmark measures it,
 // BaselineProfileGenerator writes the app's Baseline and startup profiles. Both
-// run against the bench build (com.slopus.happy.bench: release code, beside the
+// run against the bench build (bot.hermit.app.bench: release code, beside the
 // dev build), never the dev or store apps.
 plugins {
     alias(libs.plugins.android.test)

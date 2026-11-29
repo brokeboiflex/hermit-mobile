@@ -59,8 +59,8 @@ object SettingsSpec {
     val orange = Color(0xFFFF9500)
     val teal = Color(0xFF5AC8FA)
 
-    const val GITHUB_URL = "https://github.com/slopus/happy"
-    const val ISSUES_URL = "https://github.com/slopus/happy/issues"
+    const val GITHUB_URL = "https://github.com/${com.slopus.happy.config.Brand.REPOSITORY}"
+    const val ISSUES_URL = "https://github.com/${com.slopus.happy.config.Brand.REPOSITORY}/issues"
     const val PRIVACY_URL = "https://happy.engineering/privacy/"
     const val TERMS_URL = "https://happy.engineering/terms/"
     const val SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
@@ -233,7 +233,7 @@ fun SettingsScreen(
             happyCloudSection(happyCloud, onHappyCloud) +
             privacySection(actions.onPrivacy) +
             aboutSection(about, aboutActions)
-        ).filter { it.rows.isNotEmpty() }
+        ).let { HostedRows.offered(it) }.filter { it.rows.isNotEmpty() }
     Screen(
         header = {
             if (search.searching) {

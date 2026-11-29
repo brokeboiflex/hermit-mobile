@@ -30,7 +30,7 @@ WITH inputs AS (
   JOIN slice e ON e.track_id = i.track_id AND e.ts >= i.ts
     AND e.ts + e.dur <= i.ts + i.dur
     AND e.name GLOB 'deliverInputEvent src=0x* eventTimeNano=*'
-  WHERE p.name = 'com.slopus.happy.bench' AND t.tid = p.pid
+  WHERE p.name = 'bot.hermit.app.bench' AND t.tid = p.pid
     AND (i.name LIKE 'dispatchInputEvent MotionEvent ACTION_UP%'
       OR i.name LIKE 'dispatchInputEvent MotionEvent UP %' /* back-input */)
 ), markers AS (

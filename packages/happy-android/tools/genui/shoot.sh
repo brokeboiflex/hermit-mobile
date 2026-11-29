@@ -11,7 +11,7 @@ set -e
 export ANDROID_SERIAL=${ANDROID_SERIAL:-emulator-5680}
 # Your own folder on the node, holding repo/ (the checkout) and the shot output.
 ROOT=${GENUI_ROOT:-$HOME/genui}
-PKG=com.slopus.happy.dev
+PKG=bot.hermit.app.dev
 APK=$ROOT/repo/packages/happy-android/app/build/outputs/apk/debug/app-debug.apk
 adb shell settings put secure immersive_mode_confirmations confirmed
 [ -z "$NOINSTALL" ] && adb install -r -t $APK > /dev/null

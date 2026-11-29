@@ -20,7 +20,7 @@ WITH inputs AS (
     CASE WHEN s.name LIKE '%MotionEvent%' THEN 'push' ELSE 'back' END AS direction
   FROM slice s JOIN thread_track tt ON tt.id=s.track_id
     JOIN thread t USING(utid) JOIN process p USING(upid)
-  WHERE p.name='com.slopus.happy.bench' AND t.tid=p.pid
+  WHERE p.name='bot.hermit.app.bench' AND t.tid=p.pid
     AND (s.name LIKE 'dispatchInputEvent MotionEvent ACTION_UP%'
       OR s.name LIKE 'dispatchInputEvent MotionEvent UP %'
       OR s.name LIKE 'dispatchInputEvent KeyEvent ACTION_UP%'
