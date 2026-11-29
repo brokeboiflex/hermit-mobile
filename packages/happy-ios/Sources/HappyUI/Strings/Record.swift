@@ -22,9 +22,9 @@ extension Strings {
         static var multilingualFooter: String { "Detect which of your two languages you’re speaking. When this is off, dictation uses your most likely language." }
         static var lock: String { "Slide up to lock" }
         static var microphoneTitle: String { "Microphone access is off" }
-        static var microphoneMessage: String { "Allow Happy to use the microphone in Settings to dictate." }
+        static var microphoneMessage: String { "Allow Hermit to use the microphone in Settings to dictate." }
         static var speechTitle: String { "Speech recognition is off" }
-        static var speechMessage: String { "Allow Happy to recognize speech in Settings to dictate." }
+        static var speechMessage: String { "Allow Hermit to recognize speech in Settings to dictate." }
         static var unavailableTitle: String { "Dictation isn’t available" }
         static var unavailableMessage: String { "This iPhone can’t recognize speech in your language on the device." }
         static var nothingHeard: String { "Nothing was heard" }

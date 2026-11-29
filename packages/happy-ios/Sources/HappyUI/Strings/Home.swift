@@ -22,8 +22,8 @@ extension Strings {
         // Home's notice in place of the list (HomeNoticeViewController);
         // not in happy-app, which showed onboarding screens instead.
         public static let noComputerTitle = "Connect a computer"
-        public static let noComputerDescription = "Open Happy on your computer and scan the code it shows to connect it to this account."
-        public static let offlineDescription = "Happy on your computer isn't running or can't reach the server."
+        public static let noComputerDescription = "Open Hermit on your computer and scan the code it shows to connect it to this account."
+        public static let offlineDescription = "Hermit on your computer isn't running or can't reach the server."
 
         /// `sessionsFilter.title`: the filter menu's accessibility label.
         public static var filterTitle: String { localized("sessionsFilter.title", "Filter") }
@@ -140,7 +140,7 @@ extension Strings {
         public static var machineOffline: String { localized("newSession.machineOffline", "Machine is offline") }
         /// `machine.offlineHelp`.
         public static var offlineHelp: String { localized("machine.offlineHelp", "• Run `happy daemon start` on your computer\n• Make sure your computer is online\n• Run `happy daemon status` to diagnose\n• Are you running the latest CLI version? Upgrade with `npm install -g happy@latest`") }
-        public static let happyAgentOffline = "Happy Agent is offline on this computer"  // new/index.tsx:1258, spelled out
+        public static let happyAgentOffline = "Hermit Agent is offline on this computer"  // new/index.tsx:1258, spelled out
         /// `newSession.switchMachinesHint`.
         public static var switchMachinesHint: String { localized("newSession.switchMachinesHint", "• Switch machines by clicking on the machine above") }
         public static let searchMachines = "search machines..."  // new/index.tsx:1324, spelled out

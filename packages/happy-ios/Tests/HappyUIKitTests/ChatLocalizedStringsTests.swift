@@ -27,7 +27,7 @@ final class ChatLocalizedStringsTests: XCTestCase {
         XCTAssertEqual(Strings.AgentQuestion.moreQuestions(1), "1 more question")
         XCTAssertEqual(Strings.AgentQuestion.moreQuestions(2), "2 more questions")
         // _default.ts's straight quotes, which the English catalog has too.
-        XCTAssertEqual(Strings.AgentQuestion.unsupportedDescription("form"), "This version of Happy cannot show a \"form\" request. Update the app to respond.")
+        XCTAssertEqual(Strings.AgentQuestion.unsupportedDescription("form"), "This version of Hermit cannot show a \"form\" request. Update the app to respond.")
         XCTAssertEqual(Strings.AgentQuestion.unsupportedDescription("form"), english("agentQuestion.unsupportedDescription", ["kind": "form"]))
         // A function's English is not a literal the strings check can read:
         // each is compared with the English catalog here.

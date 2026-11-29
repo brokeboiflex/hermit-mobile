@@ -18,7 +18,7 @@ extension Strings {
         static let lists = "Todo lists"
         static let noLists = "No todo lists yet. Tap + to make one."
         static let loadingLists = "Loading todo lists…"
-        static let unsupported = "This Happy Agent doesn’t keep todo lists."
+        static let unsupported = "This Hermit Agent doesn’t keep todo lists."
         static func createFailed(_ reason: String) -> String { "It couldn’t be made. \(reason)" }
         static let createFailedTitle = "Not made"
         static let ok = "OK"
@@ -28,7 +28,7 @@ extension Strings {
         static let add = "Add a todo"
         static let empty = "Nothing here yet. What needs doing?"
         static let loading = "Loading todos…"
-        static let missing = "This todo list isn’t here. It may belong to a Happy Agent this one can’t reach."
+        static let missing = "This todo list isn’t here. It may belong to a Hermit Agent this one can’t reach."
         static func showCompleted(_ count: Int) -> String { "Show \(count) completed" }
         static func hideCompleted(_ count: Int) -> String { "Hide \(count) completed" }
         static let completed = "Completed todos"

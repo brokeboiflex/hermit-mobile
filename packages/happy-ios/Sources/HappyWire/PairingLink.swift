@@ -68,9 +68,9 @@ public enum PairingError: Error, Equatable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidCode: "This pairing code is invalid. Show a new code in Happy Agent and scan it."
-        case .updateRequired: "Update Happy to use this pairing code."
-        case .expired: "This pairing has expired. Show a new code in Happy Agent."
+        case .invalidCode: "This pairing code is invalid. Show a new code in Hermit Agent and scan it."
+        case .updateRequired: "Update Hermit to use this pairing code."
+        case .expired: "This pairing has expired. Show a new code in Hermit Agent."
         case .rejected: "Pairing was rejected. Generate a new code and compare the emoji again."
         case .invalidProof: "The agent could not be verified. Show a new pairing code."
         case .invalidResponse: "The agent returned an invalid response."

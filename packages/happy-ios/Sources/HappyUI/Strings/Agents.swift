@@ -102,7 +102,7 @@ extension Strings {
     // States.
     public static let noAgentConnection = "Connect an agent to see its work."
     public static let connectAgent = "Connect Agent"
-    public static let unsupported = "This computer's Happy Agent is too old for this app. Update it, then come back."
+    public static let unsupported = "This computer's Hermit Agent is too old for this app. Update it, then come back."
     public static let connecting = "Connecting…"
     /// An action the computer refused, undone here.
     public static let refused = "The computer refused that, so it was undone."
@@ -246,7 +246,7 @@ extension Strings {
 
     // Settings, from the computer's picture.
     public static let accounts = "Accounts"
-    public static let happySettings = "Happy settings"
+    public static let happySettings = "Hermit settings"
     public static let openSettings = "Settings"
     public static let edit = "Edit"
     public static let done = "Done"
@@ -274,7 +274,7 @@ extension Strings {
     public static let nothingFound = "Nothing found"
     // The QR sheet: nothing is shared, so Scan comes first.
     public static let qrCode = "QR Code"
-    public static let qrText = "Scan a Happy Agent pairing code, or a Happy CLI code from the terminal or another device."
+    public static let qrText = "Scan a Hermit Agent pairing code, or a Happy CLI code from the terminal or another device."
     public static let scanQRCode = "Scan QR Code"
     public static let enterLink = "Enter link manually"
 
@@ -311,7 +311,7 @@ extension Strings {
     public static func effortAndSpeed(_ effort: String, _ speed: String) -> String { "\(effort) · \(speed)" }
     public static let modelsNotConfigured = "Models not configured"
     public static let hiddenAccount = "Hidden account. It still works; it’s only kept out of the lists."
-    public static func accountRemoved(_ name: String) -> String { "The \(name) account is no longer configured on this Happy Agent." }
+    public static func accountRemoved(_ name: String) -> String { "The \(name) account is no longer configured on this Hermit Agent." }
     public static func accountOff(_ name: String) -> String { "The \(name) account is switched off, so nothing is sent to it." }
     public static func window(_ kind: AccountUsage.Window.Kind) -> String {
         switch kind {

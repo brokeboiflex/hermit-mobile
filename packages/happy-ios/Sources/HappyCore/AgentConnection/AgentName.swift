@@ -6,7 +6,7 @@ import Foundation
 /// into the computer name macOS made it from ("Steve's MacBook Pro"); a name
 /// with a space in it was chosen by a person and stays as it is.
 public enum AgentName {
-    public static let fallback = "Happy Agent"
+    public static let fallback = "Hermit Agent"
 
     public static func friendly(_ raw: String) -> String {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)

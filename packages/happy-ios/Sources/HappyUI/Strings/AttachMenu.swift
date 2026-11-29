@@ -15,7 +15,7 @@ extension Strings {
         /// No library: Telegram's `Attachment_MediaAccessTitle`, then why,
         /// then the system's picker under it.
         public static let accessTitle = "Access Your Photos and Videos"
-        public static let accessText = "Allow Happy to see your library to pick photos and videos right here, or choose them one at a time without giving access."
+        public static let accessText = "Allow Hermit to see your library to pick photos and videos right here, or choose them one at a time without giving access."
         public static let choosePhotos = "Choose Photos or Videos"
         public static let openSettings = "Allow Access in Settings"
         public static let openCamera = "Open Camera"

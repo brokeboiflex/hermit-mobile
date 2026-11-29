@@ -17,7 +17,7 @@ extension Strings {
             case .ready: "Live"
             case .reconnecting: "Reconnecting · showing last sample"
             case .missing: "This System Monitor is no longer available."
-            case .unsupported: "This Happy Agent does not support System Monitor yet."
+            case .unsupported: "This Hermit Agent does not support System Monitor yet."
             }
         }
 

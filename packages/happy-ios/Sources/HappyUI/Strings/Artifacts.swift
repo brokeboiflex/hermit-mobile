@@ -12,7 +12,7 @@ extension Strings {
         static let search = "Search artifacts"
         static let empty = "No artifacts yet. Ask an agent to make one."
         static let noMatches = "No artifacts match."
-        static let unsupported = "This Happy Agent doesn’t keep artifacts."
+        static let unsupported = "This Hermit Agent doesn’t keep artifacts."
         static let unavailable = "Artifacts couldn’t be loaded. Check that your computer is on."
         static let loading = "Loading artifacts…"
         static let open = "Open"

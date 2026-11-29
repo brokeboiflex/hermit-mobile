@@ -6,9 +6,9 @@ import Foundation
 extension Strings {
     enum InstanceLinks {
         static let unknownTitle = "Can’t Open Link"
-        static let unknown = "This link belongs to a Happy server you’re not connected to."
+        static let unknown = "This link belongs to a Hermit server you’re not connected to."
         static let notOpenedTitle = "Can’t Open Link"
-        static let notOpened = "This link doesn’t say which Happy server it belongs to, so it can’t be opened from outside Happy."
+        static let notOpened = "This link doesn’t say which Hermit server it belongs to, so it can’t be opened from outside Hermit."
         static let copyLink = "Copy Link"
         /// Desktop's words: "Copy link to task", "… to artifact".
         static func copyLink(to noun: String) -> String { "Copy link to \(noun)" }

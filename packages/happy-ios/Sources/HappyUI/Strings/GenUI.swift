@@ -30,7 +30,7 @@ extension Strings {
         static var nameProblem: String { localized("native.genuiSecret.nameProblem", "2–32 characters: a lowercase letter, then lowercase letters, digits, _ or -.") }
         static var checking: String { localized("native.genuiSecret.checking", "Checking for a secret with this name…") }
         static var changes: String { localized("native.genuiSecret.changes", "A secret with this name exists. Saving changes it; a value left empty keeps what is stored.") }
-        static var managed: String { localized("native.genuiSecret.managed", "This secret is managed by Happy Agent and can’t be changed here.") }
+        static var managed: String { localized("native.genuiSecret.managed", "This secret is managed by Hermit Agent and can’t be changed here.") }
         static var description: String { localized("native.genuiSecret.description", "Description") }
         static var descriptionPlaceholder: String { localized("native.genuiSecret.descriptionPlaceholder", "What these values are for") }
         static var descriptionProblem: String { localized("native.genuiSecret.descriptionProblem", "Say what the secret is for, in at most 2,000 characters.") }

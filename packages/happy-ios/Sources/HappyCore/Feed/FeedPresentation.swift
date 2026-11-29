@@ -87,7 +87,7 @@ public struct FeedWords: Equatable, Sendable {
     public var empty: String { word("empty", "Nothing has happened yet. New tasks, bots, documents, todo lists and artifacts show up here, with every change to them.") }
     public var loading: String { word("loading", "Loading activity…") }
     public var unavailable: String { word("unavailable", "Activity couldn’t be loaded. Check that your computer is on.") }
-    public var unsupported: String { word("unsupported", "This Happy Agent doesn’t track activity yet. Update it to see activity here.") }
+    public var unsupported: String { word("unsupported", "This Hermit Agent doesn’t track activity yet. Update it to see activity here.") }
     public var everywhere: String { word("everywhere", "Everywhere") }
     public var places: String { word("places", "Places") }
     public var noClusters: String { word("noClusters", "Nothing to follow yet. Tasks, bots, documents and todo lists show up here once something happens in them.") }

@@ -5,11 +5,11 @@ extension Strings {
     public enum Library {
         public static let recents = "Recents"
         public static let cancel = "Cancel"
-        public static let limited = "You have limited Happy from accessing all of your photos."
+        public static let limited = "You have limited Hermit from accessing all of your photos."
         public static let manage = "Manage"
         public static let selectMore = "Select More Photos"
         public static let changeSettings = "Change Settings"
-        public static let denied = "Allow Happy to access your photos to share them."
+        public static let denied = "Allow Hermit to access your photos to share them."
         public static let openSettings = "Go to Settings"
         public static let empty = "No photos or videos yet"
         public static let couldntRead = "Couldn't read that photo or video"

@@ -8,14 +8,14 @@ extension Strings {
         public static let section = "Documents"
         public static let none = "No documents yet. Tap + to make one."
         public static let loadingList = "Loading documents…"
-        public static let notKept = "This Happy Agent doesn’t keep documents."
+        public static let notKept = "This Hermit Agent doesn’t keep documents."
         public static let saved = "Saved"
         public static let saving = "Saving…"
         /// Kept on the phone while the computer can't be reached.
         public static let waiting = "Waiting to sync"
         public static let loading = "Loading…"
         public static let unavailable = "This document couldn't be opened."
-        public static let markdownOnly = "Editing this document needs a newer Happy on the computer."
+        public static let markdownOnly = "Editing this document needs a newer Hermit on the computer."
         public static let gone = "This document is gone."
         public static let refused = "The computer didn't take a change, so this document was read again."
         public static let more = "More"
@@ -62,7 +62,7 @@ extension Strings {
         public static let dividerLine = "Divider"
         public static let picture = "Picture"
         public static let table = "Table"
-        public static let unsupported = "Something Happy can't show here"
+        public static let unsupported = "Something Hermit can't show here"
         public static func editing(_ names: [String]) -> String {
             switch names.count {
             case 0: ""

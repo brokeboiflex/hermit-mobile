@@ -11,7 +11,7 @@ extension Strings {
         public static let systemPressure = "The camera is paused while the device cools down."
         public static let audio = "The camera is paused during the call."
         public static let restricted = "The camera is restricted on this device."
-        public static let denied = "Allow Happy to use the camera in Settings to take photos and videos."
+        public static let denied = "Allow Hermit to use the camera in Settings to take photos and videos."
         public static let noCamera = "This device has no camera."
         public static let openSettings = "Open Settings"
 

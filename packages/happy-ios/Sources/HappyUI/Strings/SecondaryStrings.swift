@@ -32,9 +32,9 @@ extension Strings {
         public static var deleteSessionWarning: String { localized("sessionInfo.deleteSessionWarning", "This action cannot be undone. All messages and data associated with this session will be permanently deleted.") }
         public static var cliVersionOutdated: String { localized("sessionInfo.cliVersionOutdated", "CLI Update Required") }
         public static var updateCliInstructions: String { localized("sessionInfo.updateCliInstructions", "Please run npm install -g happy@latest") }
-        public static var happySessionId: String { localized("sessionInfo.happySessionId", "Happy Session ID") }
-        public static var happySessionIdCopied: String { localized("sessionInfo.happySessionIdCopied", "Happy Session ID copied to clipboard") }
-        public static var failedToCopySessionId: String { localized("sessionInfo.failedToCopySessionId", "Failed to copy Happy Session ID") }
+        public static var happySessionId: String { localized("sessionInfo.happySessionId", "Hermit Session ID") }
+        public static var happySessionIdCopied: String { localized("sessionInfo.happySessionIdCopied", "Hermit Session ID copied to clipboard") }
+        public static var failedToCopySessionId: String { localized("sessionInfo.failedToCopySessionId", "Failed to copy Hermit Session ID") }
         public static var claudeCodeSessionId: String { localized("sessionInfo.claudeCodeSessionId", "Claude Code Session ID") }
         public static var claudeCodeSessionIdCopied: String { localized("sessionInfo.claudeCodeSessionIdCopied", "Claude Code Session ID copied to clipboard") }
         public static var failedToCopyClaudeCodeSessionId: String { localized("sessionInfo.failedToCopyClaudeCodeSessionId", "Failed to copy Claude Code Session ID") }
@@ -52,7 +52,7 @@ extension Strings {
         public static var operatingSystem: String { localized("sessionInfo.operatingSystem", "Operating System") }
         public static var aiProvider: String { localized("sessionInfo.aiProvider", "AI Provider") }
         public static var processId: String { localized("sessionInfo.processId", "Process ID") }
-        public static var happyHome: String { localized("sessionInfo.happyHome", "Happy Home") }
+        public static var happyHome: String { localized("sessionInfo.happyHome", "Hermit Home") }
         public static var copyMetadata: String { localized("sessionInfo.copyMetadata", "Copy session metadata") }
         public static var metadataCopied: String { localized("sessionInfo.metadataCopied", "Session metadata copied to clipboard") }
         public static var failedToCopyMetadata: String { localized("sessionInfo.failedToCopyMetadata", "Failed to copy session metadata") }
@@ -194,11 +194,11 @@ extension Strings {
         public static var title: String { localized("sessionInfo.viewChanges", "View changes") }
 
         // Hard-coded in HappyAgentDiffView.tsx.
-        public static let updateHappyAgent = "Update Happy Agent on your computer to view changes in this session."
+        public static let updateHappyAgent = "Update Hermit Agent on your computer to view changes in this session."
         public static let comparisonUnavailable = "A comparison with origin/main is not available for this workspace."
         public static let noFileDetails = "No file details are available for this comparison."
         public static let contentsMatch = "File contents match the comparison base."
-        public static let loadFailed = "Could not load changes from Happy Agent."
+        public static let loadFailed = "Could not load changes from Hermit Agent."
         // Hard-coded in useHappyAgentGitFiles.ts.
         public static let fileLoadFailed = "Could not load this file. Reload changes to try again."
     }

@@ -56,7 +56,7 @@ final class AccountKindNamingTests: XCTestCase {
                 XCTAssertNotEqual(text, key, "\(language) lacks \(key)")
                 XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(language) \(key)")
                 // The products keep their names, as often as English says them.
-                for product in ["Happy Agent", "Happy CLI"] {
+                for product in ["Hermit Agent", "Happy CLI"] {
                     XCTAssertEqual(Self.count(product, in: words[key] ?? ""), Self.count(product, in: english[key] ?? ""), "\(language) \(key) says \(product) differently")
                 }
                 XCTAssertEqual(Self.parameters(words[key] ?? ""), Self.parameters(english[key] ?? ""), "\(language) \(key)")

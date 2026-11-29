@@ -17,7 +17,7 @@ extension Strings {
         /// _default.ts quotes the kind with straight quotes (translations/en.ts,
         /// which the app does not load, with «»).
         public static func unsupportedDescription(_ kind: String) -> String {
-            localized("agentQuestion.unsupportedDescription", ["kind": .text(kind)], "This version of Happy cannot show a \"\(kind)\" request. Update the app to respond.")
+            localized("agentQuestion.unsupportedDescription", ["kind": .text(kind)], "This version of Hermit cannot show a \"\(kind)\" request. Update the app to respond.")
         }
         public static func moreQuestions(_ count: Int) -> String {
             localized("agentQuestion.moreQuestions", ["count": .number(count)], count == 1 ? "1 more question" : "\(count) more questions")

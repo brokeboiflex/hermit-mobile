@@ -27,9 +27,9 @@ extension Strings {
             case .noNetwork:
                 return ("You’re Offline", "This iPhone isn’t connected to the internet. Pages open once it is.")
             case .computerUnreachable:
-                return ("Can’t Reach \(computer)", "Pages open through \(computer), and it isn’t answering. Make sure it’s awake and Happy is running there.")
+                return ("Can’t Reach \(computer)", "Pages open through \(computer), and it isn’t answering. Make sure it’s awake and Hermit is running there.")
             case .unavailable:
-                return ("Can’t Open This Page", "Pages open through a computer running Happy Agent, and there’s no connection to open this one through.")
+                return ("Can’t Open This Page", "Pages open through a computer running Hermit Agent, and there’s no connection to open this one through.")
             case .liveUnavailable:
                 return ("This Page’s Computer Isn’t Available", "This page runs on the computer where the agent that shared it works. That computer isn’t available right now, or the page is no longer shared.")
             case .computeDisconnected:
@@ -49,7 +49,7 @@ extension Strings {
             case .unsupported(let scheme):
                 return (cantOpenLink, scheme.isEmpty ? "No app on this iPhone opens this link." : "No app on this iPhone opens “\(scheme):” links.")
             case .tunnelsBlocked:
-                return ("Previews Aren’t Available", "This server’s network doesn’t allow previews. Ask your administrator to allow WebSocket connections to Happy.")
+                return ("Previews Aren’t Available", "This server’s network doesn’t allow previews. Ask your administrator to allow WebSocket connections to Hermit.")
             case .signInRequired:
                 return ("Sign In Again", "Your sign-in to \(computer) has ended. Sign in again from Settings to open pages through it.")
             case .other(let description):

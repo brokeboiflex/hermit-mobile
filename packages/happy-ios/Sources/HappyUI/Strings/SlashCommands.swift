@@ -25,11 +25,11 @@ extension Strings {
         }
 
         public static func unreachable(_ name: String) -> String {
-            localized("native.slashCommands.unreachable", ["name": .text(name)], "Couldn’t reach Happy Agent to run /\(name). Try again when it’s back.")
+            localized("native.slashCommands.unreachable", ["name": .text(name)], "Couldn’t reach Hermit Agent to run /\(name). Try again when it’s back.")
         }
 
         public static func refused(_ name: String) -> String {
-            localized("native.slashCommands.refused", ["name": .text(name)], "Happy Agent couldn’t run /\(name).")
+            localized("native.slashCommands.refused", ["name": .text(name)], "Hermit Agent couldn’t run /\(name).")
         }
 
         public static func notSaved(_ name: String) -> String {

@@ -4,7 +4,7 @@ extension Strings {
     /// The first screen. Not in happy-app's catalogs; English only, as
     /// Android's are.
     public enum Start {
-        public static let logo = "Happy"
+        public static let logo = "Hermit"
         public static let button = "Start"
         public static let more = "More"
         /// Beside Start: Happy Cloud needs no computer.
@@ -30,11 +30,11 @@ extension Strings {
         public static let installDownloadPrefix = "Download from "
 
         public static let slides: [(title: String, body: String)] = [
-            ("Any\u{00A0}model. Your\u{00A0}team. One\u{00A0}app.", "Happy integrates models, teams, and compute into one open-source app."),
+            ("Any\u{00A0}model. Your\u{00A0}team. One\u{00A0}app.", "Hermit integrates models, teams, and compute into one open-source app."),
             ("Natively multiplayer", "Bring your team into one session with every agent."),
             // A word joiner keeps the dash on review's line.
             ("One\u{00A0}app. Every\u{00A0}agent.", "Let Claude plan, Codex build, and Grok review\u{2060}—or run them side by side."),
-            ("Yours\u{00A0}to\u{00A0}run. Yours\u{00A0}to\u{00A0}change.", "Run it on your hardware, in your cloud, or in ours."),
+            ("Yours\u{00A0}to\u{00A0}run. Yours\u{00A0}to\u{00A0}change.", "Run it on your hardware or in your own cloud."),
         ]
     }
 }

@@ -29,7 +29,7 @@ extension Strings {
             switch offline {
             case nil: return "● " + capitalized(online)
             case .computer(let at): return "● " + capitalized(offlineWord) + " · " + compact(activeAt: at, now: now)
-            case .happyAgent: return "● Happy Agent offline"
+            case .happyAgent: return "● Hermit Agent offline"
             case .happyCLI: return "● Happy CLI offline"
             }
         }
@@ -65,7 +65,7 @@ extension Strings {
         /// is pressed.
         public static func offline(_ offline: NewSessionChoices.Offline) -> String {
             switch offline {
-            case .computer: "This computer is offline. Start Happy on it or pick another."
+            case .computer: "This computer is offline. Start Hermit on it or pick another."
             case .happyAgent: Strings.NewSession.happyAgentOffline + ". Start it or pick another computer."
             case .happyCLI: "Happy CLI on this computer is offline. Run `happy daemon start` there or pick another computer."
             }
@@ -76,8 +76,8 @@ extension Strings {
         public static func machinesTitle(_ kind: HomeDockKind) -> String {
             switch kind {
             case .session: Strings.Home.machineTitle
-            case .bot: "Computers whose Happy Agent makes bots"
-            case .task: "Computers whose Happy Agent makes tasks"
+            case .bot: "Computers whose Hermit Agent makes bots"
+            case .task: "Computers whose Hermit Agent makes tasks"
             }
         }
 

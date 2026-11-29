@@ -46,11 +46,11 @@ public enum Strings {
         public static var createAccount: String { localized("onboarding.createAccount", "Create account") }
         public static var restoreExisting: String { localized("onboarding.restoreExisting", "Restore existing account") }
         public static var linkTitle: String { localized("onboarding.linkTitle", "Link Your Computer") }
-        public static var installStep: String { localized("onboarding.installStep", "Install Happy on your computer") }
-        public static var installBodyPrefix: String { localized("onboarding.installBodyPrefix", "Download Happy from ") }
-        public static var installBodyLink: String { localized("onboarding.installBodyLink", "happy.engineering") }
+        public static var installStep: String { localized("onboarding.installStep", "Install Hermit on your computer") }
+        public static var installBodyPrefix: String { localized("onboarding.installBodyPrefix", "Download Hermit from ") }
+        public static var installBodyLink: String { localized("onboarding.installBodyLink", "hermit.bot") }
         public static var installBodySuffix: String { localized("onboarding.installBodySuffix", ".") }
-        public static var openStep: String { localized("onboarding.openStep", "Open Happy and choose Link\u{00A0}Mobile\u{00A0}App") }
+        public static var openStep: String { localized("onboarding.openStep", "Open Hermit and choose Link\u{00A0}Mobile\u{00A0}App") }
         public static var openBody: String { localized("onboarding.openBody", "It’s the last step of setup on your computer. A QR code appears there.") }
         public static var scanButton: String { localized("onboarding.scanButton", "Scan QR code") }
         public static var pasteLink: String { localized("onboarding.pasteLink", "Can’t scan QR code? Paste link instead") }
@@ -65,8 +65,8 @@ public enum Strings {
         public static var offlineTitleMany: String { localized("onboarding.offlineTitleMany", "Your computers are offline") }
         public static func offlineLinkedStep(name: String) -> String { localized("onboarding.offlineLinkedStep", ["name": .text(name)], "Linked \(name)") }
         public static func offlineLinkedStepMany(count: Int) -> String { localized("onboarding.offlineLinkedStepMany", ["count": .number(count)], "Linked \(count) computers") }
-        public static var offlineOpenStep: String { localized("onboarding.offlineOpenStep", "Open Happy on your computer") }
-        public static var offlineOpenBody: String { localized("onboarding.offlineOpenBody", "Open Happy Desktop, or run happy in a terminal. This screen updates as soon as it connects.") }
+        public static var offlineOpenStep: String { localized("onboarding.offlineOpenStep", "Open Hermit on your computer") }
+        public static var offlineOpenBody: String { localized("onboarding.offlineOpenBody", "Open Hermit Desktop, or run happy in a terminal. This screen updates as soon as it connects.") }
         public static var offlineTroubleshoot: String { localized("onboarding.offlineTroubleshoot", "Troubleshoot") }
         public static var linkAnother: String { localized("onboarding.linkAnother", "Link another computer") }
         public static var getHelp: String { localized("onboarding.getHelp", "Get help") }
@@ -84,10 +84,10 @@ public enum Strings {
         public static var logoutConfirmBody: String { localized("onboarding.logoutConfirmBody", "You will go back to Create account. Nothing on your computer changes.") }
         public static var restoreTitle: String { localized("onboarding.restoreTitle", "Restore Account") }
         public static var restoreScan: String { localized("onboarding.restoreScan", "Scan this code with your other phone.") }
-        public static var restoreScanPath: String { localized("onboarding.restoreScanPath", "Happy › Settings › Account › Link New Device") }
+        public static var restoreScanPath: String { localized("onboarding.restoreScanPath", "Hermit › Settings › Account › Link New Device") }
         public static var restoreUseKey: String { localized("onboarding.restoreUseKey", "Use a secret key instead") }
         public static var secretKeyTitle: String { localized("onboarding.secretKeyTitle", "Secret Key") }
-        public static var secretKeyBody: String { localized("onboarding.secretKeyBody", "Paste your secret key. It is in Happy › Settings › Account on your other device.") }
+        public static var secretKeyBody: String { localized("onboarding.secretKeyBody", "Paste your secret key. It is in Hermit › Settings › Account on your other device.") }
         public static var restoreButton: String { localized("onboarding.restoreButton", "Restore") }
         public static let desktopURL = URL(string: "https://\(Brand.site)")!
     }
@@ -104,17 +104,17 @@ public enum Strings {
 
     public enum Troubleshoot {
         public static var title: String { localized("troubleshoot.title", "Troubleshoot") }
-        public static var heading: String { localized("troubleshoot.heading", "Happy is not running on your computer") }
-        public static var intro: String { localized("troubleshoot.intro", "Your phone talks to Happy on your computer. When nothing is running there, everything here is offline.") }
+        public static var heading: String { localized("troubleshoot.heading", "Hermit is not running on your computer") }
+        public static var intro: String { localized("troubleshoot.intro", "Your phone talks to Hermit on your computer. When nothing is running there, everything here is offline.") }
         public static var awakeStep: String { localized("troubleshoot.awakeStep", "Is the computer awake and online?") }
         public static var awakeBody: String { localized("troubleshoot.awakeBody", "Sleep and a dropped connection are the usual causes.") }
-        public static var desktopStep: String { localized("troubleshoot.desktopStep", "Is Happy Desktop open?") }
+        public static var desktopStep: String { localized("troubleshoot.desktopStep", "Is Hermit Desktop open?") }
         public static var desktopBodyPrefix: String { localized("troubleshoot.desktopBodyPrefix", "Open it, or download it from ") }
-        public static var desktopBodyLink: String { localized("troubleshoot.desktopBodyLink", "happy.engineering") }
+        public static var desktopBodyLink: String { localized("troubleshoot.desktopBodyLink", "hermit.bot") }
         public static var desktopBodySuffix: String { localized("troubleshoot.desktopBodySuffix", ". We recommend it.") }
         public static var terminalStep: String { localized("troubleshoot.terminalStep", "Using the terminal?") }
         public static var terminalBody: String { localized("troubleshoot.terminalBody", "Run happy again. The computer comes back online as soon as it starts.") }
-        public static var terminalComment: String { localized("troubleshoot.terminalComment", "# Not using Happy Desktop?") }
+        public static var terminalComment: String { localized("troubleshoot.terminalComment", "# Not using Hermit Desktop?") }
         public static var machines: String { localized("troubleshoot.machines", "Machines") }
         public static var machineOffline: String { localized("troubleshoot.machineOffline", "Offline") }
         public static func bannerTitleOne(name: String) -> String { localized("troubleshoot.bannerTitleOne", ["name": .text(name)], "\(name) is offline") }
@@ -127,7 +127,7 @@ public enum Strings {
     }
 
     public enum Sidebar {
-        public static var sessionsTitle: String { localized("sidebar.sessionsTitle", "Happy") }
+        public static var sessionsTitle: String { localized("sidebar.sessionsTitle", "Hermit") }
         public static var showArchived: String { localized("sidebar.showArchived", "Show archived") }
         public static var hideArchived: String { localized("sidebar.hideArchived", "Hide archived") }
     }
@@ -166,7 +166,7 @@ public enum Strings {
         public static var account: String { localized("settings.account", "Account") }
         public static var appearance: String { localized("settings.appearance", "Appearance") }
         public static var about: String { localized("settings.about", "About") }
-        public static var aboutFooter: String { localized("settings.aboutFooter", "Happy Coder is a Codex and Claude Code mobile client. It's fully end-to-end encrypted and your account is stored only on your device. Not affiliated with Anthropic.") }
+        public static var aboutFooter: String { localized("settings.aboutFooter", "Hermit is a Codex and Claude Code mobile client. It's fully end-to-end encrypted and your account is stored only on your device. Not affiliated with Anthropic.") }
         public static var whatsNew: String { localized("settings.whatsNew", "What's New") }
         public static var reportIssue: String { localized("settings.reportIssue", "Report an Issue") }
         public static var privacyPolicy: String { localized("settings.privacyPolicy", "Privacy Policy") }
@@ -268,12 +268,12 @@ public enum Strings {
         public static var linkNewDevice: String { localized("settingsAccount.linkNewDevice", "Link New Device") }
         public static var linkNewDeviceSubtitle: String { localized("settingsAccount.linkNewDeviceSubtitle", "Scan QR code to link device") }
         public static var name: String { localized("settingsAccount.name", "Name") }
-        public static var privacyDescription: String { localized("settingsAccount.privacyDescription", "Shares usage data, like which features you use and your device type, to help us improve Happy. Never your messages or code.") }
+        public static var privacyDescription: String { localized("settingsAccount.privacyDescription", "Shares usage data, like which features you use and your device type, to help us improve Hermit. Never your messages or code.") }
         public static var analytics: String { localized("settingsAccount.analytics", "Analytics") }
         public static var privacy: String { localized("settingsAccount.privacy", "Privacy") }
         /// Turning analytics off held for this run but wasn't saved. Not in
         /// happy-app's catalogs: every language's are in `TranslationCatalog.nativeSources`.
-        public static var analyticsNotSaved: String { localized("native.settingsAccount.analyticsNotSaved", "Analytics is off for now, but the setting couldn’t be saved. It will be on again the next time Happy starts.") }
+        public static var analyticsNotSaved: String { localized("native.settingsAccount.analyticsNotSaved", "Analytics is off for now, but the setting couldn’t be saved. It will be on again the next time Hermit starts.") }
         public static var backupDescription: String { localized("settingsAccount.backupDescription", "Your secret key is the only way to recover your account. Save it in a secure place like a password manager.") }
         public static var secretKey: String { localized("settingsAccount.secretKey", "Secret Key") }
         public static var secretKeyLabel: String { localized("settingsAccount.secretKeyLabel", "SECRET KEY (TAP TO COPY)") }
@@ -289,7 +289,7 @@ public enum Strings {
         public static let requestAgain = "Request Permission Again"  // account.tsx:518, spelled out
         public static let enabled = "Push notifications are enabled for this device."  // account.tsx:239, spelled out
         public static let openSettingsTitle = "Open Settings"  // account.tsx:246, spelled out
-        public static let openedSettings = "The system will not show the permission prompt again, so Happy opened Settings instead."  // account.tsx:246, spelled out
+        public static let openedSettings = "The system will not show the permission prompt again, so Hermit opened Settings instead."  // account.tsx:246, spelled out
         public static let notGranted = "Push notification permission was not granted."  // account.tsx:250, spelled out
         public static let requestFailed = "Failed to request push notification permission."  // account.tsx:253, spelled out
         public static func registeredTokens(_ count: Int) -> String { "Registered Tokens (\(count))" }  // account.tsx:544, spelled out
@@ -305,7 +305,7 @@ public enum Strings {
     public enum Agents {
         public static let machines = "Machines"
         public static let noMachines = "No connected machines"  // agents.tsx:188, spelled out
-        public static let noMachinesSubtitle = "Run Happy on a computer to connect it"  // agents.tsx:189, spelled out
+        public static let noMachinesSubtitle = "Run Hermit on a computer to connect it"  // agents.tsx:189, spelled out
         public static let defaults = "Defaults"  // agents.tsx:228, spelled out
         public static let clearOverrides = "Clear Overrides"  // agents.tsx:231, spelled out
         public static let clearOverridesSubtitle = "Return every agent to code defaults"  // agents.tsx:232, spelled out
@@ -326,7 +326,7 @@ public enum Strings {
         public static var serverUrlLabel: String { localized("server.serverUrlLabel", "Server URL") }
         public static var selfHostFooter: String { localized("server.selfHostFooter", "For self-hosted servers. Sign out and back in after changing it.") }
         public static var enterServerUrl: String { localized("server.enterServerUrl", "Please enter a server URL") }
-        public static var notValidHappyServer: String { localized("server.notValidHappyServer", "Not a valid Happy Server") }
+        public static var notValidHappyServer: String { localized("server.notValidHappyServer", "Not a valid Hermit Server") }
         public static var changeServer: String { localized("server.changeServer", "Change Server") }
         public static var continueWithServer: String { localized("server.continueWithServer", "Continue with this server?") }
         public static var resetToDefault: String { localized("server.resetToDefault", "Reset to Default") }
@@ -353,7 +353,7 @@ public enum Strings {
         public static var developerModeDisabled: String { localized("modals.developerModeDisabled", "Developer mode disabled") }
         public static var disconnect: String { localized("modals.disconnect", "Disconnect") }
         // Not in happy-app, which still accepts v1 terminals.
-        public static let terminalNeedsUpdate = "This terminal runs an old version of Happy. Update Happy on your computer, then scan again."
+        public static let terminalNeedsUpdate = "This terminal runs an old version of Hermit. Update Hermit on your computer, then scan again."
     }
 
     // happy-app uses the system scanner, so this copy is new.
