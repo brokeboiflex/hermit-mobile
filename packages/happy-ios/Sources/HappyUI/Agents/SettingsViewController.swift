@@ -594,21 +594,9 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
                 [supportRow()],
                 agentRows.withHeader(Strings.SettingsGroups.agents),
             ]
-            // The agent on this device: its model service first, as a
-            // computer's sign-in would be.
-            var thisDevice: [[SettingsRow]] = []
-            if context.account.agentConnections.isThisDevice(id), let agent = context.account.phoneAgent {
-                thisDevice = [[Row(id: "this-device-service", title: Strings.ThisDevice.settingsRow, icon: ("hardware-chip-outline", .purple), action: { [weak self] in
-                    guard let self else { return }
-                    let context = context
-                    navigationController?.pushViewController(ThisDeviceSettingsViewController(agent: agent, catalogChanged: {
-                        Session.session(for: id, context: context)?.models.load(again: true)
-                    }), animated: true)
-                })]]
-            }
             return ([
                 accountRows(),
-            ] + thisDevice + serverRows + groups + [
+            ] + serverRows + groups + [
                 happyCloudRow(),
                 [Row(Index.privacySettings, action: { [weak self] in self?.open(.privacy) })],
                 aboutRows(),

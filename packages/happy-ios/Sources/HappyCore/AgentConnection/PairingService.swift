@@ -13,21 +13,10 @@ public struct AgentConnectionCredentials: Codable, Equatable, Sendable {
     /// A team server signed in to with OAuth rather than paired: its
     /// `publicUrl` is the server, and there is no device or Tailcat address.
     public var signIn: ServerSignInRecord? = nil
-    /// The agent that runs on this device itself (`PhoneAgent`): no
-    /// computer, address or token, and its API is served in process.
-    /// Missing on every credential stored before it existed.
-    public var onThisDevice: Bool? = nil
 
     public init(address: String, port: UInt16, deviceID: String, deviceToken: String, publicUrl: String? = nil, tailcatAvailable: Bool? = nil, signIn: ServerSignInRecord? = nil) {
         self.address = address; self.port = port; self.deviceID = deviceID; self.deviceToken = deviceToken
         self.publicUrl = publicUrl; self.tailcatAvailable = tailcatAvailable; self.signIn = signIn
-    }
-
-    /// This device's own agent: nothing to reach and no secret to keep.
-    public static var thisDevice: AgentConnectionCredentials {
-        var value = AgentConnectionCredentials(address: "", port: 0, deviceID: "", deviceToken: "", tailcatAvailable: false)
-        value.onThisDevice = true
-        return value
     }
 
     /// A signed-in server's: the token goes in at request time.

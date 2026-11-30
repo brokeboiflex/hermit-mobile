@@ -156,12 +156,6 @@ public final class AgentConnections {
     /// Whether `id` is a team server signed in to, rather than a pairing.
     public func isServer(_ id: String) -> Bool { credentials[id]?.signIn != nil }
 
-    /// Whether `id` is this device's own agent (`PhoneAgent`), not a computer.
-    public func isThisDevice(_ id: String) -> Bool { credentials[id]?.onThisDevice == true }
-
-    /// This device's own agent among the connections, once it was opened.
-    public var thisDevice: AgentConnection? { accounts.first { isThisDevice($0.id) } }
-
     /// The team user the server `id` was signed in as; nil for a pairing.
     public func userId(for id: String) -> String? { credentials[id]?.signIn?.userId }
 
@@ -301,29 +295,6 @@ public final class AgentConnections {
         credentials[id] = savedCredentials
         accounts.removeAll { $0.id == id }; accounts.append(account); activeID = id
         for (otherID, engine) in engines where otherID != id { await engine.pause() }
-        onChange?(); startConnections()
-        return account
-    }
-
-    /// Opens this device's own agent: the one connection of its kind, made
-    /// the first time it is asked for and opened every time after. It has
-    /// no pairing to check and nothing secret to keep; its name is the
-    /// device's, which its own configuration says again once read.
-    public func openThisDevice(name: String) async throws -> AgentConnection {
-        if !loaded { try await restore() }
-        if let existing = thisDevice {
-            try await select(existing.id)
-            return existing
-        }
-        let id = "device-\(UUID().uuidString.lowercased())"
-        var account = AgentConnection(id: id, name: name)
-        account.status = .connecting
-        let value = AgentConnectionCredentials.thisDevice
-        try await storage.add(account, credentials: value)
-        credentials[id] = value
-        accounts.append(account); activeID = id
-        for (otherID, engine) in engines where otherID != id { await engine.pause() }
-        keepStartup()
         onChange?(); startConnections()
         return account
     }

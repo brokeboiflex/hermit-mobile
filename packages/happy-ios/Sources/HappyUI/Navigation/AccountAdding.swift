@@ -24,15 +24,7 @@ enum AccountAdding {
     /// code Happy Desktop shows. Happy Cloud isn't here: its ways in are
     /// Start's Use Happy Cloud, the account menu's and Settings'.
     static func otherWays(context: AppContext, from controller: UIViewController, intent: ScanIntent = .addAccount, busy: @escaping (Bool) -> Void = { _ in }) -> [ScannerWay] {
-        // The agent on this device needs no computer and no code: offered
-        // until it has been opened once, and listed with the accounts after.
-        let thisDevice: [ScannerWay] = offersThisDevice(context) ? [
-            ScannerWay(title: Strings.ThisDevice.use(context.account.phoneAgent?.name ?? ""), symbol: "iphone") { [weak controller] in
-                guard let controller else { return }
-                openThisDevice(context: context, from: controller, busy: busy)
-            },
-        ] : []
-        return thisDevice + [
+        [
             ScannerWay(title: Strings.Start.enterLink, symbol: "link") { [weak controller] in
                 guard let controller else { return }
                 enterLink(context: context, from: controller, intent: intent, busy: busy)
@@ -48,33 +40,6 @@ enum AccountAdding {
                 show(ServerConfigViewController(context: context), context: context, from: controller)
             },
         ]
-    }
-
-    /// Whether the agent on this device is still to be opened for the first time.
-    static func offersThisDevice(_ context: AppContext) -> Bool {
-        context.account.phoneAgent != nil && context.account.agentConnections.thisDevice == nil
-    }
-
-    /// Opens the agent that runs on this device, making its connection the
-    /// first time. The window's root follows, as for any account added.
-    static func openThisDevice(context: AppContext, from controller: UIViewController, busy: @escaping (Bool) -> Void = { _ in }) {
-        Task { [weak controller] in
-            busy(true)
-            defer { busy(false) }
-            do {
-                try await context.account.openThisDevice()
-                // A scanner or sheet it was chosen from goes with the old root.
-                if let controller, controller.presentingViewController != nil { controller.dismiss(animated: true) }
-            } catch {
-                guard let controller else { return }
-                var message = Strings.ThisDevice.openFailed
-                #if DEBUG
-                // What went wrong, for whoever is building it.
-                message += "\n\n\(error)"
-                #endif
-                Alerts.show(Strings.Common.error, message, on: controller)
-            }
-        }
     }
 
     /// Signing in to the team server at `server`: one a scanned code named

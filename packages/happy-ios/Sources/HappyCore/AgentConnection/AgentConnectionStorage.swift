@@ -55,9 +55,7 @@ public struct KeychainAgentConnectionCredentialStore: AgentConnectionCredentialS
         for id in try backend.accounts(service: Self.service) {
             guard let data = try backend.copyData(query(id)),
                   let value = try? JSONDecoder().decode(AgentConnectionCredentials.self, from: data) else { continue }
-            if value.onThisDevice == true {
-                // This device's own agent: nothing of a pairing to check.
-            } else if value.signIn != nil {
+            if value.signIn != nil {
                 guard let url = value.publicUrl, (try? AgentOrigin(url)) != nil else { continue }
             } else {
                 guard value.port > 0, !value.address.isEmpty, !value.deviceID.isEmpty,

@@ -60,7 +60,7 @@ public final class StartupLink: @unchecked Sendable {
     public func start(directory: URL?, credentials store: any AgentConnectionCredentialStore) -> Task<Void, Never> {
         start {
             guard let open = AgentConnectionStorage.open(directory: directory),
-                  let credentials = try? store.all()[open], credentials.signIn == nil, credentials.onThisDevice != true else { return nil }
+                  let credentials = try? store.all()[open], credentials.signIn == nil else { return nil }
             return (open, credentials)
         }
     }

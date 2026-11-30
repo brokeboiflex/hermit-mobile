@@ -13,12 +13,6 @@ enum CompositionRoot {
     static func makeContext(bundle: Bundle = .main) -> AppContext {
         let variant = AppVariant.current(bundle: bundle)
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
-        // The agent that runs on this device: its conversations beside the
-        // accounts' stores, its keys in the Keychain, its files in Documents.
-        let phoneAgent = PhoneWorkspace.inDocuments().map { workspace in
-            PhoneAgent(name: Strings.ThisDevice.name(pad: UIDevice.current.userInterfaceIdiom == .pad), appVersion: version,
-                       directory: storeDirectory(), backend: SecurityKeychainBackend(), workspace: workspace)
-        }
         let account = NativeAccountFactory.make(
             version: version,
             directory: storeDirectory(),
@@ -33,8 +27,7 @@ enum CompositionRoot {
                 await MainActor.run {
                     if active { DeliveryLease.shared.acquire() } else { DeliveryLease.shared.release() }
                 }
-            },
-            phoneAgent: phoneAgent
+            }
         )
         account.agentConnections.startup = startup
         account.agentConnections.streamHold = { expired in

@@ -59,36 +59,6 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   the app icons, the mark (`logo-black.png`) and the HERMIT wordmark
   (`logotype-*.png`) from `scripts/hermit/hermit-logo.png`, under
   upstream's file names and sizes.
-- **The agent on this device** ("This iPhone", `Sources/HappyCore/PhoneAgent`).
-  An agent that runs in the app itself, with no computer: a turn loop that
-  calls a model service over HTTPS and runs tools that stay inside the
-  app. It is an agent connection like any computer's
-  (`AgentConnectionCredentials.onThisDevice`), whose transport is served
-  in process: `PhoneAgentServer` answers the subset of the daemon's `/v0`
-  API the app uses, in the daemon's own objects and events
-  (`PhoneAgentWire`, after happy-agent's `API.md`), so home, the chat and
-  the composer are the ones every computer gets. Anything else answers
-  `404`, as a daemon without that feature does.
-  - Model services are `ModelProvider`s: Anthropic's Messages API and any
-    OpenAI-compatible Chat Completions endpoint. A new one (a model on the
-    device) is a case of `PhoneProviderKind` and a provider in
-    `PhoneAgentProviders.make`. Models are read from the service's own
-    list; the built-in ones are only what is offered before that.
-  - Sign-in is by API key, kept in the Keychain (`PhoneAgentKeys`,
-    `happy-ios:phone-agent-key`) and nowhere else. Never a subscription
-    login.
-  - Tools are `PhoneTool`s, added in `PhoneAgentTools.make`: files inside
-    one folder (`PhoneWorkspace`: `Documents/Workspace`, no `..`, no link
-    out), `http_fetch`, `js_eval` and `delegate_to_computer`, which runs a
-    prompt on a paired computer through that computer's own API.
-  - Conversations are kept in `phone-agent.sqlite` beside the accounts'
-    stores (`PhoneAgentStore`); its migrations are append-only.
-  - A turn runs only while the app is in the foreground.
-  - `-screen thisDevice` (`Harness/ThisDeviceHarness.swift`) is the whole
-    app over it with the Keychain in memory, which
-    `Tests/HappyChatUITests/ThisDeviceUITests.swift` drives against a
-    scripted model server on the Mac's loopback: an unsigned simulator
-    build has no Keychain (`-34018`).
 - **Building here.** This Mac has Xcode 26.2 (Swift 6.2.3); upstream writes
   for a newer one. The tree builds without raised type-checker limits. When
   a merge brings an expression Swift 6.2.3 gives up on ("unable to
