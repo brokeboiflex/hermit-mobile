@@ -2,8 +2,10 @@ import Foundation
 
 /// The phone's drawer (Steve, iPhone and Android alike): Home, then home's
 /// places, the Surfaces the person is in under a divider, and Settings at
-/// its foot. Home on a phone is then only the bots and tasks. Both are cut
-/// from the rows `SidebarRows.make` draws, so they keep its order.
+/// its foot. Home on a phone is then the bots, the tasks and the projects
+/// (Hermit: every project, as Codex's phone lists them; `HomeProjects`).
+/// Both are cut from the rows `SidebarRows.make` draws, so they keep its
+/// order.
 public enum Drawer {
     /// The places' kinds, in the drawer's order (Android's too): a Happy
     /// Cloud server's Plugins and Pipelines after the person's own.
@@ -32,19 +34,27 @@ public enum Drawer {
         return [home] + places + divider + surfaces
     }
 
-    /// Home on a phone: what is left once the drawer's places, the other
-    /// Surfaces and the projects (each with what nests under it) are taken
-    /// out: the shared bot, the bots and the tasks, each group parted from
-    /// the one before. Search still finds what went.
+    /// Home on a phone: what is left once the drawer's places and the other
+    /// Surfaces are taken out: the shared bot, the bots, the tasks and the
+    /// projects with what nests under them, each group parted from the one
+    /// before. A heading (the Projects one) stays whatever is under it, so
+    /// the first project can be made from it. Search still finds what went.
     public static func home(_ rows: [Row]) -> [Row] {
-        let drawn = Set(placeKinds + ["surface", "project", "workspace"])
+        let drawn = Set(placeKinds + ["surface"])
         var kept: [Row] = []
         var keeping = true
         for row in rows {
             if row.kind == .separator, row.depth == 0 {
                 keeping = true
                 // A divider only between two groups that have rows.
-                if let last = kept.last, last.kind != .separator { kept.append(row) }
+                if let last = kept.last, last.kind != .separator, last.kind != .section { kept.append(row) }
+                continue
+            }
+            if row.kind == .section, row.depth == 0 {
+                keeping = true
+                // A heading parts its group from the one before by itself.
+                if kept.last?.kind == .separator { kept.removeLast() }
+                kept.append(row)
                 continue
             }
             if row.depth == 0 { keeping = !drawn.contains(row.targetKind ?? "") }

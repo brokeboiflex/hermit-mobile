@@ -309,7 +309,11 @@ final class SidebarView: UIScrollView {
             case .widget: .widget
             default: .row
             }
-            return SidebarLayout.Row(kind: kind, depth: row.depth, hasMark: row.mark != .none, hasTrailing: row.hasTrailingMark, hasWorkingSignal: row.status == .working, hasFold: (row.kind == .space || row.kind == .session) && row.collapsed != nil, foldClosed: row.collapsed == true || row.hasHiddenSessions, lineChangesWidth: row.count.map(SidebarLineChanges.width(count:)) ?? SidebarLineChanges.width(row.lineChanges), trailingInk: SidebarTypography.trailingInk(row, scale: scale), hasDetail: row.detail != nil)
+            let hasFold = (row.kind == .space || row.kind == .session) && row.collapsed != nil
+            // A row with a button at its end (a project's compose) folds
+            // right after its title, as Codex's projects do.
+            let foldAfterTitle = hasFold && row.trailingAction != nil ? SidebarTypography.titleWidth(row) : nil
+            return SidebarLayout.Row(kind: kind, depth: row.depth, hasMark: row.mark != .none, hasTrailing: row.hasTrailingMark, hasWorkingSignal: row.status == .working, hasFold: hasFold, foldClosed: row.collapsed == true || row.hasHiddenSessions, lineChangesWidth: row.count.map(SidebarLineChanges.width(count:)) ?? SidebarLineChanges.width(row.lineChanges), trailingInk: SidebarTypography.trailingInk(row, scale: scale), hasDetail: row.detail != nil, hasAction: row.trailingAction != nil, foldAfterTitle: foldAfterTitle)
         }
     }
 

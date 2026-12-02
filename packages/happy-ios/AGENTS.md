@@ -110,6 +110,26 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   Wake was tapped. What a person reads says "devices" and "computers",
   never mesh, node, peer or daemon, and never the agent's own sentence
   (`Strings.Devices`, `NativeTranslations+Devices`).
+- **Projects on home** (`HomeProjects`, over `SidebarRows.make`'s rows, on
+  the phone and the iPad's sidebar): after the bots and tasks, a Projects
+  heading whose "+" opens New Project, then every non-archived project,
+  empty ones too, each folding its chats and worktrees (folded ones in
+  `LocalSettings.foldedProjects`, by project ID; a project starts
+  unfolded), with a compose at its end (and each worktree's) that opens
+  new work there: `NewTask` with a `workspace`, made by its first message
+  as `POST /v0/agents`. `Drawer.home` keeps them; upstream's phone home
+  left projects out. The heading shows only where the computer makes
+  projects: not a Happy Cloud server.
+  New Project (`ProjectAdding`) is a sheet of settings pages: Choose a
+  Folder and New Folder browse `GET /v0/folders` from the computer's home
+  (a computer whose agent answers it with anything but its folders keeps
+  Clone alone), Use This Folder and New Folder Here go to
+  `POST /v0/projects` (`create` for a new folder), Clone from GitHub to
+  `POST /v0/projects/clone`; a refusal shows the computer's own words, and
+  the project reaches home through home's sync. Words in
+  `Strings.Projects` / `NativeTranslations+Projects`. `phone-proof.mjs
+  projects` seeds the projects and plays the computer for
+  `ProjectsUITests`.
 - **A pairing's failure says what failed** (`PairingFailure`,
   `Strings.PairingFailures`): for a code with an HTTPS address, a
   certificate the phone doesn't trust, a name it can't find and a port

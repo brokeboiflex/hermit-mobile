@@ -143,6 +143,22 @@ public final class LocalSettings: Sendable {
         }
     }
 
+    /// The projects folded on an agent connection's home (`HomeProjects`),
+    /// by project ID: a project starts unfolded.
+    public var foldedProjects: Set<String> {
+        get {
+            guard let json = storage.string(forKey: Keys.foldedProjects),
+                  let value = try? JSONDecoder().decode([String].self, from: Data(json.utf8)) else {
+                return []
+            }
+            return Set(value)
+        }
+        set {
+            let data = (try? JSONEncoder().encode(newValue.sorted())) ?? Data()
+            storage.set(newValue.isEmpty ? nil : String(decoding: data, as: UTF8.self), forKey: Keys.foldedProjects)
+        }
+    }
+
     /// The CLI versions whose outdated warning was dismissed in the chat, by
     /// machine id (localSettings.ts `acknowledgedCliVersions`).
     public var acknowledgedCliVersions: [String: String] {
@@ -171,7 +187,7 @@ public final class LocalSettings: Sendable {
     }
 
     public func clear() {
-        for key in [Keys.linkComputerChecklist, Keys.themePreference, Keys.devModeEnabled, Keys.markdownCopyV2, Keys.expandedProjects, Keys.acknowledgedCliVersions, Keys.registeredPushToken, Keys.zenMode, Keys.dictationStaysHome, Keys.toolCallsUngrouped, NewSessionDraft.storageKey] {
+        for key in [Keys.linkComputerChecklist, Keys.themePreference, Keys.devModeEnabled, Keys.markdownCopyV2, Keys.expandedProjects, Keys.foldedProjects, Keys.acknowledgedCliVersions, Keys.registeredPushToken, Keys.zenMode, Keys.dictationStaysHome, Keys.toolCallsUngrouped, NewSessionDraft.storageKey] {
             storage.set(nil, forKey: key)
         }
     }
@@ -194,6 +210,7 @@ public final class LocalSettings: Sendable {
         static let devModeEnabled = "devModeEnabled"
         static let markdownCopyV2 = "markdownCopyV2"
         static let expandedProjects = "expandedProjects"
+        static let foldedProjects = "foldedProjects"
         static let acknowledgedCliVersions = "acknowledgedCliVersions"
         static let registeredPushToken = "registered-push-token-v1"
         static let zenMode = "zenMode"

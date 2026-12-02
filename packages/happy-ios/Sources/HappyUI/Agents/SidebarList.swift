@@ -37,6 +37,9 @@ final class SidebarList: UIView {
     let edge = SidebarListEdge()
 
     var onSelect: ((Row) -> Void)?
+    /// The button at a row's end was tapped (`Row.trailingAction`): a
+    /// project's compose, the Projects heading's "+".
+    var onAction: ((Row) -> Void)?
     /// A finger came down on a row that opens: it may be opened next.
     var onIntent: ((Row) -> Void)?
     /// What a hold on the row offers, in groups; nil for a row that has nothing.
@@ -631,9 +634,10 @@ final class SidebarList: UIView {
         onIntent?(view.row)
     }
 
-    /// Whether a press lights `row`: it opens something.
-    func lightsOnPress(_ row: Row) -> Bool {
-        guard hold == nil, swiped == nil, carry == nil else { return false }
+    /// Whether a press lights `row`: it opens something. A press on the
+    /// button at its end (`onTrailingAction`) is the button's, not the row's.
+    func lightsOnPress(_ row: Row, onTrailingAction: Bool = false) -> Bool {
+        guard hold == nil, swiped == nil, carry == nil, !onTrailingAction else { return false }
         return row.kind == .section ? false : onSelect != nil
     }
 
@@ -648,9 +652,15 @@ final class SidebarList: UIView {
             return
         }
         let row = view.row
+        // The button at the row's end does its own thing, whatever the row does.
+        if row.trailingAction != nil, view.isOnTrailingAction(point), let onAction {
+            Haptics.play(.pick)
+            onAction(row)
+            return
+        }
         switch row.kind {
         case .section, .separator:
-            // Home folds nothing.
+            // Home's headings fold nothing.
             break
         default:
             onSelect?(row)
@@ -704,6 +714,12 @@ final class SidebarList: UIView {
             }
         }
         let row = view.row
+        if let action = row.trailingAction, onAction != nil {
+            actions.insert(UIAccessibilityCustomAction(name: Strings.Projects.actionName(action, row: row.label)) { [weak self] _ in
+                self?.onAction?(row)
+                return true
+            }, at: 0)
+        }
         if swipes(row) {
             actions.append(UIAccessibilityCustomAction(name: Strings.archive) { [weak self] _ in
                 self?.onArchive?(row)

@@ -108,6 +108,15 @@ enum SidebarTypography {
             .offsetBy(dx: (Metrics.trailing - layout.size.width) / 2, dy: (Metrics.trailing - layout.size.height) / 2)
     }
 
+    /// How wide a row's title runs in the face `SidebarItemDrawing` gives
+    /// it at rest, to the point above: what a fold after the title is
+    /// placed by. Measured, never guessed.
+    nonisolated static func titleWidth(_ row: Row) -> CGFloat {
+        let font = Fonts.ui(row.unread || row.isNew ? .bold : .medium, size: Metrics.labelSize)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: row.label, attributes: [.font: font]))
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)).rounded(.up)
+    }
+
     nonisolated static func baseline(in box: CGRect, scale: CGFloat) -> CGFloat {
         let xHeight = Fonts.ui(.medium, size: Metrics.labelSize).xHeight
         return ((box.midY + xHeight / 2) * max(1, scale)).rounded() / max(1, scale)

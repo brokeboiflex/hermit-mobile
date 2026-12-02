@@ -26,14 +26,20 @@ import UIKit
 ///   (the picture's, the longest line's, three rows'), so the choice holds
 ///   still as it changes (Kirill).
 ///
+/// - `.place` (Hermit, a project's or worktree's compose on home): no
+///   choice: a chat there, its folder's row (`folder`, the project's
+///   name) over a line saying where it works. No picture.
+///
 /// A bot stands under the robot and a task under the magic wand, the
 /// empty states' 128 (`NewWorkLayout.Metrics.art`), or 77 for a legacy
 /// account (`givingWayArt`), still: each plays only when tapped, once, and
 /// comes back to rest. A session has none.
 final class NewWorkPanel: UIView, UITextFieldDelegate {
-    enum Mode {
+    enum Mode: Equatable {
         case work
         case session
+        /// A chat in a project, or in one of its worktrees.
+        case place(name: String, worktree: Bool)
     }
 
     let mode: Mode
@@ -86,11 +92,14 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
 
     var choice: NewTask.Choice {
         get {
+            // A project's chat is neither: what it is, it is.
+            if case .place = mode { return NewTask.Choice() }
             let bot = offersBot && kind.selectedSegmentIndex == 1
             // A task is never named here: it goes as a blank name does.
             return NewTask.Choice(kind: bot ? .bot : .task, name: bot ? name.text ?? "" : "")
         }
         set {
+            guard mode == .work else { return }
             let bot = offersBot && newValue.kind == .bot
             kind.selectedSegmentIndex = bot ? 1 : 0
             if bot, name.text != newValue.name { name.text = newValue.name }
@@ -209,6 +218,18 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
             machine.isHidden = true
             field.layer.borderColor = UIColor(Palette.textDestructive).cgColor
             for view in [kind, machine, folder, harness, field, note] { addSubview(view) }
+        case .place(let name, let worktree):
+            kind.isHidden = true
+            field.isHidden = true
+            folder.icon = .ionicons(worktree ? HomeProjects.worktreeGlyph : HomeProjects.folderGlyph)
+            folder.title = name
+            folder.pickBreakMode = .byTruncatingTail
+            folder.accessibilityIdentifier = "new-work-place"
+            // Where it starts is said, not chosen.
+            folder.isUserInteractionEnabled = false
+            note.text = worktree ? Strings.Projects.worktreeChatNote : Strings.Projects.chatNote
+            note.accessibilityIdentifier = "new-work-note"
+            for view in [folder, note] { addSubview(view) }
         }
     }
 
@@ -268,6 +289,8 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
                 note: sessionNoteRoom, art: artScene != nil,
                 reserveArt: holdsKind, reserveRows: holdsKind ? 3 : 0
             )
+        case .place:
+            return NewWorkLayout(width: width, sides: sides, top: top, bottom: bottom, kindHeight: nil, rows: 1, note: Self.measured(note))
         }
     }
 
@@ -294,6 +317,8 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
             }
             // Covered by the rows as they rise to the kind (`NewWorkLayout`).
             note.alpha = layout.noteAlpha
+        case .place:
+            folder.frame = layout.rows.first ?? .zero
         }
         name.frame = field.bounds.insetBy(dx: 16, dy: 0)
     }
@@ -301,7 +326,12 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
     /// Only the controls take touches: a drag anywhere else is the
     /// transcript's, which takes the keyboard down.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        let controls: [UIView] = mode == .work ? [art, kind, field] : [art, kind, machine, folder, harness, field]
+        let controls: [UIView] = switch mode {
+        case .work: [art, kind, field]
+        case .session: [art, kind, machine, folder, harness, field]
+        // Nothing to pick: every touch is the transcript's.
+        case .place: []
+        }
         return controls.contains { !$0.isHidden && $0.frame.insetBy(dx: -8, dy: -8).contains(point) }
     }
 
@@ -394,6 +424,8 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
         case .session:
             guard sessionKinds.indices.contains(kind.selectedSegmentIndex) else { return }
             onSessionKind?(sessionKinds[kind.selectedSegmentIndex])
+        case .place:
+            break
         }
     }
 
@@ -405,6 +437,8 @@ final class NewWorkPanel: UIView, UITextFieldDelegate {
             validation = nil
             guard let kept = onBotName?(name.text ?? ""), kept != name.text else { return }
             name.text = kept
+        case .place:
+            break
         }
     }
 

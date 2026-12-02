@@ -114,11 +114,22 @@ extension SidebarLayout {
         }
         var right = trailingRect.maxX
         var slot = trailingRect
-        if row.hasFold, row.kind == .row {
+        // The trailing column's middle: a button there moves the rest one square in.
+        var column = cardRight - G.endCenter
+        if row.hasAction, row.kind == .row {
+            frame.action = slot
+            let start = slot.minX - M.trailingGap / 2
+            frame.actionTarget = CGRect(x: start, y: box.minY, width: max(0, box.maxX - start), height: box.height)
+            right = slot.minX - M.trailingGap
+            slot = slot.offsetBy(dx: -(M.trailing + M.trailingGap), dy: 0)
+            column -= M.trailing + M.trailingGap
+        }
+        let foldAfterTitle = row.hasFold && row.kind == .row ? row.foldAfterTitle : nil
+        if row.hasFold, row.kind == .row, foldAfterTitle == nil {
             let ink = row.foldClosed ? M.chevronRightInk : M.chevronDownInk
             let size = M.chevronGlyph
             frame.chevron = slot
-            frame.chevronGlyph = CGRect(x: pixel(cardRight - G.endCenter - size / 2 - ink.dx), y: pixel(midY - size / 2 - ink.dy), width: size, height: size)
+            frame.chevronGlyph = CGRect(x: pixel(column - size / 2 - ink.dx), y: pixel(midY - size / 2 - ink.dy), width: size, height: size)
             right = slot.minX - M.trailingGap
             slot = slot.offsetBy(dx: -(M.trailing + M.trailingGap), dy: 0)
         }
@@ -133,7 +144,11 @@ extension SidebarLayout {
             frame.corner = CGRect(x: slot.midX - signal.width / 2, y: slot.midY - signal.height / 2, width: signal.width, height: signal.height)
             frame.label.size.width = max(0, slot.minX - M.trailingGap - x)
         }
-        reserveLineChanges(row, frame: &frame, activityRight: cardRight - G.markInset, scale: scale)
+        if let title = foldAfterTitle {
+            foldAfter(title: title, row: row, frame: &frame, right: frame.label.maxX, scale: scale)
+        } else {
+            reserveLineChanges(row, frame: &frame, activityRight: frame.action.map { $0.minX - M.trailingGap } ?? cardRight - G.markInset, scale: scale)
+        }
         if row.hasDetail, row.kind == .row {
             // The title over its detail, the two centred on the row as one.
             let label = frame.label
@@ -141,6 +156,31 @@ extension SidebarLayout {
             frame.detail = CGRect(x: label.minX, y: frame.label.maxY + G.detailGap, width: max(0, trailingRect.maxX - label.minX), height: G.detailLine)
         }
         return frame
+    }
+
+    /// A row whose fold follows its title (a project's): the counts, if
+    /// any, end at `right`; the title is as wide as it is, up to what they
+    /// and the fold leave; the fold's glyph stands `foldAfterTitleGap`
+    /// after it, its ink on the row's middle. Nothing moves when it
+    /// folds: "›" and "⌄" stand in one square.
+    static func foldAfter(title: CGFloat, row: Row, frame: inout Frame, right: CGFloat, scale: CGFloat) {
+        typealias G = GroupedSidebarMetrics
+        typealias M = Metrics
+        func pixel(_ value: CGFloat) -> CGFloat { (value * max(1, scale)).rounded() / max(1, scale) }
+        let x = frame.label.minX
+        var end = right
+        if row.lineChangesWidth > 0 {
+            let width = min(row.lineChangesWidth, max(0, end - x))
+            frame.lineChanges = CGRect(x: end - width, y: frame.box.minY, width: width, height: frame.box.height)
+            end -= width + M.trailingGap
+        }
+        let size = M.chevronGlyph
+        let ink = row.foldClosed ? M.chevronRightInk : M.chevronDownInk
+        let width = min(title, max(0, end - x - G.foldAfterTitleGap - size))
+        frame.label.size.width = width
+        let glyph = CGRect(x: pixel(x + width + G.foldAfterTitleGap - ink.dx), y: pixel(frame.box.midY - size / 2 - ink.dy), width: size, height: size)
+        frame.chevronGlyph = glyph
+        frame.chevron = glyph
     }
 
     /// A section's heading over its card: the box the card's width and
@@ -162,6 +202,15 @@ extension SidebarLayout {
         frame.chevronGlyph = CGRect(x: pixel(cardRight - G.endCenter - G.headingGlyph / 2 - ink.dx * shrink), y: pixel(midY - G.headingGlyph / 2 - ink.dy * shrink), width: G.headingGlyph, height: G.headingGlyph)
         let x = cardX + G.markInset
         frame.label = CGRect(x: x, y: titleY, width: max(0, lane.minX - sectionFoldGap - x), height: G.headingLine)
+        // A heading's "+" takes its fold's lane, on the title's middle, and
+        // a finger works it across the heading's height to the card's edge.
+        if row.hasAction {
+            frame.chevron = nil
+            frame.chevronGlyph = nil
+            frame.action = lane
+            let start = lane.minX - M.trailingGap / 2
+            frame.actionTarget = CGRect(x: start, y: box.minY, width: max(0, box.maxX - start), height: box.height)
+        }
         return frame
     }
 }

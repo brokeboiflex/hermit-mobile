@@ -6,6 +6,7 @@
 //
 //   node scripts/hermit/phone-proof.mjs up --agent <built happy-agent checkout>
 //   node scripts/hermit/phone-proof.mjs run --udid <simulator> [--shots <dir>] [--fresh]
+//   node scripts/hermit/phone-proof.mjs projects --udid <simulator> [--shots <dir>] [--fresh]
 //   node scripts/hermit/phone-proof.mjs down [--clean]
 //
 // `up` starts, in the work folder (PROOF_WORK, default /tmp/hermit-phone-proof):
@@ -16,7 +17,11 @@
 //   - a TLS proxy in front of studio's loopback public listener, standing in
 //     for the person's own (`tailscale serve`), with a certificate from a
 //     throwaway CA that `run` adds to the simulator's trust store.
-// `run` expects the app and its UI tests built into `--dd` (default
+// `projects` gives studio a project with chats, an empty one and one with a
+// worktree, plain folders beside them in its home's Code, and plays the
+// computer's side for `ProjectsUITests` (home's projects, folding, a chat
+// started in a project, and the New Project sheet's three ways).
+// `run` and `projects` expect the app and its UI tests built into `--dd` (default
 // .build-sim) with Xcode's own simulator signing; an unsigned build
 // (CODE_SIGNING_ALLOWED=NO) has no Keychain and can't keep a pairing.
 //
@@ -106,10 +111,12 @@ function serveModel() {
             if (request.headers.authorization !== `Bearer ${token}`) return response.writeHead(401).end();
             const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
             const naming = String(body?.options?.sessionId ?? '').endsWith(':title') || (body?.context?.tools?.length ?? 0) === 0;
-            console.log(`${new Date().toISOString()} inference provider=${body.providerId} model=${body.modelId} naming=${naming}`);
+            // A message marked [slow] keeps its chat working for most of a minute.
+            const slow = lastUserText(body).includes('[slow]');
+            console.log(`${new Date().toISOString()} inference provider=${body.providerId} model=${body.modelId} naming=${naming} slow=${slow}`);
             const reply = naming
                 ? { content: [{ type: 'text', text: '<title>Phone proof</title>' }], stopReason: 'stop' }
-                : { content: [{ type: 'text', text: `You wrote "${lastUserText(body)}". ${REPLY}` }], stopReason: 'stop', textDeltaChunkSize: 12, textDeltaDelayMs: 220 };
+                : { content: [{ type: 'text', text: `You wrote "${lastUserText(body)}". ${REPLY}` }], stopReason: 'stop', textDeltaChunkSize: 12, textDeltaDelayMs: slow ? 2000 : 220 };
             response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
         });
     });
@@ -190,7 +197,7 @@ function api(which, method, route, body) {
                 response.on('data', (chunk) => chunks.push(chunk));
                 response.on('end', () => {
                     const text = Buffer.concat(chunks).toString('utf8');
-                    if (response.statusCode !== 200) return fail(new Error(`${method} ${route}: ${response.statusCode} ${text.slice(0, 200)}`));
+                    if (response.statusCode < 200 || response.statusCode > 299) return fail(new Error(`${method} ${route}: ${response.statusCode} ${text.slice(0, 200)}`));
                     done(JSON.parse(text));
                 });
             },
@@ -386,14 +393,111 @@ async function run() {
     say(`passed; screens in ${shots}`);
 }
 
+// MARK: projects
+
+/** The mode studio runs a message with: its scripted model's. */
+const MODE = { providerId: 'gym', modelId: 'openai/gym', effort: 'off', serviceTier: null, permissionMode: 'full_access' };
+
+/**
+ * Studio's projects for `ProjectsUITests`, made once and found again on the
+ * next run: hermit-site with two chats, notes empty, engine with the
+ * worktree faster-builds and its chat; beside them in Code, plain folders
+ * to make projects of (sketches) and a file a new folder can't be named
+ * after (todo.txt). Everything is in studio's throwaway home.
+ */
+async function seedProjects() {
+    const code = join(home('a'), 'Code');
+    const env = { PATH: '/usr/bin:/bin', HOME: home('a'), GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: WORK };
+    const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Hermit Proof', '-c', 'user.email=proof@invalid', ...args], { cwd, env, stdio: 'ignore' });
+    const repository = (name) => {
+        const dir = join(code, name);
+        if (!existsSync(join(dir, '.git'))) {
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(join(dir, 'README.md'), `# ${name}\n`);
+            git(dir, 'init', '-q', '-b', 'main');
+            git(dir, 'add', '.');
+            git(dir, 'commit', '-q', '-m', 'First commit');
+        }
+        return dir;
+    };
+    repository('hermit-site');
+    repository('engine');
+    for (const folder of ['notes', 'sketches/drafts', 'sketches/ideas']) mkdirSync(join(code, folder), { recursive: true });
+    writeFileSync(join(code, 'todo.txt'), 'A file, so a new folder can not take its name.\n');
+    const project = async (name) => (await api('a', 'POST', '/v0/projects', { path: join(code, name) })).project;
+    const site = await project('hermit-site');
+    await project('notes');
+    const engine = await project('engine');
+    // The same IDs again answer the same chats.
+    await api('a', 'POST', '/v0/agents', { id: 'proofsitelogin', workspaceId: site.id, title: 'Fix the login redirect' });
+    await api('a', 'POST', '/v0/agents', { id: 'proofsitenotes', workspaceId: site.id, title: 'Write the release notes' });
+    // A project just registered is still being read: its worktree waits for it.
+    let worktree;
+    for (let waited = 0; !worktree; waited++) {
+        try {
+            worktree = (await api('a', 'POST', '/v0/workspaces', { id: 'proofenginebuilds', parentId: engine.id, name: 'faster-builds' })).workspace;
+        } catch (error) {
+            worktree = await api('a', 'GET', '/v0/workspaces/proofenginebuilds').then((answer) => answer.workspace, () => undefined);
+            if (!worktree && waited > 60) throw error;
+            if (!worktree) await sleep(500);
+        }
+    }
+    for (let waited = 0; ; waited++) {
+        try {
+            await api('a', 'POST', '/v0/agents', { id: 'proofenginebuild', workspaceId: worktree.id, title: 'Profile the build' });
+            break;
+        } catch (error) {
+            if (waited > 60) throw error;
+            await sleep(500);
+        }
+    }
+    say(`projects: hermit-site ${site.id}, notes, engine ${engine.id} with worktree ${worktree.id}`);
+}
+
+/** hermit-site's first chat set working for most of a minute (the model's [slow] reply). */
+async function work() {
+    const id = `proof${randomBytes(6).toString('hex').replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)])}`;
+    await api('a', 'POST', '/v0/agents/proofsitelogin/send', { id, text: '[slow] Find where the login redirect loops.', mode: MODE });
+    say('hermit-site\'s first chat is working');
+}
+
+async function projects() {
+    const udid = option('udid');
+    if (!udid) throw new Error('--udid <simulator> is required');
+    const dd = resolve(IOS, option('dd', '.build-sim'));
+    const shots = resolve(option('shots', join(WORK, 'shots')));
+    mkdirSync(shots, { recursive: true });
+    await ready('a', 5);
+    await seedProjects();
+    const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+    try {
+        simctl('boot', udid);
+    } catch {}
+    simctl('bootstatus', udid);
+    if (flag('fresh')) {
+        try {
+            simctl('uninstall', udid, BUNDLE);
+        } catch {}
+        simctl('keychain', udid, 'reset');
+        simctl('install', udid, join(dd, 'Build/Products/Debug-iphonesimulator/Hermit.app'));
+        for (const device of (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
+            await api('a', 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
+        }
+    }
+    simctl('keychain', udid, 'add-root-cert', join(WORK, 'ca', 'ca.pem'));
+    const tests = (option('only') ?? 'testProjectsOnHome,testNewProjectFromAFolder,testNewProjectInANewFolder,testCloneFromGitHub').split(',');
+    for (const test of tests) await runTest(test, { udid, dd, shots, simctl }, 'ProjectsUITests');
+    say(`passed; screens in ${shots}`);
+}
+
 /** One UI test, the computer's side played as its lines ask. */
-async function runTest(test, { udid, dd, shots, simctl }) {
+async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITests') {
     const result = join(WORK, `${test}.xcresult`);
     rmSync(result, { recursive: true, force: true });
     const xcodebuild = spawn('xcodebuild', ['test-without-building', '-project', 'Happy.xcodeproj', '-scheme', 'HappyDirectUI',
         '-destination', `platform=iOS Simulator,id=${udid}`, '-derivedDataPath', dd, '-resultBundlePath', result,
         // The tests read English, whatever language the simulator speaks.
-        '-testLanguage', 'en', '-testRegion', 'US', `-only-testing:HappyDirectUITests/DevicesUITests/${test}`],
+        '-testLanguage', 'en', '-testRegion', 'US', `-only-testing:HappyDirectUITests/${suite}/${test}`],
         { cwd: IOS, env: { ...process.env, TEST_RUNNER_HERMIT_PROOF_SHOTS: shots }, stdio: ['ignore', 'pipe', 'pipe'] });
     const closed = new Promise((done) => xcodebuild.on('close', done));
     const log = openSync(join(WORK, 'logs', `${test}.log`), 'w');
@@ -406,6 +510,7 @@ async function runTest(test, { udid, dd, shots, simctl }) {
     for await (const line of createInterface({ input: xcodebuild.stdout })) {
         writeFileSync(log, `${line}\n`);
         if (line.includes('HERMIT_STEP pair')) pair(udid).catch(fail);
+        else if (line.includes('HERMIT_STEP work')) work().catch(fail);
         else if (line.includes('HERMIT_STEP linked-stop')) {
             stop('agent-b');
             say('stopped the linked agent');
@@ -424,10 +529,10 @@ async function runTest(test, { udid, dd, shots, simctl }) {
     if (status !== 0 || failed) throw new Error(`${test} failed (xcodebuild ${status}); see ${join(WORK, 'logs', `${test}.log`)}`);
 }
 
-const commands = { up, down, run, _proxy: serveProxy, _model: serveModel };
+const commands = { up, down, run, projects, _proxy: serveProxy, _model: serveModel };
 const command = commands[process.argv[2]];
 if (!command) {
-    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | down [--clean]');
+    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | down [--clean]');
     process.exit(2);
 }
 Promise.resolve(command()).catch((error) => {

@@ -31,8 +31,17 @@ public enum SidebarLayout {
         /// A line under the title, as a search result's snippet: in a
         /// grouped list, the row is `detailRowHeight` tall.
         public var hasDetail: Bool
+        /// A button at the trailing end, apart from the row's tap (a
+        /// project's compose, a heading's "+"): it takes the trailing
+        /// square, and whatever else stands there moves one square in.
+        /// Grouped lists only.
+        public var hasAction: Bool
+        /// The title's measured width, for a fold that stands right after
+        /// the title (a project's, as Codex has it) rather than in the
+        /// trailing square; nil keeps it there. Grouped lists only.
+        public var foldAfterTitle: CGFloat?
 
-        public init(kind: Kind, depth: Int = 0, hasMark: Bool = true, hasTrailing: Bool = false, hasWorkingSignal: Bool = false, hasFold: Bool = false, foldClosed: Bool = false, lineChangesWidth: CGFloat = 0, trailingInk: CGRect? = nil, hasDetail: Bool = false) {
+        public init(kind: Kind, depth: Int = 0, hasMark: Bool = true, hasTrailing: Bool = false, hasWorkingSignal: Bool = false, hasFold: Bool = false, foldClosed: Bool = false, lineChangesWidth: CGFloat = 0, trailingInk: CGRect? = nil, hasDetail: Bool = false, hasAction: Bool = false, foldAfterTitle: CGFloat? = nil) {
             self.kind = kind
             self.depth = depth
             self.hasMark = hasMark
@@ -43,6 +52,8 @@ public enum SidebarLayout {
             self.lineChangesWidth = lineChangesWidth
             self.trailingInk = trailingInk
             self.hasDetail = hasDetail
+            self.hasAction = hasAction
+            self.foldAfterTitle = foldAfterTitle
         }
     }
 
@@ -72,6 +83,11 @@ public enum SidebarLayout {
         public var lineChanges: CGRect?
         /// The line under the title, for a row that has one.
         public var detail: CGRect?
+        /// The trailing button's glyph square (`Row.hasAction`), and where a
+        /// finger works it: the row's height, from half a gap before the
+        /// square to the card's edge.
+        public var action: CGRect?
+        public var actionTarget: CGRect?
 
         public init(box: CGRect, mark: CGRect? = nil, label: CGRect = .zero, trailing: CGRect? = nil, chevron: CGRect? = nil, chevronGlyph: CGRect? = nil, rule: CGRect? = nil, corner: CGRect? = nil, cell: Cell? = nil) {
             self.box = box

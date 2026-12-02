@@ -145,6 +145,17 @@ public struct Row: Equatable, Sendable, Identifiable {
     public var count: Int?
     /// A line under the title: what a search found in the content.
     public var detail: String?
+    /// A button at the row's trailing end, apart from the row's own tap
+    /// (`HomeProjects`): a project's or worktree's compose, the Projects
+    /// heading's "+". Nil for none.
+    public var trailingAction: TrailingAction?
+
+    public enum TrailingAction: Equatable, Sendable {
+        /// A new conversation in the row's project or worktree.
+        case compose
+        /// Something new of what the heading lists: a project.
+        case add
+    }
 
     public init(id: String, nodeId: String, kind: Kind, depth: Int = 0, label: String, mark: Mark = .none, status: Status = .none, unread: Bool = false, collapsed: Bool? = nil, isHappy: Bool = false, agentId: String? = nil, workspaceId: String? = nil, spaceId: String? = nil, targetKind: String? = nil, isUntouchedSeedling: Bool = false) {
         self.id = id

@@ -35,6 +35,7 @@ struct SidebarItemDrawing: Drawing, Equatable {
             && a.row.isNew == b.row.isNew && a.row.status == b.row.status && a.row.collapsed == b.row.collapsed
             && a.row.hasHiddenSessions == b.row.hasHiddenSessions && a.row.lineChanges == b.row.lineChanges
             && a.row.targetKind == b.row.targetKind && a.row.count == b.row.count && a.row.detail == b.row.detail
+            && a.row.trailingAction == b.row.trailingAction
     }
 
     #if DEBUG
@@ -75,6 +76,7 @@ struct SidebarItemDrawing: Drawing, Equatable {
             if row.collapsed != nil, let glyph = frame.chevronGlyph {
                 Self.drawGlyph(chevron(GroupedSidebarMetrics.headingGlyph), color: UIColor(Palette.settingsSecondary), in: glyph)
             }
+            drawAction()
             return
         default:
             break
@@ -94,6 +96,18 @@ struct SidebarItemDrawing: Drawing, Equatable {
             Self.drawGlyph(chevron(Metrics.chevronGlyph), color: UIColor(Palette.rowText), in: glyph)
         }
         drawTrailing()
+        drawAction()
+    }
+
+    /// The button at the row's end: a project's compose, the Projects
+    /// heading's "+", in the row's own ink.
+    private func drawAction() {
+        guard let action = row.trailingAction, let box = frame.action else { return }
+        let image = switch action {
+        case .compose: UIImage.composeIcon(size: GroupedSidebarMetrics.composeGlyph, scale: displayScale)
+        case .add: glyph("add", size: GroupedSidebarMetrics.addGlyph)
+        }
+        Self.drawGlyph(image, color: UIColor(Palette.rowText), in: box)
     }
 
     /// A row's title in its font and ink (a dynamic colour, resolved where

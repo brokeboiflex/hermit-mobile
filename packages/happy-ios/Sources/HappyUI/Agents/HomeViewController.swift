@@ -86,14 +86,29 @@ final class HomeViewController: UIViewController {
     /// Home's rows changed (`HomeSnapshot.rows`): the phone's drawer lists
     /// its places from them.
     var onRows: (([Row]) -> Void)?
-    /// The phone's home, with the drawer beside it: the bots and tasks
-    /// alone (`Drawer.home`). Its places are the drawer's.
+    /// The phone's home, with the drawer beside it: the bots, tasks and
+    /// projects (`Drawer.home`). Its places are the drawer's.
     var botsAndTasksOnly = false {
         didSet { if botsAndTasksOnly != oldValue { sidebar.apply(listed(snapshot.rows)) } }
     }
 
-    /// The rows home's list draws.
-    private func listed(_ rows: [Row]) -> [Row] { botsAndTasksOnly ? Drawer.home(rows) : rows }
+    /// The projects folded on this computer's home, as kept on this phone
+    /// (`LocalSettings.foldedProjects`).
+    private var foldedProjects: Set<String> = []
+
+    /// The rows home's list draws: the projects as `HomeProjects` lists
+    /// them, under a heading that makes a new one where the computer can.
+    private func listed(_ rows: [Row]) -> [Row] {
+        let projected = HomeProjects.rows(rows, folded: foldedProjects, heading: makesProjects ? Strings.Projects.heading : nil)
+        return botsAndTasksOnly ? Drawer.home(projected) : projected
+    }
+
+    /// The computer makes projects from here: a paired computer's agent,
+    /// never a Happy Cloud server (whose projects are its admin's).
+    private var makesProjects: Bool {
+        guard let session else { return false }
+        return !session.isCloud
+    }
 
     /// Home's rows as last derived, for the drawer opening before the next change.
     var rows: [Row] { snapshot.rows }
@@ -143,6 +158,7 @@ final class HomeViewController: UIViewController {
         }
         view.addSubview(resultsView)
         sidebar.onSelect = { [weak self] row in self?.open(row) }
+        sidebar.onAction = { [weak self] row in self?.act(on: row) }
         sidebar.onIntent = { [weak self] row in
             guard let agentId = row.agentId, row.targetKind != "surface" else { return }
             self?.session?.warm.intent(agentId)
@@ -218,6 +234,7 @@ final class HomeViewController: UIViewController {
         session = id.flatMap { Session.session(for: $0, context: context) }
         sidebar.images = session?.images
         resultsView.list.images = session?.images
+        foldedProjects = session?.localSettings.foldedProjects ?? []
         sidebar.apply([])
         sidebar.opensAt = keptPlace()
         snapshot = Snapshot()
@@ -784,8 +801,11 @@ final class HomeViewController: UIViewController {
             return
         }
         switch row.kind {
-        case .space where row.targetKind == "project" || row.targetKind == "workspace":
-            // A folder opens nothing: its sessions are listed under it.
+        case .space where row.targetKind == "project":
+            // A project folds what is in it; it opens nothing.
+            fold(row)
+        case .space where row.targetKind == "workspace":
+            // A worktree opens nothing: its chats are listed under it.
             break
         case .space where Drawer.placeKinds.contains(row.targetKind ?? "") || row.targetKind == "surface":
             guard let controller = place(row) else { return }
@@ -853,6 +873,41 @@ final class HomeViewController: UIViewController {
         makeNewWork()
     }
 
+    // MARK: Projects
+
+    /// A project folded or unfolded, kept on this phone; its rows go or
+    /// come under it as the list moves them.
+    private func fold(_ row: Row) {
+        guard let projectId = HomeProjects.projectId(row), row.collapsed != nil, let session else { return }
+        Haptics.play(.pick)
+        foldedProjects = HomeProjects.toggled(foldedProjects, projectId)
+        session.localSettings.foldedProjects = foldedProjects
+        sidebar.apply(listed(snapshot.rows))
+    }
+
+    /// The button at a row's end: a project's or worktree's compose, or
+    /// the Projects heading's "+".
+    private func act(on row: Row) {
+        switch row.trailingAction {
+        case .compose?:
+            guard let workspace = HomeProjects.workspace(row) else { return }
+            makeNewWork(in: workspace)
+        case .add?:
+            addProject()
+        case nil:
+            break
+        }
+    }
+
+    /// The New Project sheet, over home (`ProjectAdding`).
+    func addProject() {
+        guard let session, makesProjects, presentedViewController == nil else { return }
+        Task { await session.store.attentionInput() }
+        ProjectAdding.present(session: session, from: self) { [weak self] project in
+            self?.makeNewWork(in: NewTask.Workspace(id: project.id, name: project.name))
+        }
+    }
+
     /// A new task: its empty conversation is pushed with the keyboard
     /// coming up, or, for a picture, the "+" sheet over it. Nothing is made
     /// on the computer and no row shows until its first message is sent,
@@ -861,7 +916,9 @@ final class HomeViewController: UIViewController {
     ///
     /// `draft`, words said into home's microphone and stopped, wait typed
     /// in its composer; `saying`, words let go of, are sent as it comes in.
-    func makeNewWork(library: Bool = false, draft: String? = nil, saying: String? = nil) {
+    /// `workspace`: a chat in that project or worktree (its compose on
+    /// home), the same one until its first message makes it.
+    func makeNewWork(library: Bool = false, draft: String? = nil, saying: String? = nil, in workspace: NewTask.Workspace? = nil) {
         // A role that can't write content starts nothing (`RoleGate`).
         guard session?.gate.allows(.contentWrite) ?? true else { return }
         guard let session, !opening, navigationController?.topViewController === parent || navigationController?.topViewController === self else { return }
@@ -869,7 +926,7 @@ final class HomeViewController: UIViewController {
         let store = session.store
         Task { @MainActor in
             defer { opening = false }
-            let task = await store.newTask()
+            let task = if let workspace { await store.newTask(in: workspace) } else { await store.newTask() }
             // Gone from the screen meanwhile: nothing is pushed over another.
             guard navigationController?.topViewController === parent || navigationController?.topViewController === self else { return }
             Haptics.play(.newWork)

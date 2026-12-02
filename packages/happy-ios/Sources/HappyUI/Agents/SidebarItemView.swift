@@ -329,6 +329,12 @@ final class SidebarItemView: ListRowView, UIGestureRecognizerDelegate {
         item.owner?.tap(self, at: gesture.location(in: self))
     }
 
+    /// Whether `point`, in the slot, is on the button at the row's end
+    /// (`Row.trailingAction`).
+    func isOnTrailingAction(_ point: CGPoint) -> Bool {
+        frames.actionTarget?.contains(point) ?? false
+    }
+
     // MARK: Swipe
 
     /// Whether `point`, in the slot, is on the action the swipe uncovered.
@@ -415,7 +421,7 @@ final class SidebarItemView: ListRowView, UIGestureRecognizerDelegate {
     @objc private func pressChanged(_ gesture: PressRecognizer) {
         guard let owner = item.owner else { return }
         let down = gesture.state == .began || gesture.state == .changed
-        pressed = down && !stoppedGlide && owner.lightsOnPress(row)
+        pressed = down && !stoppedGlide && owner.lightsOnPress(row, onTrailingAction: isOnTrailingAction(gesture.location(in: self)))
         if gesture.state == .began, !stoppedGlide { owner.pressed(self) }
     }
 
@@ -455,13 +461,15 @@ final class SidebarItemView: ListRowView, UIGestureRecognizerDelegate {
         accessibilityIdentifier = "row:\(row.kind):\(row.label)"
         var traits: UIAccessibilityTraits = row.kind == .section ? .header : row.kind == .separator ? .none : .button
         if selected { traits.insert(.selected) }
+        if row.kind == .section, row.trailingAction != nil { traits.insert(.button) }
         accessibilityTraits = traits
         let wears: String? = switch row.mark {
         case .seedling: "seedling"
         case .clay(let slug): slug
         default: nil
         }
-        let value = [row.isNew ? Strings.newRow : nil, wears, item.entry.drawing.shimmers ? Strings.workingRow : nil, SidebarLineChanges.accessibility(row.lineChanges), row.count.map(Strings.Feed.unreadCount)].compactMap { $0 }
+        let fold = row.trailingAction == nil ? nil : row.collapsed.map(Strings.Projects.foldState)
+        let value = [fold, row.isNew ? Strings.newRow : nil, wears, item.entry.drawing.shimmers ? Strings.workingRow : nil, SidebarLineChanges.accessibility(row.lineChanges), row.count.map(Strings.Feed.unreadCount)].compactMap { $0 }
         accessibilityValue = value.isEmpty ? nil : value.joined(separator: ", ")
     }
 
@@ -476,7 +484,13 @@ final class SidebarItemView: ListRowView, UIGestureRecognizerDelegate {
     }
 
     override func accessibilityActivate() -> Bool {
-        guard row.kind != .section, row.kind != .separator, let owner = item.owner else { return false }
+        guard let owner = item.owner, row.kind != .separator else { return false }
+        // A heading does only what its button does (the Projects "+").
+        if row.kind == .section {
+            guard let target = frames.actionTarget, row.trailingAction != nil else { return false }
+            owner.tap(self, at: CGPoint(x: target.midX, y: target.midY))
+            return true
+        }
         owner.tap(self, at: CGPoint(x: frames.label.midX, y: box.midY))
         return true
     }

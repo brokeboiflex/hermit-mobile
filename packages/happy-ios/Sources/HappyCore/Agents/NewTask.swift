@@ -9,6 +9,11 @@ import Foundation
 /// conversation is the same before and after it is made; the computer
 /// takes those names, and the same task ID asked for again answers the
 /// same task, so a retry never makes a second one.
+///
+/// One started in a project or worktree (`workspace`, a project's
+/// compose on home) is neither: its first message makes a plain
+/// conversation there (`POST /v0/agents`), under the conversation's ID
+/// named here, which the computer answers the same way when asked again.
 public actor NewTask {
     public enum Kind: String, Equatable, Sendable {
         case task
@@ -27,7 +32,24 @@ public actor NewTask {
         }
     }
 
+    /// A project or one of its worktrees, by its workspace ID, and its
+    /// name as home shows it.
+    public struct Workspace: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        /// One of a project's worktrees, not the project's own folder.
+        public var isWorktree: Bool
+
+        public init(id: String, name: String, isWorktree: Bool = false) {
+            self.id = id
+            self.name = name
+            self.isWorktree = isWorktree
+        }
+    }
+
     public nonisolated let identity: Identity
+    /// Where the conversation is made, when it isn't a task or a bot.
+    public nonisolated let workspace: Workspace?
     /// The conversation's ID as named here, until the computer gives its own.
     public nonisolated var agentId: String { identity.agentId }
 
@@ -41,9 +63,10 @@ public actor NewTask {
     /// with the unsent work, so compose again opens it as it was left.
     private nonisolated let chosen = Chosen()
 
-    public init(client: AgentClient, identity: Identity = .make()) {
+    public init(client: AgentClient, identity: Identity = .make(), workspace: Workspace? = nil) {
         self.client = client
         self.identity = identity
+        self.workspace = workspace
     }
 
     public var isMade: Bool { madeAgentId != nil }
@@ -65,10 +88,14 @@ public actor NewTask {
         let identity = identity
         let mutationId = mutationId
         let choice = choice
+        let workspace = workspace
         let attempt = Task<String, Error> {
             var tries = 0
             while true {
                 do {
+                    if let workspace {
+                        return try await client.createAgent(id: identity.agentId, workspaceId: workspace.id, mutationId: mutationId)
+                    }
                     switch choice.kind {
                     case .task: return try await client.createTask(identity, mutationId: mutationId, name: choice.name)
                     case .bot: return try await client.createBot(identity, mutationId: mutationId, name: choice.name)
@@ -86,12 +113,13 @@ public actor NewTask {
         do {
             let agentId = try await attempt.value
             // Only the first answer gets here; later sends read `madeAgentId`.
-            Happenings.post(.newWorkMade(choice.kind, agentId: identity.agentId, .made))
+            // A project's chat is neither a task nor a bot: nothing is said.
+            if workspace == nil { Happenings.post(.newWorkMade(choice.kind, agentId: identity.agentId, .made)) }
             made(agentId)
             return agentId
         } catch {
             making = nil
-            if !(error is CancellationError) { Happenings.post(.newWorkMade(choice.kind, agentId: identity.agentId, .failure(error))) }
+            if !(error is CancellationError), workspace == nil { Happenings.post(.newWorkMade(choice.kind, agentId: identity.agentId, .failure(error))) }
             throw error
         }
     }

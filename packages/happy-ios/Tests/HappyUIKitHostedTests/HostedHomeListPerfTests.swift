@@ -233,7 +233,7 @@ final class HostedHomeListPerfTests: XCTestCase {
                     XCTAssertGreaterThan(Self.middleBrightness(picture), 0.9, "\(id) wears the computer's picture")
                 }
                 XCTAssertNotNil(list.view(for: "project:home")?.markImage, "home wears its house")
-                XCTAssertNotNil(list.view(for: "project:fresh")?.markImage, "a project with no picture yet wears its placeholder")
+                XCTAssertNotNil(list.view(for: "project:fresh")?.markImage, "a project with no picture yet wears a folder")
             }
             window.isHidden = true
         }

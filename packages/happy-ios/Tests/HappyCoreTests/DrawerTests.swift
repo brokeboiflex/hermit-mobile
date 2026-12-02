@@ -4,8 +4,8 @@ import XCTest
 @testable import HappyCore
 
 /// The phone's drawer and the home it leaves: the drawer lists Home, the
-/// places and the other Surfaces; home keeps only the shared bot, the bots
-/// and the tasks.
+/// places and the other Surfaces; home keeps the shared bot, the bots, the
+/// tasks and the projects.
 final class DrawerTests: XCTestCase {
     static let fixture = #"""
     {"cursor":"c1","profile":{"userId":"me"},"userSettings":[],
@@ -46,9 +46,29 @@ final class DrawerTests: XCTestCase {
         XCTAssertEqual(Drawer.items(rows, home: Drawer.homeRow(label: "Home")).map(\.id), ["drawer:home", "direct:artifacts"])
     }
 
-    func testHomeIsTheBotsAndTasksOnly() throws {
+    func testHomeIsTheBotsTasksAndProjects() throws {
         let home = Drawer.home(try rows())
-        XCTAssertEqual(home.map(\.id), ["bot:cos", "session:cos-sub", "direct:bots", "bot:helper", "direct:tasks", "task:t1"])
+        XCTAssertEqual(home.map(\.id), ["bot:cos", "session:cos-sub", "direct:bots", "bot:helper", "direct:tasks", "task:t1", "direct:projects", "project:p1", "session:root"])
+    }
+
+    /// The Projects heading stays with nothing under it, so the first
+    /// project can be made from it, and parts its group by itself.
+    func testTheProjectsHeadingStaysAlone() throws {
+        let rows = HomeProjects.rows([
+            Row(id: "task:t1", nodeId: "task:t1", kind: .space, label: "Ship", targetKind: "task"),
+            Row(id: "direct:projects", nodeId: "direct:projects", kind: .separator, label: ""),
+        ], folded: [], heading: "Projects")
+        let home = Drawer.home(rows)
+        XCTAssertEqual(home.map(\.id), ["task:t1", "direct:projects"])
+        XCTAssertEqual(home.last?.kind, .section)
+        XCTAssertEqual(home.last?.trailingAction, .add)
+        // An empty group before it leaves no divider in front of it.
+        let empty = Drawer.home(HomeProjects.rows([
+            Row(id: "task:t1", nodeId: "task:t1", kind: .space, label: "Ship", targetKind: "task"),
+            Row(id: "direct:other", nodeId: "direct:other", kind: .separator, label: ""),
+            Row(id: "direct:projects", nodeId: "direct:projects", kind: .separator, label: ""),
+        ], folded: [], heading: "Projects"))
+        XCTAssertEqual(empty.map(\.id), ["task:t1", "direct:projects"])
     }
 
     /// A group with nothing in it leaves no divider of its own.
@@ -62,12 +82,13 @@ final class DrawerTests: XCTestCase {
             separator("direct:projects"),
             Row(id: "project:p", nodeId: "project:p", kind: .space, label: "App", targetKind: "project"),
             Row(id: "session:s", nodeId: "session:s", kind: .session, depth: 1, label: "Chat"),
+            separator("direct:end"),
         ]
-        XCTAssertEqual(Drawer.home(rows).map(\.id), ["task:t1"])
+        XCTAssertEqual(Drawer.home(rows).map(\.id), ["task:t1", "direct:projects", "project:p", "session:s"])
     }
 
-    /// Only what the drawer lists, and projects, leave home: a row of a
-    /// kind it doesn't know stays where it was.
+    /// Only what the drawer lists leaves home: a row of a kind it doesn't
+    /// know stays where it was, and so do projects and their worktrees.
     func testWhatTheDrawerDoesntListStays() {
         let rows = [
             Row(id: "direct:feed", nodeId: "direct:feed", kind: .space, label: "Activity", targetKind: "feed"),
@@ -76,6 +97,6 @@ final class DrawerTests: XCTestCase {
             Row(id: "s:0", nodeId: "s:0", kind: .session, depth: 1, label: "Chat"),
             Row(id: "workspace:w", nodeId: "workspace:w", kind: .space, label: "Tree", targetKind: "workspace"),
         ]
-        XCTAssertEqual(Drawer.home(rows).map(\.id), ["space:0", "s:0"])
+        XCTAssertEqual(Drawer.home(rows).map(\.id), ["space:0", "s:0", "workspace:w"])
     }
 }

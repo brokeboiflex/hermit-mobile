@@ -59,6 +59,8 @@ extension SidebarLayout {
         moved.corner = move(frame.corner)
         moved.lineChanges = move(frame.lineChanges)
         moved.detail = move(frame.detail)
+        moved.action = move(frame.action)
+        moved.actionTarget = move(frame.actionTarget)
         if let cell = frame.cell {
             moved.cell = Cell(roundsTop: cell.roundsTop, roundsBottom: cell.roundsBottom, separator: move(cell.separator))
         }

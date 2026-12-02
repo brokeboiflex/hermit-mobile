@@ -142,10 +142,14 @@ final class HostedPhoneDrawerTests: HostedTodoCase {
         try await settled(rig.navigation)
         let drawer = try XCTUnwrap(PhoneDrawer.of(rig.navigation), "no drawer on the phone's home")
 
-        // Home: the shared bot, the bots, the tasks; no place, project or Surface.
+        // Home: the shared bot, the bots, the tasks and the projects; no
+        // place or Surface. A Happy Cloud server's projects come under a
+        // divider, with no heading that makes one (`HomeProjects`).
         let homeList = try XCTUnwrap(Self.subview(SidebarList.self, in: rig.home.view))
-        try await wait("home's bots and tasks") { self.drawn(homeList).contains("task:notes") }
-        XCTAssertEqual(drawn(homeList), ["bot:happy", "direct:bots", "bot:research", "direct:tasks", "task:ship", "task:notes"])
+        try await wait("home's bots, tasks and projects") { self.drawn(homeList).contains("session:root") }
+        XCTAssertEqual(drawn(homeList), ["bot:happy", "direct:bots", "bot:research", "direct:tasks", "task:ship", "task:notes", "direct:projects", "project:p1", "session:root"])
+        XCTAssertEqual(homeList.rows.first { $0.id == "direct:projects" }?.kind, .separator)
+        XCTAssertEqual(homeList.rows.first { $0.id == "project:p1" }?.trailingAction, .compose)
         // The face opens the drawer; the call is the bar's one other button, no settings.
         XCTAssertEqual(rig.home.navigationItem.leftBarButtonItem?.customView?.accessibilityIdentifier, "account-switcher")
         XCTAssertEqual(rig.home.navigationItem.leftBarButtonItem?.customView?.accessibilityLabel, Strings.Drawer.open)
@@ -204,7 +208,7 @@ final class HostedPhoneDrawerTests: HostedTodoCase {
         try await settled(rig.navigation)
         XCTAssertEqual(rig.navigation.viewControllers.count, 1)
         XCTAssertTrue(rig.navigation.viewControllers.first === rig.home)
-        XCTAssertEqual(drawn(homeList), ["bot:happy", "direct:bots", "bot:research", "direct:tasks", "task:ship", "task:notes"])
+        XCTAssertEqual(drawn(homeList), ["bot:happy", "direct:bots", "bot:research", "direct:tasks", "task:ship", "task:notes", "direct:projects", "project:p1", "session:root"])
 
         // Settings at the foot is pushed over home.
         drawer.open(animated: false)

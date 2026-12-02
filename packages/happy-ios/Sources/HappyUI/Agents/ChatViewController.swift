@@ -245,7 +245,10 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         self.prefill = previewing ? nil : prefill
         self.newTask = newTask
         // A Happy Cloud server's bots come from its admin bot: new work is a task.
-        newWorkPanel = newTask == nil || previewing ? nil : NewWorkPanel(mode: .work, offersBot: !(session.isCloud || session.home.botKinds))
+        // A project's chat is neither: the panel says where it starts.
+        newWorkPanel = newTask == nil || previewing ? nil
+            : newTask?.workspace.map { NewWorkPanel(mode: .place(name: $0.name, worktree: $0.isWorktree)) }
+            ?? NewWorkPanel(mode: .work, offersBot: !(session.isCloud || session.home.botKinds))
         opensFocused = newTask != nil
         // An ask typed in for the person brings the keyboard up too, so
         // they only have to finish the sentence.
@@ -292,7 +295,8 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
                 self?.skillsFollow?.cancel()
                 for await home in await engine.snapshots() {
                     guard let self, !Task.isCancelled else { return }
-                    guard let row = home.allRows.first(where: { $0.agentId == id && $0.depth == 0 }) else { continue }
+                    // A task's or bot's row, or a project's chat under its project.
+                    guard let row = home.allRows.first(where: { $0.agentId == id && ($0.depth == 0 || $0.kind == .session) }) else { continue }
                     rowName = (row.label, true)
                     applyTitle()
                 }
@@ -369,10 +373,12 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         }
         if newWorkPanel != nil { followGlobalSkills() }
         if let newWorkPanel, let newTask {
-            newWorkPanel.choice = newTask.choice
-            // A bot chosen where none is offered is a task.
-            if !newWorkPanel.offersBot, newTask.choice.kind == .bot { newTask.choice = NewTask.Choice(kind: .task) }
-            newWorkPanel.onChange = { [newTask] choice in newTask.choice = choice }
+            if newTask.workspace == nil {
+                newWorkPanel.choice = newTask.choice
+                // A bot chosen where none is offered is a task.
+                if !newWorkPanel.offersBot, newTask.choice.kind == .bot { newTask.choice = NewTask.Choice(kind: .task) }
+                newWorkPanel.onChange = { [newTask] choice in newTask.choice = choice }
+            }
             newWorkPanel.onReturn = { [weak self] in self?.card.focus() }
             view.addSubview(newWorkPanel)
         }

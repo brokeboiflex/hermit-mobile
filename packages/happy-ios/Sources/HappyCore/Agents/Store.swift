@@ -1029,6 +1029,19 @@ public actor Store {
         return task
     }
 
+    /// The chats a project's or worktree's compose opens, by workspace ID,
+    /// until their first messages make them.
+    private var unsentIn: [String: NewTask] = [:]
+
+    /// What a project's or worktree's compose opens: a chat there, made
+    /// by its first message, the same one until then.
+    public func newTask(in workspace: NewTask.Workspace) async -> NewTask {
+        if let unsent = unsentIn[workspace.id], !(await unsent.isMade) { return unsent }
+        let task = NewTask(client: client, workspace: workspace)
+        unsentIn[workspace.id] = task
+        return task
+    }
+
     /// Leaves a task: its row goes at once, and comes back if the computer refuses.
     @discardableResult
     public func leave(taskId: String, nodeId: String) async -> Bool {
