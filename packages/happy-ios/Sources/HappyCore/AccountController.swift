@@ -99,6 +99,7 @@ public final class AccountController {
         localSettings: KeyValueStore = InMemoryKeyValueStore(),
         accountCredentialStore: AccountCredentialStore? = nil,
         agentConnectionCredentialStore: any AgentConnectionCredentialStore = InMemoryAgentConnectionCredentialStore(),
+        agentConnectionsShared: (any KeychainBackend)? = nil,
         agentTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) },
         rnServerImport: @escaping @Sendable () -> ImportedAccountServer = { RNServerConfigImporter.readFromDocuments() },
         localSettingsFactory: ((String) -> KeyValueStore)? = nil,
@@ -120,7 +121,7 @@ public final class AccountController {
         self.appState = appState
         self.deliveryActivity = deliveryActivity
         pushQueue = PushUnregisterQueue(store: pushUnregisterStore, transport: transport, clientID: clientID)
-        self.agentConnections = AgentConnections(credentials: agentConnectionCredentialStore, directory: storeDirectory, makeTransport: agentTransport)
+        self.agentConnections = AgentConnections(credentials: agentConnectionCredentialStore, directory: storeDirectory, makeTransport: agentTransport, shared: agentConnectionsShared)
         self.agentConnections.onChange = { [weak self] in
             guard let self else { return }
             self.notifyAccounts()

@@ -8,6 +8,7 @@
 //   node scripts/hermit/phone-proof.mjs run --udid <simulator> [--shots <dir>] [--fresh]
 //   node scripts/hermit/phone-proof.mjs projects --udid <simulator> [--shots <dir>] [--fresh]
 //   node scripts/hermit/phone-proof.mjs bible --udid <simulator> [--shots <dir>] [--fresh]
+//   node scripts/hermit/phone-proof.mjs share --udid <simulator> [--shots <dir>] [--baseline <older Hermit.app>]
 //   node scripts/hermit/phone-proof.mjs down [--clean]
 //
 // `up` starts, in the work folder (PROOF_WORK, default /tmp/hermit-phone-proof):
@@ -27,6 +28,13 @@
 // answer, plays the computer's side for `BibleUITests` (the page, reading,
 // a note, a photo, a file written on the computer, a chat's message saved)
 // and checks that what the phone saves lands in the repository.
+// `share` does the same for `BibleShareUITests`, from a fresh install:
+// Save to Bible from Photos' share sheet with nothing paired, a pairing,
+// and (with `--baseline`, an earlier build installed first and paired) the
+// upgrade to this build keeping it; then the share extension from Photos
+// and Files, Add File, the picture viewer, Quick Look, a message's menu,
+// and a long reply followed to its end. It puts files in the simulator's
+// Files (On My iPhone) and sends files to the seeded chat as the person.
 // `run`, `projects` and `bible` expect the app and its UI tests built into `--dd` (default
 // .build-sim) with Xcode's own simulator signing; an unsigned build
 // (CODE_SIGNING_ALLOWED=NO) has no Keychain and can't keep a pairing.
@@ -190,6 +198,27 @@ async function listening(name, line, from) {
         await sleep(250);
     }
     throw new Error(`the ${name} did not start (is its port in use?); see ${log}`);
+}
+
+/** Bytes sent to an agent's own socket as one request's body: an upload. */
+function apiRaw(which, method, route, bytes, contentType) {
+    const token = readFileSync(join(agentFolder(which), 'token'), 'utf8').trim();
+    return new Promise((done, fail) => {
+        const request = http.request(
+            { socketPath: join(agentFolder(which), 'server.sock'), method, path: route, headers: { authorization: `Bearer ${token}`, 'content-type': contentType, 'content-length': bytes.length } },
+            (response) => {
+                const chunks = [];
+                response.on('data', (chunk) => chunks.push(chunk));
+                response.on('end', () => {
+                    const text = Buffer.concat(chunks).toString('utf8');
+                    if (response.statusCode < 200 || response.statusCode > 299) return fail(new Error(`${method} ${route}: ${response.statusCode} ${text.slice(0, 200)}`));
+                    done(JSON.parse(text));
+                });
+            },
+        );
+        request.on('error', fail);
+        request.end(bytes);
+    });
 }
 
 /** One request to an agent's own socket, as its desktop app would make it. */
@@ -621,6 +650,129 @@ async function bibleChange(tag) {
     say(`wrote inbox/written-on-the-computer-${tag}.md on the computer`);
 }
 
+// MARK: share
+
+/** A one-page PDF that says `words`: something Quick Look and Files show as a document. */
+function pdf(words) {
+    const text = `BT /F1 24 Tf 72 720 Td (${words.replace(/[()\\]/g, '')}) Tj ET`;
+    const objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+        `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ];
+    let out = '%PDF-1.4\n';
+    const offsets = [];
+    objects.forEach((body, index) => {
+        offsets.push(out.length);
+        out += `${index + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xref = out.length;
+    out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
+    out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    return Buffer.from(out, 'latin1');
+}
+
+/** A file the share proof uses, by its name: a PDF, a picture or words. */
+function proofFile(name) {
+    if (name.endsWith('.pdf')) return { bytes: pdf(`Hermit share proof: ${name}`), type: 'application/pdf' };
+    if (name.endsWith('.png')) return { bytes: readFileSync(join(IOS, 'scripts/hermit/hermit-logo.png')), type: 'image/png' };
+    return { bytes: Buffer.from(`Budget notes for the trip (${name}).\nTrain 120, rooms 300, food 150.\n`), type: 'text/plain' };
+}
+
+/** `name` in Files' On My iPhone on the simulator: its local storage's folder. */
+function filesPut(udid, name) {
+    const groups = execFileSync('xcrun', ['simctl', 'get_app_container', udid, 'com.apple.DocumentsApp', 'groups'], { encoding: 'utf8' });
+    const line = groups.split('\n').find((entry) => entry.startsWith('group.com.apple.FileProvider.LocalStorage'));
+    if (!line) throw new Error(`Files has no local storage on ${udid}:\n${groups}`);
+    const folder = join(line.split(/\s+/).slice(1).join(' ').trim(), 'File Provider Storage');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, name), proofFile(name).bytes);
+    say(`put ${name} in On My iPhone (${folder})`);
+}
+
+/** `name` sent to the seeded chat as the person: uploaded, then named in a message. */
+async function chatAttach(name) {
+    const file = proofFile(name);
+    const { attachment } = await apiRaw('a', 'PUT', `/v0/agents/proofbiblechat/attachments?name=${encodeURIComponent(name)}`, file.bytes, file.type);
+    const id = `proof${randomBytes(6).toString('hex').replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)])}`;
+    const text = `Here is ${name}.`;
+    await api('a', 'POST', '/v0/agents/proofbiblechat/send', { id, text, content: [{ type: 'text', text }, { type: 'file', attachment: attachment.id, name }], mode: MODE });
+    say(`sent ${name} (${file.bytes.length} bytes) to the chat "Plan the Bible proof"`);
+}
+
+async function share() {
+    const udid = option('udid');
+    if (!udid) throw new Error('--udid <simulator> is required');
+    const dd = resolve(IOS, option('dd', '.build-sim'));
+    const shots = resolve(option('shots', join(WORK, 'shots')));
+    const baseline = option('baseline');
+    mkdirSync(shots, { recursive: true });
+    await ready('a', 5);
+    if ((await api('a', 'GET', '/v0/health')).capabilities?.bible !== true) throw new Error('studio does not serve the Bible (capabilities.bible)');
+    await seedBible();
+    bibleKnown = new Set(repositoryFiles().files);
+    const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+    try {
+        simctl('boot', udid);
+    } catch {}
+    simctl('bootstatus', udid);
+    // Nothing paired on either side, and the build to start from installed;
+    // `--keep` goes on with the pairing and the build already there.
+    const keep = flag('keep');
+    const built = join(dd, 'Build/Products/Debug-iphonesimulator/Hermit.app');
+    if (!keep) {
+        try {
+            simctl('uninstall', udid, BUNDLE);
+        } catch {}
+        simctl('keychain', udid, 'reset');
+        for (const device of (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
+            await api('a', 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
+        }
+        simctl('install', udid, baseline ? resolve(baseline) : built);
+        say(`installed ${baseline ? `the baseline build ${resolve(baseline)}` : 'this build'}`);
+        if (baseline) {
+            const installed = execFileSync('xcrun', ['simctl', 'get_app_container', udid, BUNDLE, 'app'], { encoding: 'utf8' }).trim();
+            say(`the baseline has ${existsSync(join(installed, 'PlugIns/HappyShare.appex')) ? 'a' : 'no'} share extension`);
+        }
+    }
+    simctl('keychain', udid, 'add-root-cert', join(WORK, 'ca', 'ca.pem'));
+    simctl('addmedia', udid, join(IOS, 'scripts/hermit/hermit-logo.png'));
+    const run = (test) => runTest(test, { udid, dd, shots, simctl }, 'BibleShareUITests');
+    const only = option('only')?.split(',');
+    const wanted = (test) => !only || only.includes(test);
+    try {
+        // Only this build has the extension: the baseline is paired first.
+        if (!keep && !baseline && wanted('testShareWhenNotPaired')) await run('testShareWhenNotPaired');
+        // An earlier build is paired by a run that installs that build.
+        if (!keep && baseline) {
+            await runTest('testPairs', { udid, dd, shots, simctl, xctestrun: testRunFor(resolve(baseline), dd) }, 'BibleShareUITests');
+            const paired = execFileSync('xcrun', ['simctl', 'get_app_container', udid, BUNDLE, 'app'], { encoding: 'utf8' }).trim();
+            if (existsSync(join(paired, 'PlugIns/HappyShare.appex'))) throw new Error('the pairing ran on this build, not the baseline');
+            say('paired on the baseline build, which has no share extension');
+        } else if (!keep) await run('testPairs');
+        if (baseline && !keep) {
+            // An upgrade in place: the same app's data and Keychain stay.
+            try {
+                simctl('terminate', udid, BUNDLE);
+            } catch {}
+            simctl('install', udid, built);
+            const installed = execFileSync('xcrun', ['simctl', 'get_app_container', udid, BUNDLE, 'app'], { encoding: 'utf8' }).trim();
+            say(`upgraded to this build in place (${existsSync(join(installed, 'PlugIns/HappyShare.appex')) ? 'with' : 'without'} its share extension)`);
+            await run('testShareBeforeTheUpgradedAppOpens');
+            await run('testStillPairedAfterTheUpgrade');
+        }
+        for (const test of ['testShareAPhotoFromPhotos', 'testShareAFileFromFiles', 'testAddFile', 'testSaveAPictureFromTheViewer',
+            'testSaveAFileFromQuickLook', 'testSaveAMessageShowsWhereItWent', 'testAFailedSaveSaysWhy', 'testQuotesReadAsQuotes', 'testAReplyIsFollowedToItsEnd']) {
+            if (wanted(test)) await run(test);
+        }
+    } finally {
+        rmSync(join(shots, '.step-answer'), { force: true });
+    }
+    say(`passed; screens in ${shots}`);
+}
+
 async function bible() {
     const udid = option('udid');
     if (!udid) throw new Error('--udid <simulator> is required');
@@ -658,12 +810,32 @@ async function bible() {
     say(`passed; screens in ${shots}`);
 }
 
-/** One UI test, the computer's side played as its lines ask. */
-async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITests') {
+/**
+ * A copy of the built tests' run description whose app under test is
+ * `app`: xcodebuild installs the app under test before every run, so an
+ * earlier build is only what a test drives through one of these.
+ */
+function testRunFor(app, dd) {
+    const products = join(dd, 'Build/Products');
+    const built = execFileSync('ls', [products], { encoding: 'utf8' }).split('\n').find((name) => name.startsWith('HappyDirectUI_') && name.endsWith('.xctestrun'));
+    if (!built) throw new Error(`no HappyDirectUI .xctestrun in ${products}; build the tests first`);
+    const copy = join(products, 'HappyDirectUI-baseline.xctestrun');
+    writeFileSync(copy, readFileSync(join(products, built)));
+    const plutil = (...args) => execFileSync('plutil', [...args, copy]);
+    plutil('-replace', 'HappyDirectUITests.UITargetAppPath', '-string', app);
+    const paths = JSON.parse(execFileSync('plutil', ['-extract', 'HappyDirectUITests.DependentProductPaths', 'json', '-o', '-', copy], { encoding: 'utf8' }));
+    const kept = paths.filter((path) => !path.endsWith('/Hermit.app') && !path.endsWith('/HappyShare.appex')).concat([app]);
+    plutil('-replace', 'HappyDirectUITests.DependentProductPaths', '-json', JSON.stringify(kept));
+    return copy;
+}
+
+/** One UI test, the computer's side played as its lines ask; `xctestrun` runs it from that run description. */
+async function runTest(test, { udid, dd, shots, simctl, xctestrun }, suite = 'DevicesUITests') {
     const result = join(WORK, `${test}.xcresult`);
     rmSync(result, { recursive: true, force: true });
-    const xcodebuild = spawn('xcodebuild', ['test-without-building', '-project', 'Happy.xcodeproj', '-scheme', 'HappyDirectUI',
-        '-destination', `platform=iOS Simulator,id=${udid}`, '-derivedDataPath', dd, '-resultBundlePath', result,
+    const from = xctestrun ? ['-xctestrun', xctestrun] : ['-project', 'Happy.xcodeproj', '-scheme', 'HappyDirectUI', '-derivedDataPath', dd];
+    const xcodebuild = spawn('xcodebuild', ['test-without-building', ...from,
+        '-destination', `platform=iOS Simulator,id=${udid}`, '-resultBundlePath', result,
         // The tests read English, whatever language the simulator speaks.
         '-testLanguage', 'en', '-testRegion', 'US', `-only-testing:HappyDirectUITests/${suite}/${test}`],
         { cwd: IOS, env: { ...process.env, TEST_RUNNER_HERMIT_PROOF_SHOTS: shots }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -679,6 +851,35 @@ async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITest
         writeFileSync(log, `${line}\n`);
         if (line.includes('HERMIT_STEP pair')) pair(udid).catch(fail);
         else if (line.includes('HERMIT_STEP work')) work().catch(fail);
+        else if (line.includes('HERMIT_STEP bible-disconnect') || line.includes('HERMIT_STEP bible-reconnect')) {
+            const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
+            const connect = line.includes('bible-reconnect');
+            api('a', 'PUT', '/v0/bible', { remote: connect ? `file://${BARE}` : null }).then((done) => {
+                say(`the Bible on the computer: ${done.bible.state}${connect ? '' : ' (disconnected)'}`);
+                answer('ok');
+            }, (error) => {
+                answer(error.message);
+                fail(error);
+            });
+        }
+        else if (line.includes('HERMIT_STEP chat-quote')) {
+            // The scripted model quotes what it was sent, its lines and all.
+            const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
+            const id = `proof${randomBytes(6).toString('hex').replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)])}`;
+            api('a', 'POST', '/v0/agents/proofbiblechat/send', { id, text: 'Notes for the trip:\n\n> Pack light.\n> Take the train.\n\nWhat else?', mode: MODE }).then(() => answer('ok'), (error) => {
+                answer(error.message);
+                fail(error);
+            });
+        }
+        else if (line.includes('HERMIT_STEP files-put ') || line.includes('HERMIT_STEP chat-attach ')) {
+            const [step, name] = line.split('HERMIT_STEP ')[1].trim().split(' ');
+            const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
+            const done = step === 'files-put' ? Promise.resolve().then(() => filesPut(udid, name)) : chatAttach(name);
+            done.then(() => answer('ok'), (error) => {
+                answer(error.message);
+                fail(error);
+            });
+        }
         else if (line.includes('HERMIT_STEP bible-')) {
             // The test waits for the step's answer in a file beside the screens.
             const [step, argument] = line.split('HERMIT_STEP ')[1].trim().split(' ');
@@ -707,10 +908,10 @@ async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITest
     if (status !== 0 || failed) throw new Error(`${test} failed (xcodebuild ${status}); see ${join(WORK, 'logs', `${test}.log`)}`);
 }
 
-const commands = { up, down, run, projects, bible, _proxy: serveProxy, _model: serveModel };
+const commands = { up, down, run, projects, bible, share, _proxy: serveProxy, _model: serveModel };
 const command = commands[process.argv[2]];
 if (!command) {
-    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | bible --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | down [--clean]');
+    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | bible --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | share --udid <simulator> [--shots <dir>] [--baseline <Hermit.app>] [--keep] [--only <tests>] | down [--clean]');
     process.exit(2);
 }
 Promise.resolve(command()).catch((error) => {

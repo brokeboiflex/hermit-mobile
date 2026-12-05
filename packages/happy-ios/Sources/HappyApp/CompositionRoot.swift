@@ -18,6 +18,8 @@ enum CompositionRoot {
             directory: storeDirectory(),
             // No namespace on iOS: retain the exact RN-compatible items.
             backend: SecurityKeychainBackend(),
+            // Which computer the share extension saves to (`SharedPairing`).
+            sharesPairing: true,
             appState: {
                 await MainActor.run {
                     UIApplication.shared.applicationState == .background ? "background" : "active"

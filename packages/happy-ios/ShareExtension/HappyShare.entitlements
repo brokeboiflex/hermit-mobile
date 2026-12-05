@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- The share extension reads what the app keeps in its own Keychain access group, its application
+     identifier (the team's prefix and HAPPY_APP_ID): the paired computers' credentials and the copy
+     of their registry (SharedPairing). Being first here, that group is also the extension's default,
+     which it never writes to. A team's development profile allows it (keychain-access-groups
+     <team>.*), so no capability is asked for. -->
+<dict>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(HAPPY_APP_ID)</string>
+	</array>
+</dict>
+</plist>

@@ -85,15 +85,23 @@ public struct KeychainAgentConnectionCredentialStore: AgentConnectionCredentialS
 
 /// No direct secret is written to disk or to the RN-compatible item. Reading
 /// all Keychain items must succeed before missing accounts are reconciled.
+///
+/// With `shared`, every registry it writes is also kept, without pictures
+/// or status, in a Keychain item of the app's own access group, where the
+/// share extension reads which computer to save to (`SharedPairing`).
 actor AgentConnectionStorage {
     struct Registry: Codable { var accounts: [AgentConnection] = []; var activeID: String? }
     static let fileName = "direct-accounts.json"
     private let credentials: any AgentConnectionCredentialStore
+    private let shared: (any KeychainBackend)?
+    /// What `shared` was last given, so an unchanged registry writes nothing there.
+    private var told: Data?
     private var file: URL?
     private var registry = Registry()
     private var read = false
-    init(credentials: any AgentConnectionCredentialStore, directory: URL?) {
+    init(credentials: any AgentConnectionCredentialStore, directory: URL?, shared: (any KeychainBackend)? = nil) {
         self.credentials = credentials
+        self.shared = shared
         file = directory?.appendingPathComponent(Self.fileName)
     }
     func configureDirectory(_ directory: URL?) { file = directory?.appendingPathComponent(Self.fileName) }
@@ -145,9 +153,18 @@ actor AgentConnectionStorage {
         try? persist()
     }
     private func persist() throws {
+        tellShared()
         guard let file else { return }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(registry).write(to: file, options: .atomic)
+    }
+
+    /// The share extension's copy, written when what it names changed. A
+    /// Keychain refusal leaves the app's own registry as it was: the
+    /// extension finds the computer by its credentials alone then.
+    private func tellShared() {
+        guard let shared, let data = try? SharedPairing.encode(registry), data != told else { return }
+        if (try? SharedPairing.write(data, to: shared)) != nil { told = data }
     }
 }
 

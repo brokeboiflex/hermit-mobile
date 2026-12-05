@@ -10,6 +10,7 @@ public enum NativeAccountFactory {
         directory: URL?,
         backend: any AccountKeychainBackend,
         defaultsNamespace: String? = nil,
+        sharesPairing: Bool = false,
         importLegacyServer: @escaping @Sendable () -> ImportedAccountServer = { RNServerConfigImporter.readFromDocuments() },
         appState: @escaping @Sendable () async -> String = AccountSession.Dependencies.alwaysActive,
         deliveryActivity: @escaping @Sendable (Bool) async -> Void = AccountSession.Dependencies.noDeliveryActivity
@@ -23,6 +24,7 @@ public enum NativeAccountFactory {
             localSettings: UserDefaultsStore(suiteName: suite(LocalSettings.storageSuite)),
             accountCredentialStore: KeychainAccountCredentialStore(backend: backend),
             agentConnectionCredentialStore: KeychainAgentConnectionCredentialStore(backend: backend),
+            agentConnectionsShared: sharesPairing ? backend : nil,
             rnServerImport: importLegacyServer,
             localSettingsFactory: { UserDefaultsStore(suiteName: suite(LocalSettings.storageSuite(accountID: $0))) },
             appState: appState,

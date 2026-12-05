@@ -52,8 +52,10 @@ public final class AgentConnections {
     /// takes it, and it is let go for any other (`keepStartup`).
     public var startup: StartupLink?
 
-    public init(credentials: any AgentConnectionCredentialStore, directory: URL?, makeTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) }) {
-        storage = AgentConnectionStorage(credentials: credentials, directory: directory)
+    /// `shared`: the Keychain the share extension reads which computer to
+    /// save to from (`SharedPairing`); nil keeps no copy there.
+    public init(credentials: any AgentConnectionCredentialStore, directory: URL?, makeTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) }, shared: (any KeychainBackend)? = nil) {
+        storage = AgentConnectionStorage(credentials: credentials, directory: directory, shared: shared)
         self.makeTransport = makeTransport
     }
 

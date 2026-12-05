@@ -47,7 +47,12 @@ rest is upstream's, left as it is so upstream's changes keep merging.
 - **No capabilities, no team.** `App/*.entitlements` are empty (no push,
   no Sign in with Apple, no associated domains) and no file names a
   development team, so a personal Apple team can sign a device build: pass
-  `DEVELOPMENT_TEAM=<id>`. Guard a code path rather than add one back.
+  `DEVELOPMENT_TEAM=<id>`. Guard a code path rather than add one back. The
+  share extension's only entitlement is a Keychain access group, which a
+  team's development profile already allows (`<team>.*`):
+  `-allowProvisioningUpdates` registers its id. No app group: the command
+  line enables the App Groups capability on an id but can't register a
+  group for it.
 - **Copy is rewritten by script.** `node scripts/hermit/rebrand-copy.mjs`
   puts the brand's name into the values of
   `packages/happy-i18n/translations/*.json` and into the copy files it
@@ -144,16 +149,54 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   refused on the phone. From a chat, a held message's menu has Save to
   Bible (the message as a note titled by the chat), and the picture
   viewer's share sheet (`MediaLoader` shares) has it as an app activity
-  (`BibleSaving`, `BibleSaveActivity`). A refusal says the computer's own
-  words (`Store.describe`). With no repository it says the Bible is set
-  up in Hermit Desktop under Settings › Bible. Layouts in `BibleLayout`;
-  words in `Strings.Bible` / `NativeTranslations+Bible`. `-screen bible`
-  in the chat harness (`Harness/BibleHarness.swift`) draws it over a
-  made-up computer; `phone-proof.mjs bible` connects the proof's agent to
-  a local bare repository and plays the computer for `BibleUITests`.
-  Not built: a Share extension (Save to Bible from other apps), which
-  needs an app group or keychain access group for the pairing, so a
-  signing team.
+  (`BibleSaving`, `BibleSaveActivity`), as does a file's Quick Look,
+  under the app's own bar (`FilePreviewViewController`), from a chat and
+  its details. The screen it was saved from says so in a toast under its
+  bar (`Toasts`, `WarningToastView`'s `confirmation` tone): the file's
+  name in the inbox, or why not in the computer's own words
+  (`BibleInbox.Problem`, one decision for the app and the extension).
+  Files are sent from a body written to disk a piece at a time and read
+  back mapped (`BibleUploadBody`): never whole in memory. With no
+  repository it says the Bible is set up in Hermit Desktop under
+  Settings › Bible. Layouts in `BibleLayout`; words in `Strings.Bible` /
+  `NativeTranslations+Bible`. `-screen bible` in the chat harness
+  (`Harness/BibleHarness.swift`) draws it over a made-up computer;
+  `phone-proof.mjs bible` connects the proof's agent to a local bare
+  repository and plays the computer for `BibleUITests`.
+- **Save to Bible from other apps** (`ShareExtension/`, target
+  `HappyShare`, `bot.hermit.app[.dev|.preview].share`, shown as the app's
+  display name): another app's share sheet (Photos, Files, Safari, Notes)
+  saves into the Bible's inbox on the computer the app has open, through
+  that computer's agent API, from the extension itself (an extension
+  can't open its app). Files go under their own names; an address or
+  words become a Markdown note. It reads the pairing the app keeps and
+  never writes it (`SharedPairing`), all in the app's own Keychain access
+  group (its application identifier), which the extension names in its
+  `keychain-access-groups`; the app's default group is unchanged. The
+  credentials stay where they always were; the app writes a copy of its
+  registry there, without pictures or status, whenever what it names
+  changes (`AgentConnectionStorage`, service `happy-ios:direct-registry`).
+  Before an upgraded app has opened, the extension takes the first paired
+  credential. Nothing is migrated: the registry file stays in the app's
+  folder. Not paired, it says how to pair; a computer without a Bible
+  says so. Its
+  screen has the standard bar (Cancel, Save to Bible, Save), lays out in
+  `BibleShareLayout` and speaks the app's words in the iPhone's language
+  (`ShareWords`, `native.bible.*`). Its Release build number follows the
+  app's (`CURRENT_PROJECT_VERSION` in both targets). `phone-proof.mjs
+  share` plays the computer for `BibleShareUITests`, from Photos and
+  Files, with nothing paired, and across an upgrade (`--baseline`).
+- **The agents' chat follows a reply to its end.** Upstream follows a
+  reply streaming at the foot by two lines (`ChatFollow`, Steve's rule)
+  and then holds still, so in a conversation with messages in it the
+  rest grew under the composer until Jump to latest. Hermit's agents'
+  chat follows it while the reader stays at the foot
+  (`ChatFollow.unlimited`); a drag stops it, the foot or Jump to latest
+  follows again. The relay chat keeps upstream's two lines.
+- **Markdown quotes** (`>`) are quotes (`MarkdownBlock.quote`, laid out in
+  `MarkdownLayout`, drawn by `MarkdownPiece`), wherever the app draws
+  Markdown: desktop's message quote, a bar 2 wide and the quoted blocks
+  10 past it in the secondary colour. happy-app reads them as text.
 - **A pairing's failure says what failed** (`PairingFailure`,
   `Strings.PairingFailures`): for a code with an HTTPS address, a
   certificate the phone doesn't trust, a name it can't find and a port
