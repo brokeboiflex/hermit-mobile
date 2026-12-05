@@ -419,9 +419,24 @@ struct MarkdownPiece {
         body: ChatTextStyle = ChatTextStyles.markdownText, header: (Int) -> ChatTextStyle = ChatTextStyles.markdownHeader,
         document: MarkdownDocument? = nil, links: References? = nil, server: String? = nil, ground: ColorToken = Palette.surface, copied: String? = nil
     ) {
+        self.init(parsed: LegacyMarkdown.parse(markdown, frontmatter: document != nil), color: color, selectable: selectable, diagrams: diagrams,
+                  syntax: syntax, in: environment, body: body, header: header, document: document, links: links, server: server, ground: ground,
+                  copied: copied ?? markdown, firstDiagram: 0)
+    }
+
+    /// How many diagrams the blocks hold, a quote's included: the next
+    /// block's first is numbered after them.
+    let diagramCount: Int
+
+    /// `parsed` blocks, their diagrams numbered from `firstDiagram`: a
+    /// quote's blocks are the same kinds as the message's own.
+    private init(
+        parsed: [MarkdownBlock], color: ColorToken, selectable: Bool, diagrams: ChatMermaidHeights, syntax: CodeSyntaxService, in environment: TextEnvironment?,
+        body: ChatTextStyle, header: (Int) -> ChatTextStyle, document: MarkdownDocument?, links: References?, server: String?, ground: ColorToken,
+        copied: String, firstDiagram: Int
+    ) {
         var blocks: [MarkdownLayout.Block] = []
         var drawers: [Drawer] = []
-        let copied = copied ?? markdown
 
         func opens(_ url: String) -> Bool {
             links.map { ChatLinks.opens(url, references: $0, server: server) } ?? false
@@ -444,11 +459,29 @@ struct MarkdownPiece {
             }
         }
 
-        var diagramIndex = 0
+        var diagramIndex = firstDiagram
         var paragraph: MeasuredText?
-        for block in LegacyMarkdown.parse(markdown, frontmatter: document != nil) {
+        for block in parsed {
             paragraph = nil
             switch block {
+            case .quote(let quoted):
+                // Desktop's message quote: a bar down its left, its blocks
+                // beside it in the secondary text colour (a bubble's own
+                // colour stays), as the message's own blocks are drawn.
+                let inner = MarkdownPiece(
+                    parsed: quoted, color: color == Palette.text ? Palette.textSecondary : color, selectable: selectable, diagrams: diagrams,
+                    syntax: syntax, in: environment, body: body, header: header, document: document, links: links, server: server, ground: ground,
+                    copied: copied, firstDiagram: diagramIndex
+                )
+                diagramIndex += inner.diagramCount
+                blocks.append(.quote(inner.blocks))
+                drawers.append { placed, origin in
+                    guard case .quote(let quote) = placed else { return Drawn(items: [], hits: []) }
+                    let drawn = inner.draw(quote.blocks, origin: CGPoint(x: origin.x + quote.origin.x, y: origin.y + quote.origin.y))
+                    let bar = ChatDrawItem.box(ChatBox(frame: quote.bar.offsetBy(dx: origin.x, dy: origin.y), fill: Palette.surfaceSelected))
+                    return Drawn(items: [bar] + drawn.items, hits: drawn.hits, texts: drawn.texts)
+                }
+
             case .text(let spans):
                 let measured = MeasuredText(string(spans, style: body))
                 blocks.append(.text(measured.measurable))
@@ -632,14 +665,21 @@ struct MarkdownPiece {
         }
         self.blocks = blocks
         self.drawers = drawers
+        diagramCount = diagramIndex - firstDiagram
         trailing = paragraph?.trailing
     }
 
     func draw(_ layout: MarkdownLayout, origin: CGPoint) -> (items: [ChatDrawItem], hits: [ChatHit], texts: [ChatSelectable.Text]) {
+        draw(layout.blocks, origin: origin)
+    }
+
+    /// `placed`, this piece's blocks as a layout placed them, `origin` their
+    /// layout's own origin.
+    func draw(_ placed: [MarkdownLayout.Placed], origin: CGPoint) -> (items: [ChatDrawItem], hits: [ChatHit], texts: [ChatSelectable.Text]) {
         var items: [ChatDrawItem] = []
         var hits: [ChatHit] = []
         var texts: [ChatSelectable.Text] = []
-        for (placed, drawer) in zip(layout.blocks, drawers) {
+        for (placed, drawer) in zip(placed, drawers) {
             let drawn = drawer(placed, origin)
             items += drawn.items
             hits += drawn.hits

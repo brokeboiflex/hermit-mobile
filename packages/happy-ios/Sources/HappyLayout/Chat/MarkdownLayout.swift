@@ -17,6 +17,7 @@ import CoreGraphics
 ///     image     8 ┬ 240 picture, 8, caption ┬ 8
 ///     picture   8 ┬ picture in its own shape, 8, caption ┬ 8
 ///     mermaid   8 ┬ diagram, 200 to 600 ┬ 8        (scrolls inside)
+///     quote     8 ┬ 2 bar, 10, its blocks 8 apart ┬ 8
 ///
 /// Frames are relative to the markdown view's origin.
 public struct MarkdownLayout: Equatable, Sendable {
@@ -61,6 +62,11 @@ public struct MarkdownLayout: Equatable, Sendable {
         public static let mermaidRadius: CGFloat = 8
         /// The page's own padding around the diagram (its body's).
         public static let mermaidPadding: CGFloat = 16
+        /// A quote, as desktop's message draws one (`message.css`): a bar
+        /// 2 wide down its left, its blocks 10 past the bar and 8 apart.
+        public static let quoteBar: CGFloat = 2
+        public static let quoteIndent: CGFloat = 10
+        public static let quoteGap: CGFloat = 8
 
         public static func headerMargins(_ level: Int) -> (top: CGFloat, bottom: CGFloat) {
             switch level {
@@ -114,6 +120,8 @@ public struct MarkdownLayout: Equatable, Sendable {
         case picture(caption: Measurable?, size: CGSize?)
         /// A diagram, and the height its page reported, if it has yet.
         case mermaid(reported: CGFloat?)
+        /// A block quote's blocks.
+        case quote([Block])
     }
 
     public struct PlacedListItem: Equatable, Sendable {
@@ -144,6 +152,16 @@ public struct MarkdownLayout: Equatable, Sendable {
         public var separators: [CGRect]
     }
 
+    public struct PlacedQuote: Equatable, Sendable {
+        public var frame: CGRect
+        /// The bar down its left.
+        public var bar: CGRect
+        /// The origin the quoted blocks are placed from: their frames are
+        /// relative to it.
+        public var origin: CGPoint
+        public var blocks: [Placed]
+    }
+
     public enum Placed: Equatable, Sendable {
         case text(CGRect)
         case header(CGRect)
@@ -155,6 +173,7 @@ public struct MarkdownLayout: Equatable, Sendable {
         case table(PlacedTable)
         case image(frame: CGRect, picture: CGRect, caption: CGRect?)
         case mermaid(CGRect)
+        case quote(PlacedQuote)
 
         public var frame: CGRect {
             switch self {
@@ -165,6 +184,7 @@ public struct MarkdownLayout: Equatable, Sendable {
             case .table(let table): table.frame
             case .image(let frame, _, _): frame
             case .mermaid(let frame): frame
+            case .quote(let quote): quote.frame
             }
         }
     }
@@ -339,6 +359,19 @@ public struct MarkdownLayout: Equatable, Sendable {
                 placed.append(.mermaid(CGRect(x: 0, y: y, width: width, height: height)))
                 y += height
                 close(M.blockMargin)
+
+            case .quote(let quoted):
+                open(M.blockMargin)
+                let x = min(width, M.quoteBar + M.quoteIndent)
+                let inner = MarkdownLayout(width: width - x, blocks: quoted, gap: M.quoteGap)
+                placed.append(.quote(PlacedQuote(
+                    frame: CGRect(x: 0, y: y, width: width, height: inner.size.height),
+                    bar: CGRect(x: 0, y: y, width: min(width, M.quoteBar), height: inner.size.height),
+                    origin: CGPoint(x: x, y: y),
+                    blocks: inner.blocks
+                )))
+                y += inner.size.height
+                close(M.blockMargin)
             }
         }
 
@@ -380,6 +413,9 @@ public struct MarkdownLayout: Equatable, Sendable {
             case .mermaid:
                 // `width: '100%'`.
                 width = available
+            case .quote(let quoted):
+                let x = min(available, M.quoteBar + M.quoteIndent)
+                width = x + naturalWidth(of: quoted, available: available - x)
             }
             widest = max(widest, width)
         }

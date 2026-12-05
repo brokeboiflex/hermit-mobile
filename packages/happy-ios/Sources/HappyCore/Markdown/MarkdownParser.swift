@@ -68,6 +68,10 @@ public enum MarkdownBlock: Equatable, Hashable, Sendable {
     /// The Happy links titled `button` in the block before, lifted out of
     /// it, in order: one button each.
     case buttons([MarkdownSpan])
+    /// A block quote: its lines (`>`) without their markers, read as
+    /// Markdown of their own, nested quotes included. happy-app reads them
+    /// as paragraphs; Hermit draws them as quotes, as desktop does.
+    case quote([MarkdownBlock])
 }
 
 public enum LegacyMarkdown {
@@ -135,6 +139,21 @@ public enum LegacyMarkdown {
                 } else {
                     blocks.append(.codeBlock(language: language.isEmpty ? nil : language, content: body))
                 }
+                continue
+            }
+
+            // A quote runs while its lines start with `>`; a line without
+            // one, a blank line included, ends it.
+            if trimmed.hasPrefix(">") {
+                var quoted = [unquoted(trimmed)]
+                while index < lines.count {
+                    let next = trim(lines[index])
+                    guard next.hasPrefix(">") else { break }
+                    quoted.append(unquoted(next))
+                    index += 1
+                }
+                let inner = parseBlocks(quoted.joined(separator: "\n"))
+                if !inner.isEmpty { blocks.append(.quote(inner)) }
                 continue
             }
 
@@ -220,6 +239,12 @@ public enum LegacyMarkdown {
             }
         }
         return blocks
+    }
+
+    /// A quote's line without its `>` and the one space or tab after it.
+    static func unquoted(_ line: String) -> String {
+        let rest = line.dropFirst()
+        return String(rest.first == " " || rest.first == "\t" ? rest.dropFirst() : rest)
     }
 
     /// Splits a pipe-delimited row, dropping only the empty cells the outer
