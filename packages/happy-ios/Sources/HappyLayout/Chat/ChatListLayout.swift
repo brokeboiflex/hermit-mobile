@@ -131,6 +131,9 @@ public enum ChatListPosition {
 /// scrolls; their own sends are always brought fully into view.
 public enum ChatFollow {
     public static let lines: CGFloat = 2
+    /// Following without a limit: the agents' chat follows a reply streaming
+    /// at its foot to the reply's end, as long as the reader stays there.
+    public static let unlimited: CGFloat = .infinity
 
     /// `lines` of `body` at `scale`. A style without a fixed line height
     /// counts its font size.

@@ -1606,7 +1606,13 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         // The transcript starts under the navigation bar and scrolls under
         // it; its foot is the composer's edge.
         if ultra.frame != view.bounds { ultra.frame = view.bounds }
-        ultra.followBudget = ChatFollow.budget(body: ChatTextStyles.text, scale: traitCollection.textEnvironment?.scale ?? .standard)
+        // A reply streaming at the foot is followed to its end while the
+        // reader stays at the foot (`ChatFollow.unlimited`): upstream's two
+        // lines left a conversation with messages in it showing the reply's
+        // first lines, the rest growing under the composer until Jump to
+        // latest. A drag stops following; resting at the foot again, or
+        // Jump to latest, follows again.
+        ultra.followBudget = ChatFollow.unlimited
         ultra.setViewport(frame: screen.list, insets: UIEdgeInsets(top: view.safeAreaInsets.top, left: 0, bottom: screen.listBottom, right: 0),
                           keyboard: insetMotion)
         layoutTranscript()
@@ -2041,6 +2047,7 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
     private func open(_ key: String) {
         if let file = media.media(key), !file.isVisual {
             let preview = FilePreview(loader: media, media: file)
+            preview.activities = BibleSaving.activities(keepsBible, session: session)
             self.preview = preview
             Task { [weak self] in
                 guard let controller = await preview.controller() else {
@@ -2064,7 +2071,7 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         }
         let index = pictures.firstIndex { $0.key == key } ?? 0
         let viewer = PictureViewController(source: media, pictures: pictures, index: index)
-        if keepsBible { viewer.activities = { [session] host in [BibleSaveActivity(session: session, host: host)] } }
+        viewer.activities = BibleSaving.activities(keepsBible, session: session)
         present(viewer, animated: true)
     }
 

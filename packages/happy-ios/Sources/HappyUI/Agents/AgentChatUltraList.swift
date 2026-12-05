@@ -32,11 +32,12 @@ protocol AgentChatTranscriptHost: AnyObject {
 /// plans them oldest first and hands them over that way.
 ///
 /// The list keeps the reader's place itself. At the newest row a reply
-/// still streaming is followed by `followBudget`, two lines of text, from
-/// its first words on, and then the list holds still until the reader is
-/// back at the foot (`ChatFollow`). A finished row arriving there comes
-/// into view whole, and a send of the person's own always does
-/// (`revealNextSend`).
+/// still streaming is followed by `followBudget` from its first words on:
+/// two lines of text by default (`ChatFollow`), and to its end in the
+/// agents' chat, whose screen sets `ChatFollow.unlimited`. Past the budget,
+/// or once the reader drags, the list holds still until the reader is
+/// back at the foot. A finished row arriving there comes into view whole,
+/// and a send of the person's own always does (`revealNextSend`).
 @MainActor
 final class AgentChatUltraList: UIView {
     let list = UltraListView(engineMode: .keyframe)

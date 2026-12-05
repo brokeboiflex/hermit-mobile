@@ -326,7 +326,8 @@ final class HostedStreamingRevealTests: XCTestCase {
         try await stream(Self.reply, run: "live", id: "live-m", into: screen.store, sampler: sampler)
         sampler.stop()
         assertGrowsSmoothly(sampler.frames, "agent")
-        assertFollowsByTheBudget(sampler.frames, "agent", budget: ChatFollow.budget(body: ChatTextStyles.text, scale: .standard))
+        XCTAssertEqual(screen.transcript.followBudget, ChatFollow.unlimited)
+        assertFollowsToTheEnd(sampler.frames, "agent")
         let plan = try XCTUnwrap(screen.chat.plans.first { $0.id == "live-m" })
         XCTAssertEqual(try XCTUnwrap(sampler.frames.last?.row).height, plan.size.height, accuracy: 0.5, "the finished reply shows whole")
     }
@@ -340,7 +341,7 @@ final class HostedStreamingRevealTests: XCTestCase {
         try await stream(Self.reply, run: "tools", id: "tools-m", tools: ["swift test --filter CacheTests", "git diff Sources/Cache"], into: screen.store, sampler: sampler)
         sampler.stop()
         assertGrowsSmoothly(sampler.frames, "after tools")
-        assertFollowsByTheBudget(sampler.frames, "after tools", budget: ChatFollow.budget(body: ChatTextStyles.text, scale: .standard))
+        assertFollowsToTheEnd(sampler.frames, "after tools")
         XCTAssertEqual(screen.chat.plans.suffix(3).map(\.id), ["tools:trace", "tools-m", "tools:status"], "the tool calls folded behind their traces")
     }
 
@@ -537,6 +538,32 @@ final class HostedStreamingRevealTests: XCTestCase {
     /// a chat shorter than the screen the rows rest on the composer until
     /// they fill it, so the head may rise further, but never past `top`,
     /// the foot of the bar.
+    /// The agents' chat follows a reply streaming at the foot of a
+    /// conversation with messages in it to the reply's end (Hermit's
+    /// `ChatFollow.unlimited`; upstream stopped after two lines, and the
+    /// rest grew under the composer until Jump to latest). Drawn, the
+    /// reply's foot stays on the composer on every frame, a line's growth
+    /// in flight at most, its head only rises, and it rises by all the
+    /// reply grew.
+    private func assertFollowsToTheEnd(_ frames: [RevealSampler.Frame], _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let shown = frames.filter { $0.streaming && $0.row != nil }
+        XCTAssertGreaterThan(shown.count, 60, file: file, line: line)
+        guard let first = shown.first?.row, let last = shown.last?.row else { return }
+        let tops = shown.map { $0.row!.minY }
+        for (previous, next) in zip(tops, tops.dropFirst()) where next > previous + 1 {
+            XCTFail("\(label): the reply's head went down from \(previous) to \(next)", file: file, line: line)
+            break
+        }
+        let gaps = shown.map { $0.composer.minY - $0.row!.maxY }
+        print("HostedStreamingRevealTests \(label): head \(tops.first ?? 0)…\(tops.min() ?? 0), composer gap \(gaps.min() ?? 0)…\(gaps.max() ?? 0)")
+        for gap in gaps where abs(gap) > 60 {
+            XCTFail("\(label): the reply's foot was \(gap) from the composer: the list stopped following it", file: file, line: line)
+            break
+        }
+        let rise = tops[0] - (tops.min() ?? tops[0])
+        XCTAssertGreaterThanOrEqual(rise, last.height - first.height - 30, "\(label): the list followed \(rise) of the reply's \(last.height - first.height)", file: file, line: line)
+    }
+
     private func assertFollowsByTheBudget(_ frames: [RevealSampler.Frame], _ label: String, budget: CGFloat, top: CGFloat? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let shown = frames.filter { $0.streaming && $0.row != nil }
         XCTAssertGreaterThan(shown.count, 60, file: file, line: line)
