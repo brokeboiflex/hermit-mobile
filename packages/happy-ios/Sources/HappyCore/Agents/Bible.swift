@@ -121,7 +121,7 @@ public struct BibleTreePage: Decodable, Equatable, Sendable {
 
 /// `PUT /v0/bible/file`'s body. `expectedHash` is always sent: `null`
 /// asks that the file not exist yet.
-private struct BibleFileWrite: Encodable {
+struct BibleFileWrite: Encodable {
     var path: String
     var content: String
     var expectedHash: String?

@@ -142,7 +142,14 @@ final class HostedAttachedFileTests: XCTestCase {
         XCTAssertTrue(open.frame.contains(CGPoint(x: statuses[0].1.midX, y: statuses[0].1.midY)))
 
         chat.act(open.action)
-        try await until("Quick Look", 10) { window.rootViewController?.presentedViewController is QLPreviewController }
+        // Quick Look under the app's own bar: Done, the file's name, Share.
+        func preview() -> FilePreviewViewController? {
+            (window.rootViewController?.presentedViewController as? UINavigationController)?.topViewController as? FilePreviewViewController
+        }
+        try await until("Quick Look", 10) { preview()?.children.contains { $0 is QLPreviewController } == true }
+        XCTAssertEqual(preview()?.title, "report.pdf")
+        XCTAssertEqual(preview()?.navigationItem.rightBarButtonItem?.accessibilityIdentifier, "file-preview-share")
+        XCTAssertEqual(preview()?.navigationItem.leftBarButtonItem?.accessibilityIdentifier, "file-preview-done")
         let fetched = await computer.fetched
         XCTAssertTrue(fetched.contains(Self.pdfID), "read from the attachments route: \(fetched)")
     }

@@ -366,17 +366,24 @@ final class BibleViewController: SettingsPageViewController, UIDocumentPickerDel
         let client = session.client
         let computer = session.computerName
         Task { [weak self] in
+            var paths: [String] = []
             var problems: [String] = []
             for file in queued {
-                do { _ = try await client.saveToBibleInbox(file.name, file: file.url) }
+                do { paths.append(try await client.saveToBibleInbox(file.name, file: file.url)) }
                 catch { problems.append(Self.message(error, name: file.name, computer: computer)) }
                 try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent())
                 guard let self else { continue }
                 saving.removeAll { $0.id == file.id }
                 reload()
             }
-            guard let self, !problems.isEmpty else { return }
-            Alerts.show(Strings.Bible.notSavedTitle, problems.joined(separator: "\n\n"), on: presentedViewController ?? self)
+            // Said under the bar, as a save from anywhere else is (`BibleSaving`).
+            guard let self else { return }
+            if problems.isEmpty {
+                Haptics.play(.renamed)
+                Toasts.show(paths.count == 1 ? Strings.Bible.savedAs((paths[0] as NSString).lastPathComponent) : Strings.Bible.saved, tone: .confirmation, on: self)
+            } else {
+                Toasts.show(([Strings.Bible.notSavedTitle] + problems).joined(separator: "\n"), tone: .warning, on: self)
+            }
         }
     }
 
@@ -385,15 +392,13 @@ final class BibleViewController: SettingsPageViewController, UIDocumentPickerDel
     /// when the computer said nothing or couldn't be reached.
     static func message(_ error: Error, name: String, computer: String) -> String {
         typealias Text = Strings.Bible
-        if case BibleInbox.Refusal.tooLarge = error { return Text.tooLarge(name) }
-        let words = Store.describe(error)
-        if !words.isEmpty { return words }
-        if let refusal = Strings.refusal(error) { return refusal }
-        switch error {
-        case AgentClientError.status(413, _, _): return Text.tooLarge(name)
-        case AgentClientError.status(409, _, _): return Text.notReady
-        case is AgentClientError: return Text.refused(computer)
-        default: return Text.unreachable(computer)
+        switch BibleInbox.Problem(error) {
+        case .tooLarge: return Text.tooLarge(name)
+        case .words(let words): return words
+        case .forbidden: return Strings.forbidden
+        case .notReady: return Text.notReady
+        case .revoked, .refused: return Text.refused(computer)
+        case .unreachable: return Text.unreachable(computer)
         }
     }
 }

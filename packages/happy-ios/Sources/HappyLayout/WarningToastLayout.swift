@@ -57,6 +57,10 @@ extension Palette {
     /// reads on it.
     public static let warningToastFill = cliWarningFill
     public static let warningToastText = ColorToken("#14112E")
+    /// A confirmation in the same card: the raised surface and the text
+    /// of the theme it is in.
+    public static let confirmationToastFill = surfaceHighest
+    public static let confirmationToastText = text
 }
 
 extension TextStyles {

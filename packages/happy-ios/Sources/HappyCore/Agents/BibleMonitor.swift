@@ -260,6 +260,41 @@ public enum BibleInbox {
         case tooLarge
     }
 
+    /// What a save that didn't go tells the person, decided once for every
+    /// screen that saves (the app's and the share extension's): the
+    /// computer's own words when it said any; the phone's only for what the
+    /// phone refused, or when the computer said nothing or couldn't be
+    /// reached.
+    public enum Problem: Equatable, Sendable {
+        /// Over 50 MB: refused on the phone, or `413` without words.
+        case tooLarge
+        /// The computer's own sentence.
+        case words(String)
+        /// The pairing was revoked (`401`).
+        case revoked
+        /// The role may not (`403`) without words.
+        case forbidden
+        /// `409` without words: the Bible isn't there to write to yet.
+        case notReady
+        /// Any other refusal without words.
+        case refused
+        /// No answer.
+        case unreachable
+
+        public init(_ error: Error) {
+            if case Refusal.tooLarge = error { self = .tooLarge; return }
+            if case AgentClientError.status(_, _, let message?) = error, !message.isEmpty { self = .words(message); return }
+            switch error {
+            case AgentClientError.revoked: self = .revoked
+            case AgentClientError.status(413, _, _): self = .tooLarge
+            case AgentClientError.status(403, _, _): self = .forbidden
+            case AgentClientError.status(409, _, _): self = .notReady
+            case is AgentClientError: self = .refused
+            default: self = .unreachable
+            }
+        }
+    }
+
     /// A note's file name: its title in kebab case, `.md`.
     public static func noteName(_ title: String) -> String {
         "\(kebab(title)).md"
@@ -320,10 +355,39 @@ extension AgentClient {
     /// it was saved at.
     public func saveToBibleInbox(_ name: String, content: Data) async throws -> String {
         guard Int64(content.count) <= BibleInbox.largest else { throw BibleInbox.Refusal.tooLarge }
+        return try await saveToBibleInbox(name) { path in
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.withoutEscapingSlashes]
+            return try encoder.encode(BibleFileWrite(path: path, content: content.base64EncodedString(), expectedHash: nil))
+        }
+    }
+
+    /// Saves the file at `url` into the inbox as `name`: refused before it
+    /// is read when it is over 50 MB. The body is written to disk a piece
+    /// at a time and sent from there (`BibleUploadBody`), so the file is
+    /// never in memory whole, as bytes or as base64. `sent` hears how much
+    /// of the last body tried has gone out, of `total`.
+    public func saveToBibleInbox(_ name: String, file url: URL, sent: (@Sendable (_ sent: Int, _ total: Int) -> Void)? = nil) async throws -> String {
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        guard size <= BibleInbox.largest else { throw BibleInbox.Refusal.tooLarge }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("BibleUpload", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Read and written off the cooperative threads' way: a 50 MB file takes a moment.
+        let upload = try await Task.detached(priority: .userInitiated) { try BibleUploadBody(source: url, folder: folder) }.value
+        return try await saveToBibleInbox(BibleInbox.fileName(name), sent: sent) { path in try upload.body(path: path) }
+    }
+
+    /// The inbox's save: `body` for each name tried, until one isn't taken.
+    private func saveToBibleInbox(_ name: String, sent: (@Sendable (Int, Int) -> Void)? = nil, body: (String) throws -> Data) async throws -> String {
         for attempt in 1...100 {
             let path = "\(BibleInbox.folder)/\(BibleInbox.name(name, attempt: attempt))"
             do {
-                _ = try await writeBibleFile(path, content: content, expectedHash: nil)
+                let data = try body(path)
+                let total = data.count
+                let progress: (@Sendable (Int) -> Void)? = sent.map { sent in { @Sendable written in sent(written, total) } }
+                let response = try await send("PUT", "/v0/bible/file", raw: data, category: .file, sent: progress)
+                guard (try? JSONDecoder().decode(BibleFileWritten.self, from: response.body)) != nil else { throw AgentClientError.invalidResponse }
                 return path
             } catch AgentClientError.status(409, "hash_mismatch", _) {
                 continue
@@ -331,13 +395,70 @@ extension AgentClient {
         }
         throw AgentClientError.status(409, code: "hash_mismatch", message: nil)
     }
+}
 
-    /// Saves the file at `url` into the inbox as `name`: refused before it
-    /// is read when it is over 50 MB.
-    public func saveToBibleInbox(_ name: String, file url: URL) async throws -> String {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-        guard size <= BibleInbox.largest else { throw BibleInbox.Refusal.tooLarge }
-        let content = try Data(contentsOf: url, options: .mappedIfSafe)
-        return try await saveToBibleInbox(BibleInbox.fileName(name), content: content)
+/// `PUT /v0/bible/file`'s answer.
+private struct BibleFileWritten: Decodable { var hash: String }
+
+/// A file's `PUT /v0/bible/file` body, `{"content":"<base64>",
+/// "expectedHash":null,"path":"<path>"}`, written to a file of its own a
+/// piece at a time and read back mapped: memory holds a piece, never the
+/// file. Mapped pages read from a file are clean memory, which the system
+/// can page out and which doesn't count toward a process's footprint
+/// (WWDC 2018, "iOS Memory Deep Dive"); a share extension has little.
+/// The path comes last, so another name rewrites only the end.
+struct BibleUploadBody {
+    /// The body as written so far.
+    let file: URL
+    /// Its length up to and including `"path":`.
+    let head: UInt64
+
+    /// Base64's pieces: whole groups of three bytes, so only the last has padding.
+    static let piece = 3 * 256 * 1024
+
+    /// Writes `source` as the body's content into `folder`: refused as
+    /// over 50 MB by what it holds, whatever its size said.
+    init(source: URL, folder: URL) throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        file = folder.appendingPathComponent("body.json")
+        guard manager.createFile(atPath: file.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        let reader = try FileHandle(forReadingFrom: source)
+        defer { try? reader.close() }
+        let writer = try FileHandle(forWritingTo: file)
+        defer { try? writer.close() }
+        try writer.write(contentsOf: Data(#"{"content":""#.utf8))
+        var read: Int64 = 0
+        while true {
+            let chunk = try Self.drained { try reader.read(upToCount: Self.piece) } ?? Data()
+            if chunk.isEmpty { break }
+            read += Int64(chunk.count)
+            guard read <= BibleInbox.largest else { throw BibleInbox.Refusal.tooLarge }
+            try writer.write(contentsOf: chunk.base64EncodedData())
+        }
+        try writer.write(contentsOf: Data(#"","expectedHash":null,"path":"#.utf8))
+        head = try writer.offset()
+    }
+
+    /// `body` with what it leaves to the autorelease pool let go of at
+    /// once, where there is one: a piece read is no longer held after.
+    private static func drained<T>(_ body: () throws -> T) rethrows -> T {
+        #if canImport(ObjectiveC)
+        try autoreleasepool(invoking: body)
+        #else
+        try body()
+        #endif
+    }
+
+    /// The whole body for `path`, mapped from its file.
+    func body(path: String) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        let writer = try FileHandle(forWritingTo: file)
+        try writer.truncate(atOffset: head)
+        try writer.seekToEnd()
+        try writer.write(contentsOf: encoder.encode(path) + Data("}".utf8))
+        try writer.close()
+        return try Data(contentsOf: file, options: .alwaysMapped)
     }
 }

@@ -508,4 +508,14 @@ final class PicturePage: UIScrollView, UIScrollViewDelegate {
 
     @objc private func tapped() { onTap?() }
 }
+/// A toast (Save to Bible's) goes under the viewer's own buttons, which
+/// stand where a bar would.
+extension PictureViewController: ToastPlacing {
+    var toastInsets: UIEdgeInsets {
+        let layout = PictureViewerLayout(size: view.bounds.size, safeArea: LayoutInsets(view.safeAreaInsets), picture: .zero)
+        var insets = view.safeAreaInsets
+        insets.top = max(insets.top, layout.close.maxY)
+        return insets
+    }
+}
 #endif

@@ -17,8 +17,17 @@ import UIKit
 ///   the person may still be reading.
 ///
 /// Only the card takes touches; the screen under the rest stays live.
+///
+/// A `confirmation` says in the same card, on the surface's own colours,
+/// that something the person did worked (Save to Bible): `Toasts` takes
+/// one away by itself after a moment.
 @MainActor
 public final class WarningToastView: UIView {
+    /// What it says: that something didn't work, or that it did.
+    public enum Tone: Sendable { case warning, confirmation }
+    public var tone: Tone = .warning {
+        didSet { if tone != oldValue { paint() } }
+    }
     private let card = UIView()
     public let label = StyledLabel(style: TextStyles.warningToast, color: Palette.warningToastText)
     public let close = UIButton(type: .system)
@@ -32,7 +41,6 @@ public final class WarningToastView: UIView {
     public override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "warning-toast"
-        card.backgroundColor = UIColor(Palette.warningToastFill)
         card.layer.cornerRadius = WarningToastLayout.Metrics.radius
         card.layer.cornerCurve = .continuous
         card.layer.shadowColor = UIColor.black.cgColor
@@ -46,6 +54,7 @@ public final class WarningToastView: UIView {
         close.tintColor = UIColor(Palette.warningToastText)
         close.accessibilityLabel = Strings.close
         close.accessibilityIdentifier = "warning-toast-close"
+        paint()
         close.addAction(UIAction { [weak self] _ in
             self?.hide()
             self?.onClose?()
@@ -56,6 +65,15 @@ public final class WarningToastView: UIView {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    private func paint() {
+        let confirms = tone == .confirmation
+        card.backgroundColor = UIColor(confirms ? Palette.confirmationToastFill : Palette.warningToastFill)
+        label.color = confirms ? Palette.confirmationToastText : Palette.warningToastText
+        close.tintColor = UIColor(confirms ? Palette.confirmationToastText : Palette.warningToastText)
+        accessibilityIdentifier = confirms ? "confirmation-toast" : "warning-toast"
+        label.accessibilityIdentifier = confirms ? "confirmation-toast-text" : "warning-toast-text"
+    }
 
     /// Says `text`, over whatever it said before.
     public func show(_ text: String) {

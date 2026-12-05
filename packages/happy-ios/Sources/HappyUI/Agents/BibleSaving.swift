@@ -4,11 +4,11 @@ import HappyIcons
 import UIKit
 
 /// Saving into the Bible's inbox from elsewhere in the app: a chat's
-/// message from its lift menu, a picture or a recording from the share
-/// sheet (`BibleSaveActivity`). Each is a new file in `inbox/`, never over
-/// one there (`BibleInbox`). A refusal is said in the computer's words
-/// (`BibleViewController.message`); a save is a tap of the haptics and,
-/// for VoiceOver, a sentence.
+/// message from its lift menu, a picture, a recording or a file from the
+/// share sheet (`BibleSaveActivity`). Each is a new file in `inbox/`, never
+/// over one there (`BibleInbox`). The screen it was saved from says how it
+/// went in a toast under its bar (`Toasts`): where it was saved, or why it
+/// wasn't in the computer's own words (`BibleViewController.message`).
 @MainActor
 enum BibleSaving {
     /// The message as a note: the chat's name its title and its file's
@@ -22,8 +22,8 @@ enum BibleSaving {
         weak let host = host
         Task {
             do {
-                _ = try await client.saveToBibleInbox(name, content: Data(text.utf8))
-                saved()
+                let path = try await client.saveToBibleInbox(name, content: Data(text.utf8))
+                saved([path], on: host)
             } catch {
                 refused([BibleViewController.message(error, name: name, computer: computer)], on: host)
             }
@@ -36,26 +36,44 @@ enum BibleSaving {
         let computer = session.computerName
         weak let host = host
         Task {
+            var paths: [String] = []
             var problems: [String] = []
             for url in files {
                 let name = url.lastPathComponent
-                do { _ = try await client.saveToBibleInbox(name, file: url) }
+                do { paths.append(try await client.saveToBibleInbox(name, file: url)) }
                 catch { problems.append(BibleViewController.message(error, name: name, computer: computer)) }
             }
-            if problems.isEmpty { saved() } else { refused(problems, on: host) }
+            if problems.isEmpty { saved(paths, on: host) } else { refused(problems, on: host) }
             done(problems.isEmpty)
         }
     }
 
-    private static func saved() {
-        Haptics.play(.renamed)
-        UIAccessibility.post(notification: .announcement, argument: Strings.Bible.saved)
+    /// Where the computer keeps a Bible, Save to Bible for a share sheet
+    /// opened on `host`; none elsewhere.
+    static func activities(_ keepsBible: Bool, session: Session) -> (UIViewController) -> [UIActivity] {
+        keepsBible ? { [session] host in [BibleSaveActivity(session: session, host: host)] } : { _ in [] }
     }
 
+    /// Said on the screen it was saved from: the file's name in the inbox
+    /// for one, the inbox for several.
+    private static func saved(_ paths: [String], on host: UIViewController?) {
+        Haptics.play(.renamed)
+        let text = paths.count == 1 ? Strings.Bible.savedAs((paths[0] as NSString).lastPathComponent) : Strings.Bible.saved
+        guard let host, host.viewIfLoaded?.window != nil else {
+            UIAccessibility.post(notification: .announcement, argument: text)
+            return
+        }
+        Toasts.show(text, tone: .confirmation, on: host)
+    }
+
+    /// What wasn't saved, in the computer's words, under what failed.
     private static func refused(_ problems: [String], on host: UIViewController?) {
-        guard var top = host, top.viewIfLoaded?.window != nil else { return }
-        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
-        Alerts.show(Strings.Bible.notSavedTitle, problems.joined(separator: "\n\n"), on: top)
+        let text = ([Strings.Bible.notSavedTitle] + problems).joined(separator: "\n")
+        guard let host, host.viewIfLoaded?.window != nil else {
+            UIAccessibility.post(notification: .announcement, argument: text)
+            return
+        }
+        Toasts.show(text, tone: .warning, on: host)
     }
 }
 
@@ -86,12 +104,12 @@ final class BibleSaveActivity: UIActivity, @unchecked Sendable {
         files = activityItems.compactMap { $0 as? URL }.filter(\.isFileURL)
     }
 
-    /// UIKit asks on the main thread.
+    /// UIKit asks on the main thread. The sheet goes at once; the screen
+    /// it was opened on says how the save went when it has.
     override func perform() {
         MainActor.assumeIsolated {
-            BibleSaving.save(files: files, session: session, from: host) { [weak self] saved in
-                self?.activityDidFinish(saved)
-            }
+            BibleSaving.save(files: files, session: session, from: host)
+            activityDidFinish(true)
         }
     }
 }

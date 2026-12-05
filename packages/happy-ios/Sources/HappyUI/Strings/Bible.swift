@@ -74,6 +74,8 @@ extension Strings {
         static var saveToBible: String { word("saveToBible", "Save to Bible") }
         /// Said to VoiceOver once something is saved.
         static var saved: String { word("saved", "Saved to the Bible’s inbox") }
+        /// One thing saved, `name` its file's name in the inbox.
+        static func savedAs(_ name: String) -> String { word("savedAs", ["name": .text(name)], "Saved to the Bible’s inbox as \(name)") }
         /// A saved message's title when its chat has no name.
         static var chatMessage: String { word("chatMessage", "Chat message") }
         static var discardTitle: String { word("discardTitle", "Discard this note?") }

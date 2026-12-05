@@ -43,6 +43,9 @@ final class SessionDetailViewController: UIViewController, UIGestureRecognizerDe
     private var previewing: Task<Void, Never>?
     private lazy var loader = MediaLoader(client: session.client, agentId: agentId, library: session.media)
     private var preview: FilePreview?
+    /// Whether the computer keeps a Bible (`capabilities.bible`): a file's
+    /// preview and a picture's share sheet offer Save to Bible.
+    private var keepsBible = false
     /// Four rows of media, five links; each "Show more" as many again.
     private static let mediaPage = 12
     private static let linksPage = 5
@@ -107,6 +110,11 @@ final class SessionDetailViewController: UIViewController, UIGestureRecognizerDe
         super.viewDidLoad()
         view.backgroundColor = UIColor(Palette.settingsGround)
         view.accessibilityIdentifier = "detail"
+        // Asked once and kept by the client, as the chat asks it.
+        Task { [weak self, client = session.client] in
+            let keeps = (try? await client.servesBible()) == true
+            self?.keepsBible = keeps
+        }
         scroll.alwaysBounceVertical = true
         scroll.delegate = self
         scroll.keyboardDismissMode = .interactive
@@ -647,6 +655,7 @@ final class SessionDetailViewController: UIViewController, UIGestureRecognizerDe
             // The last file asked for, while this screen still shows.
             previewing?.cancel()
             let preview = FilePreview(loader: loader, media: file)
+            preview.activities = BibleSaving.activities(keepsBible, session: session)
             self.preview = preview
             previewing = Task { [weak self] in
                 guard let controller = await preview.controller(), !Task.isCancelled,
@@ -663,7 +672,9 @@ final class SessionDetailViewController: UIViewController, UIGestureRecognizerDe
             }
         }
         guard let at = pictures.firstIndex(where: { $0.key == one.key }) else { return }
-        present(PictureViewController(source: loader, pictures: pictures, index: at), animated: true)
+        let viewer = PictureViewController(source: loader, pictures: pictures, index: at)
+        viewer.activities = BibleSaving.activities(keepsBible, session: session)
+        present(viewer, animated: true)
     }
 
     private func openLink(_ index: Int) {

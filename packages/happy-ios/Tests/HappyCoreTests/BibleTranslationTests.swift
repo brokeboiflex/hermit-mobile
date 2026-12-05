@@ -23,7 +23,7 @@ final class BibleTranslationTests: XCTestCase {
         let sources = TranslationCatalog.bibleSources
         let english = sources["en"] ?? [:]
         XCTAssertEqual(Set(sources.keys), Set(AppLanguage.supported.map(\.code)))
-        XCTAssertEqual(english.count, 43)
+        XCTAssertEqual(english.count, 48)
         for language in AppLanguage.supported.map(\.code) {
             let words = sources[language] ?? [:]
             let catalog = TranslationCatalog.catalog(for: language)
