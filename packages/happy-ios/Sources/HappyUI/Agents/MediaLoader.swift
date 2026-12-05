@@ -1,6 +1,7 @@
 #if canImport(UIKit)
 import AVFoundation
 import HappyCore
+import ImageIO
 import os
 import UIKit
 import UniformTypeIdentifiers
@@ -301,6 +302,56 @@ final class MediaLoader: NSObject, ChatMediaSource {
         let stream = MediaStream(downloads: library.downloads, id: resourceID(media), source: source(media), name: media.item.name, mimeType: media.item.mimeType)
         streams[media.key] = stream
         return stream
+    }
+}
+
+/// The viewer's share button: the item as a file under its own name, in
+/// a folder of its own where previews are read (`FilePreview.root`). A
+/// tool's or a delivered attachment's is read whole from the computer; a
+/// photo still on its way is its copy on this phone.
+extension MediaLoader: ChatMediaSharing {
+    func shareable(_ key: String) async -> URL? {
+        let folder = FilePreview.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        if let media = tools[key] {
+            let name = (media.item.name as NSString).lastPathComponent
+            let url = folder.appendingPathComponent(name.isEmpty ? "file" : name)
+            return await download(media, to: url) ? url : nil
+        }
+        if let file = local[key] {
+            let name = (file.name as NSString).lastPathComponent
+            let url = folder.appendingPathComponent(name.isEmpty ? file.file.lastPathComponent : name)
+            return await Self.place(url) { manager in
+                do { try manager.linkItem(at: file.file, to: url) } catch { try manager.copyItem(at: file.file, to: url) }
+            }
+        }
+        if let data = sent[key] {
+            return await Task.detached(priority: .userInitiated) { () -> URL? in
+                // Named by what its bytes say they are.
+                let type = CGImageSourceCreateWithData(data as CFData, nil).flatMap(CGImageSourceGetType).flatMap { UTType($0 as String) }
+                let url = folder.appendingPathComponent("picture.\(type?.preferredFilenameExtension ?? "jpg")")
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try data.write(to: url)
+                    return url
+                } catch {
+                    return nil
+                }
+            }.value
+        }
+        return nil
+    }
+
+    private nonisolated static func place(_ url: URL, _ write: @escaping @Sendable (FileManager) throws -> Void) async -> URL? {
+        await Task.detached(priority: .userInitiated) { () -> URL? in
+            let manager = FileManager.default
+            do {
+                try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try write(manager)
+                return url
+            } catch {
+                return nil
+            }
+        }.value
     }
 }
 

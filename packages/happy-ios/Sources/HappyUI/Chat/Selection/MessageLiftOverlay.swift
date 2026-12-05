@@ -49,6 +49,9 @@ struct MessageLiftSource {
     var setLifted: (Bool) -> Void
     /// What the lifted message's media and links answer to.
     weak var host: UIViewController?
+    /// Saves the message into the Bible, where the computer keeps one:
+    /// an item under Copy and Select (`BibleSaving`).
+    var saveToBible: (() -> Void)?
 }
 
 /// A held message lifted out of the chat, as Telegram lifts one into its
@@ -112,10 +115,14 @@ final class MessageLiftOverlay: UIView, UIScrollViewDelegate {
         let whole = selection.whole
         // The items run once the overlay exists.
         let target = LiftTarget()
-        menu = HoldMenuView(items: [[
+        var items = [
             MenuItem(title: Strings.Chat.copy, icon: "copy-outline") { target.overlay?.copy(whole) },
             MenuItem(title: Strings.MessageSelection.select, icon: "text-outline") { target.overlay?.selection.selectAll() },
-        ]])
+        ]
+        if let save = source.saveToBible {
+            items.append(MenuItem(title: Strings.Bible.saveToBible, icon: "bookmark-outline") { target.overlay?.dismiss(then: save) })
+        }
+        menu = HoldMenuView(items: [items])
         self.selection = MessageTextSelectionView(selectable: selection, size: source.plan.size)
         let insets = window.safeAreaInsets
         layout = MessageLiftLayout(

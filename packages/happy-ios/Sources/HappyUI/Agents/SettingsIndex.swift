@@ -28,6 +28,9 @@ enum SettingsIndex {
     /// keeps them. Not in `computer`, which home's search reads: a
     /// computer that keeps none has no such row.
     static var devices: Entry { Entry(id: "devices", title: Strings.Devices.title, glyph: "desktop-outline", tile: .blue) }
+    /// The person's knowledge base on the computer, where its health says
+    /// it keeps one. Not in `computer`, as Devices isn't.
+    static var bible: Entry { Entry(id: "bible", title: Strings.Bible.title, glyph: "bookmark-outline", tile: .orange) }
     static var zones: Entry { Entry(id: "zones", title: Strings.CloudMetadata.zones, glyph: "shield-checkmark-outline", tile: .purple) }
     static var secrets: Entry { Entry(id: "secrets", title: Strings.CloudMetadata.secrets, glyph: "key-outline", tile: .indigo) }
     static var account: Entry { Entry(id: "account", title: Strings.Settings.account, glyph: "person-circle-outline", tile: .blue) }

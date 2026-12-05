@@ -89,6 +89,9 @@ final class PictureViewController: UIViewController, UIScrollViewDelegate, UIGes
     /// Set while the pager is placed for a new size, so its offset moving
     /// doesn't turn the page.
     private var placing = false
+    /// The app's own actions the share sheet offers beside the system's,
+    /// made for the viewer they act from (Save to Bible).
+    var activities: (UIViewController) -> [UIActivity] = { _ in [] }
 
     init(source: ChatMediaSource, pictures: [Picture], index: Int) {
         self.source = source
@@ -307,7 +310,7 @@ final class PictureViewController: UIViewController, UIScrollViewDelegate, UIGes
             self.sharing.stopAnimating()
             self.shareButton.isHidden = false
             guard let url, self.presentedViewController == nil else { return }
-            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: self.activities(self))
             sheet.popoverPresentationController?.sourceView = self.shareButton
             self.present(sheet, animated: true)
         }

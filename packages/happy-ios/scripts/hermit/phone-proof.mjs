@@ -7,6 +7,7 @@
 //   node scripts/hermit/phone-proof.mjs up --agent <built happy-agent checkout>
 //   node scripts/hermit/phone-proof.mjs run --udid <simulator> [--shots <dir>] [--fresh]
 //   node scripts/hermit/phone-proof.mjs projects --udid <simulator> [--shots <dir>] [--fresh]
+//   node scripts/hermit/phone-proof.mjs bible --udid <simulator> [--shots <dir>] [--fresh]
 //   node scripts/hermit/phone-proof.mjs down [--clean]
 //
 // `up` starts, in the work folder (PROOF_WORK, default /tmp/hermit-phone-proof):
@@ -21,7 +22,12 @@
 // worktree, plain folders beside them in its home's Code, and plays the
 // computer's side for `ProjectsUITests` (home's projects, folding, a chat
 // started in a project, and the New Project sheet's three ways).
-// `run` and `projects` expect the app and its UI tests built into `--dd` (default
+// `bible` connects studio's Bible to a local bare repository
+// (bible.git in the work folder), seeds a few notes and a chat with an
+// answer, plays the computer's side for `BibleUITests` (the page, reading,
+// a note, a photo, a file written on the computer, a chat's message saved)
+// and checks that what the phone saves lands in the repository.
+// `run`, `projects` and `bible` expect the app and its UI tests built into `--dd` (default
 // .build-sim) with Xcode's own simulator signing; an unsigned build
 // (CODE_SIGNING_ALLOWED=NO) has no Keychain and can't keep a pairing.
 //
@@ -490,6 +496,168 @@ async function projects() {
     say(`passed; screens in ${shots}`);
 }
 
+// MARK: bible
+
+const BARE = join(WORK, 'bible.git');
+const GIT_ENV = { PATH: '/usr/bin:/bin', HOME: join(WORK, 'empty'), GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: WORK };
+const git = (...args) => execFileSync('git', args, { env: GIT_ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+/** The files of the repository's newest branch, as the computers pushed them. */
+function repositoryFiles() {
+    const branch = git('--git-dir', BARE, 'for-each-ref', '--sort=-committerdate', '--format=%(refname)', 'refs/heads').split('\n')[0].trim();
+    if (!branch) return { branch: null, files: [] };
+    return { branch, files: git('--git-dir', BARE, 'ls-tree', '-r', '--name-only', branch).split('\n').filter(Boolean) };
+}
+
+/** Studio's Bible status, once `done` says it is what was waited for. */
+async function bibleStatus(done, what, seconds = 90) {
+    let status;
+    for (let waited = 0; waited < seconds * 2; waited++) {
+        status = (await api('a', 'GET', '/v0/bible')).bible;
+        if (done(status)) return status;
+        await sleep(500);
+    }
+    throw new Error(`the Bible never ${what}: ${JSON.stringify(status)}`);
+}
+
+/** Waits until the repository holds `path`, pushed by the computer. */
+async function inRepository(path, seconds = 60) {
+    for (let waited = 0; waited < seconds; waited++) {
+        if (repositoryFiles().files.includes(path)) return;
+        await sleep(1000);
+    }
+    throw new Error(`${path} never reached the repository`);
+}
+
+/**
+ * Studio's Bible, a local bare repository made empty once: studio clones
+ * it and writes its RULES.md; the notes, a picture and a spreadsheet are
+ * then written into the Bible folder on the computer, as an agent writes
+ * there, and reach the repository through the computer's own sync. A
+ * project with a chat whose answer the phone saves, too.
+ */
+async function seedBible() {
+    if (!existsSync(BARE)) git('init', '-q', '--bare', '-b', 'main', BARE);
+    await api('a', 'PUT', '/v0/bible', { remote: `file://${BARE}` });
+    const status = await bibleStatus((bible) => bible.state === 'synced' && bible.head, 'synced');
+    const folder = status.path;
+    if (!folder.startsWith(WORK)) throw new Error(`the Bible folder ${folder} is not in the throwaway home`);
+    mkdirSync(join(folder, 'notes'), { recursive: true });
+    mkdirSync(join(folder, 'files'), { recursive: true });
+    if (!existsSync(join(folder, 'notes', 'phone-proof.md'))) {
+        writeFileSync(join(folder, 'notes', 'phone-proof.md'), `# Phone proof
+
+Every computer keeps the same Bible, and the phone reads it over the computer's own connection.
+
+![The whiteboard](whiteboard.png)
+
+## What this proves
+
+1. The phone lists the Bible's folders and files.
+2. A note saved on the phone lands in the repository.
+3. A file written on the computer shows on the phone by itself.
+
+> Plain Markdown in a git repository: nothing else to keep.
+`);
+        writeFileSync(join(folder, 'notes', 'whiteboard.png'), readFileSync(join(IOS, 'scripts/hermit/hermit-logo.png')));
+        writeFileSync(join(folder, 'files', 'budget-2027.csv'), 'month,rent,food\njanuary,1200,450\nfebruary,1200,430\n');
+    }
+    await inRepository('notes/phone-proof.md');
+    await inRepository('RULES.md');
+    say(`the Bible: ${folder}, synced with ${BARE} (${repositoryFiles().files.length} files)`);
+
+    // A chat whose answer the phone saves to the Bible.
+    const code = join(home('a'), 'Code', 'bible-proof');
+    if (!existsSync(join(code, '.git'))) {
+        mkdirSync(code, { recursive: true });
+        writeFileSync(join(code, 'README.md'), '# bible-proof\n');
+        const run = (...args) => execFileSync('git', ['-c', 'user.name=Hermit Proof', '-c', 'user.email=proof@invalid', ...args], { cwd: code, env: { ...GIT_ENV, HOME: home('a') }, stdio: 'ignore' });
+        run('init', '-q', '-b', 'main');
+        run('add', '.');
+        run('commit', '-q', '-m', 'First commit');
+    }
+    const project = (await api('a', 'POST', '/v0/projects', { path: code })).project;
+    for (let waited = 0; ; waited++) {
+        try {
+            await api('a', 'POST', '/v0/agents', { id: 'proofbiblechat', workspaceId: project.id, title: 'Plan the Bible proof' });
+            break;
+        } catch (error) {
+            if (waited > 60) throw error;
+            await sleep(500);
+        }
+    }
+    const id = `proof${randomBytes(6).toString('hex').replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)])}`;
+    await api('a', 'POST', '/v0/agents/proofbiblechat/send', { id, text: 'What should the Bible hold for the trip?', mode: MODE });
+    say('the chat "Plan the Bible proof" was asked; its answer streams');
+}
+
+/** What the phone saves, as the repository sees it: new files only. */
+let bibleKnown = new Set();
+
+/** Waits for a new file in the repository's inbox, its name beginning with `stem` (any non-note file without one). */
+async function bibleLanded(stem) {
+    for (let waited = 0; waited < 60; waited++) {
+        const { branch, files } = repositoryFiles();
+        const fresh = files.filter((path) => !bibleKnown.has(path) && path.startsWith('inbox/') && (stem ? path.startsWith(`inbox/${stem}`) : !path.endsWith('.md')));
+        if (fresh.length > 0) {
+            for (const path of fresh) {
+                const size = Number(git('--git-dir', BARE, 'cat-file', '-s', `${branch}:${path}`).trim());
+                say(`landed in the repository: ${path} (${size} bytes)`);
+                if (path.endsWith('.md')) for (const line of git('--git-dir', BARE, 'show', `${branch}:${path}`).split('\n').slice(0, 6)) say(`  | ${line}`);
+            }
+            bibleKnown = new Set(files);
+            return;
+        }
+        await sleep(1000);
+    }
+    throw new Error(`nothing ${stem ? `named inbox/${stem}…` : 'new'} reached the repository's inbox`);
+}
+
+/** A note written into the Bible folder on the computer, as an agent there would. */
+async function bibleChange(tag) {
+    const { path } = (await api('a', 'GET', '/v0/bible')).bible;
+    mkdirSync(join(path, 'inbox'), { recursive: true });
+    writeFileSync(join(path, 'inbox', `written-on-the-computer-${tag}.md`), `# Written on the computer\n\nAn agent on Studio Mac wrote this while the phone showed the inbox (${tag}).\n`);
+    say(`wrote inbox/written-on-the-computer-${tag}.md on the computer`);
+}
+
+async function bible() {
+    const udid = option('udid');
+    if (!udid) throw new Error('--udid <simulator> is required');
+    const dd = resolve(IOS, option('dd', '.build-sim'));
+    const shots = resolve(option('shots', join(WORK, 'shots')));
+    mkdirSync(shots, { recursive: true });
+    await ready('a', 5);
+    if ((await api('a', 'GET', '/v0/health')).capabilities?.bible !== true) throw new Error('studio does not serve the Bible (capabilities.bible); build the agent from a checkout that has it');
+    await seedBible();
+    bibleKnown = new Set(repositoryFiles().files);
+    const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+    try {
+        simctl('boot', udid);
+    } catch {}
+    simctl('bootstatus', udid);
+    if (flag('fresh')) {
+        try {
+            simctl('uninstall', udid, BUNDLE);
+        } catch {}
+        simctl('keychain', udid, 'reset');
+        simctl('install', udid, join(dd, 'Build/Products/Debug-iphonesimulator/Hermit.app'));
+        for (const device of (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
+            await api('a', 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
+        }
+    }
+    simctl('keychain', udid, 'add-root-cert', join(WORK, 'ca', 'ca.pem'));
+    // A photo in the simulator's library for the photo picker.
+    simctl('addmedia', udid, join(IOS, 'scripts/hermit/hermit-logo.png'));
+    const tests = (option('only') ?? 'testBible,testSaveAChatMessage').split(',');
+    try {
+        for (const test of tests) await runTest(test, { udid, dd, shots, simctl }, 'BibleUITests');
+    } finally {
+        rmSync(join(shots, '.step-answer'), { force: true });
+    }
+    say(`passed; screens in ${shots}`);
+}
+
 /** One UI test, the computer's side played as its lines ask. */
 async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITests') {
     const result = join(WORK, `${test}.xcresult`);
@@ -511,6 +679,16 @@ async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITest
         writeFileSync(log, `${line}\n`);
         if (line.includes('HERMIT_STEP pair')) pair(udid).catch(fail);
         else if (line.includes('HERMIT_STEP work')) work().catch(fail);
+        else if (line.includes('HERMIT_STEP bible-')) {
+            // The test waits for the step's answer in a file beside the screens.
+            const [step, argument] = line.split('HERMIT_STEP ')[1].trim().split(' ');
+            const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
+            const done = step === 'bible-change' ? bibleChange(argument) : bibleLanded(step === 'bible-landed-file' ? '' : argument);
+            done.then(() => answer('ok'), (error) => {
+                answer(error.message);
+                fail(error);
+            });
+        }
         else if (line.includes('HERMIT_STEP linked-stop')) {
             stop('agent-b');
             say('stopped the linked agent');
@@ -529,10 +707,10 @@ async function runTest(test, { udid, dd, shots, simctl }, suite = 'DevicesUITest
     if (status !== 0 || failed) throw new Error(`${test} failed (xcodebuild ${status}); see ${join(WORK, 'logs', `${test}.log`)}`);
 }
 
-const commands = { up, down, run, projects, _proxy: serveProxy, _model: serveModel };
+const commands = { up, down, run, projects, bible, _proxy: serveProxy, _model: serveModel };
 const command = commands[process.argv[2]];
 if (!command) {
-    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | down [--clean]');
+    console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | bible --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | down [--clean]');
     process.exit(2);
 }
 Promise.resolve(command()).catch((error) => {

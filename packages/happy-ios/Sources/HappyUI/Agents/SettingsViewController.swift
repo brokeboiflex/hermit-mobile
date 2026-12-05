@@ -114,6 +114,10 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
     /// (`capabilities.mesh`); read from its health each time it is shown.
     private var devicesServed = false
     private var devicesRead: Task<Void, Never>?
+    /// Whether the shown computer keeps a Bible (`capabilities.bible`);
+    /// read from its health each time it is shown.
+    private var bibleServed = false
+    private var bibleRead: Task<Void, Never>?
     /// What the shown computer's new sessions start on, and its models
     /// followed while its page shows, for New Sessions.
     private var modelPreferences = ModelPreferences()
@@ -391,6 +395,8 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         providerSignInRead?.cancel(); providerSignInRead = nil
         devicesServed = false
         devicesRead?.cancel(); devicesRead = nil
+        bibleServed = false
+        bibleRead?.cancel(); bibleRead = nil
         modelPreferences = ModelPreferences()
         modelsWatch?.invalidate()
         modelsWatch = nil
@@ -439,6 +445,11 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         devicesRead = Task { [weak self, client = session.client] in
             guard (try? await client.servesMesh()) == true, !Task.isCancelled, let self else { return }
             devicesServed = true
+            rebuild()
+        }
+        bibleRead = Task { [weak self, client = session.client] in
+            guard (try? await client.servesBible()) == true, !Task.isCancelled, let self else { return }
+            bibleServed = true
             rebuild()
         }
         prioritizingWatch = session.watch { [weak self] snapshot in
@@ -579,12 +590,14 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
             agentRows += metadataRows
             agentRows += usageRows
             agentRows += pluginRows
-            // Devices follows Profile, as desktop's Devices follows Account.
+            // Devices follows Profile, as desktop's Devices follows Account;
+            // the Bible, kept on the same computers, follows Devices.
             var generalRows: [SettingsRow] = [
                 Row(Index.appearance, action: { [weak self] in self?.open(.appearance) }),
                 Row(Index.profile, image: profilePhoto, value: profileName.isEmpty ? nil : profileName, action: { [weak self] in self?.openProfile() }),
             ]
             generalRows += devicesRows(id)
+            generalRows += bibleRows(id)
             generalRows += [
                 Row(Index.agentVoice, value: voiceValue(), action: { [weak self] in self?.open(.agentVoice) }),
                 Row(Index.dataStorage, action: { [weak self] in self?.open(.dataStorage) }),
@@ -925,6 +938,15 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         guard devicesServed, let session = Session.session(for: id, context: context) else { return [] }
         return [SettingsRow(SettingsIndex.devices, action: { [weak self] in
             self?.navigationController?.pushViewController(DevicesViewController(session: session), animated: true)
+        })]
+    }
+
+    /// Bible, where the shown computer's health says it keeps one
+    /// (`capabilities.bible`): one that keeps none has no row.
+    private func bibleRows(_ id: String) -> [SettingsRow] {
+        guard bibleServed, let session = Session.session(for: id, context: context) else { return [] }
+        return [SettingsRow(SettingsIndex.bible, action: { [weak self] in
+            self?.navigationController?.pushViewController(BibleViewController(session: session), animated: true)
         })]
     }
 

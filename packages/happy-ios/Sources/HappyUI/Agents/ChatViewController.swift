@@ -59,6 +59,9 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
     private var intro: Intro?
     private let planner: ChatPlanner
     private let media: MediaLoader
+    /// Whether the computer keeps a Bible (`capabilities.bible`): a
+    /// message's menu and a picture's share sheet offer Save to Bible.
+    private var keepsBible = false
     private let pictures: ComposerImagePicker
     private var acceptingSend = false
 
@@ -513,6 +516,12 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         // The model chip warns as its account runs low, so the readings are
         // followed while the composer shows.
         if usageWatch == nil { usageWatch = session.models.followUsage() }
+        // A message or a picture can go into the Bible where the computer
+        // keeps one: its health, asked once and kept by the client.
+        Task { [weak self, client = session.client] in
+            let keeps = (try? await client.servesBible()) == true
+            self?.keepsBible = keeps
+        }
         toldReadsNewest = nil
         tellReadsNewest(moving: false)
     }
@@ -2054,7 +2063,9 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
             pictures = [presented.map(Picture.init) ?? Picture(key: key, thumbhash: nil, label: Strings.picture)]
         }
         let index = pictures.firstIndex { $0.key == key } ?? 0
-        present(PictureViewController(source: media, pictures: pictures, index: index), animated: true)
+        let viewer = PictureViewController(source: media, pictures: pictures, index: index)
+        if keepsBible { viewer.activities = { [session] host in [BibleSaveActivity(session: session, host: host)] } }
+        present(viewer, animated: true)
     }
 
     /// A draft from elsewhere (the computer, the person's other device,
@@ -2657,12 +2668,21 @@ extension ChatViewController: AgentChatTranscriptHost {
             switch action {
             case .copyMenu, .markdownSelectable:
                 let transcript = ultra
-                let source = MessageLiftSource(
+                var source = MessageLiftSource(
                     plan: plan, selection: selection,
                     canvas: { [weak transcript] in transcript?.canvas(forPlan: plan.id) },
                     setLifted: { [weak transcript] lifted in transcript?.liftedId = lifted ? plan.id : nil },
                     host: self
                 )
+                // Where the computer keeps a Bible, the message goes into it as
+                // a note: its Markdown where it has any, else its words.
+                if keepsBible {
+                    let markdown = if case .markdownSelectable(_, let markdown) = action { markdown } else { selection.whole }
+                    source.saveToBible = { [weak self] in
+                        guard let self else { return }
+                        BibleSaving.save(message: markdown, chat: titleView.text, session: session, from: self)
+                    }
+                }
                 if MessageLiftOverlay.present(source, in: window) != nil { return }
             default:
                 break

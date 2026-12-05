@@ -82,6 +82,7 @@ final class HarnessSceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var viewers: ViewersHarness?
     private var mentions: MentionsHarness?
     private var providerSignIn: ProviderSignInHarness?
+    private var bible: BibleHarness?
     private var realFeed: RealFeedHarness?
     private var realVault: RealVaultHarness?
     private var agentTools: AgentToolsHarness?
@@ -211,6 +212,11 @@ final class HarnessSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         if let index = arguments.firstIndex(of: "-screen"), arguments.indices.contains(index + 1), arguments[index + 1] == "providerSignIn" {
             providerSignIn = ProviderSignInHarness(window: window, arguments: arguments)
+            return
+        }
+        // Settings › Bible over a made-up computer's Bible (`BibleHarness`).
+        if let index = arguments.firstIndex(of: "-screen"), arguments.indices.contains(index + 1), arguments[index + 1] == "bible" {
+            bible = BibleHarness(window: window, arguments: arguments)
             return
         }
         if let index = arguments.firstIndex(of: "-screen"), arguments.indices.contains(index + 1), arguments[index + 1] == "appMode" {

@@ -130,6 +130,30 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   `Strings.Projects` / `NativeTranslations+Projects`. `phone-proof.mjs
   projects` seeds the projects and plays the computer for
   `ProjectsUITests`.
+- **Bible.** Settings › Bible (`BibleViewController`, after Devices) is
+  there only on a connection whose health says `capabilities.bible`
+  (`AgentClient.servesBible`). The wire types mirror the agent's
+  `protocol/bible.ts` (`Agents/Bible.swift`). `BibleMonitor` reads the
+  status and one folder when a page opens, then follows `bible.updated`
+  (the greater `updatedAt` winning) and the Bible's `files.updated`;
+  nothing polls. Folders open as the same page; Markdown, pictures and
+  recordings open in the artifact viewer as a vault file does
+  (`BibleFileViewController`); other files show name and size. Its add
+  menu saves a note, files or photos into `inbox/` with `expectedHash:
+  null`, a taken name getting `-2`, `-3` (`BibleInbox`); over 50 MB is
+  refused on the phone. From a chat, a held message's menu has Save to
+  Bible (the message as a note titled by the chat), and the picture
+  viewer's share sheet (`MediaLoader` shares) has it as an app activity
+  (`BibleSaving`, `BibleSaveActivity`). A refusal says the computer's own
+  words (`Store.describe`). With no repository it says the Bible is set
+  up in Hermit Desktop under Settings › Bible. Layouts in `BibleLayout`;
+  words in `Strings.Bible` / `NativeTranslations+Bible`. `-screen bible`
+  in the chat harness (`Harness/BibleHarness.swift`) draws it over a
+  made-up computer; `phone-proof.mjs bible` connects the proof's agent to
+  a local bare repository and plays the computer for `BibleUITests`.
+  Not built: a Share extension (Save to Bible from other apps), which
+  needs an app group or keychain access group for the pairing, so a
+  signing team.
 - **A pairing's failure says what failed** (`PairingFailure`,
   `Strings.PairingFailures`): for a code with an HTTPS address, a
   certificate the phone doesn't trust, a name it can't find and a port
@@ -141,8 +165,9 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   --udid <simulator> --fresh --shots <dir>` trusts the CA in the simulator
   and plays the computer's side for `DevicesUITests` (pairing with the
   emoji check, home, a chat with a streamed answer, Devices online,
-  offline, Wake, online again); `down --clean` stops and removes it. The
-  simulator is booted by `simctl`, never Simulator.app.
+  offline, Wake, online again); `bible` and `projects` play it for their
+  own UI tests; `down --clean` stops and removes it. The simulator is
+  booted by `simctl`, never Simulator.app.
 
 ## Rules
 
