@@ -385,8 +385,14 @@ final class DocumentViewController: UIViewController {
         Task { await sync?.release() }
     }
 
-    isolated deinit {
-        releaseSync()
+    // Not `isolated deinit`: that aborts on the iOS 26 simulator runtime
+    // when the screen is freed (see `Watch`; `HostedTodoListsTests` crashed
+    // in this deinit). Cancelling and the sync's release need no actor.
+    deinit {
+        guard !released else { return }
+        following?.cancel()
+        let sync = sync
+        Task { await sync?.release() }
     }
 
     // MARK: Testing

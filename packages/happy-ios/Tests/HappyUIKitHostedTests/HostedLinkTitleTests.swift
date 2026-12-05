@@ -34,7 +34,13 @@ private final class MovingComputer: AgentTransport, @unchecked Sendable {
     private var heard: [RequestCategory] = []
     var resets: [RequestCategory] { lock.withLock { heard } }
     func request(method: String, path: String, credential: String, body: Data?, headers: [String: String]) async throws -> HTTP1Response { throw URLError(.cannotConnectToHost) }
-    func stream(path: String, credential: String, headers: [String: String]) async throws -> HTTP1Stream { throw URLError(.cannotConnectToHost) }
+    /// A stream that never answers: one that failed at once would have the
+    /// engine let go of its tunnel after each failure too, so the resets
+    /// counted would not be the moves'.
+    func stream(path: String, credential: String, headers: [String: String]) async throws -> HTTP1Stream {
+        try await Task.sleep(for: .seconds(3600))
+        throw URLError(.cannotConnectToHost)
+    }
     func reset() async {}
     func reset(_ category: RequestCategory) async { lock.withLock { heard.append(category) } }
     func close() async {}

@@ -332,9 +332,11 @@ final class HostedArtifactsListTests: XCTestCase {
             XCTAssertEqual(art.kind, CardOverlay.scene)
             XCTAssertEqual(art.key, StateScene.tickets.rawValue)
             var scene: StateSceneView?
+            // Loaded and placed: the overlay's frame is applied in the
+            // row's next layout pass, which can come a frame after it loads.
             try await wait("the tickets") {
                 scene = opened.screen.list.rowView("artifacts:note")?.overlay(art.key) as? StateSceneView
-                return scene?.isLoaded == true
+                return scene?.isLoaded == true && scene?.frame == art.frame
             }
             XCTAssertEqual(scene?.scene, .tickets)
             XCTAssertEqual(scene?.frame, art.frame)

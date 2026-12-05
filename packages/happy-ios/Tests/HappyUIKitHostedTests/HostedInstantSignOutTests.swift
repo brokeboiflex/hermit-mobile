@@ -104,7 +104,11 @@ private final class Phone {
             agentConnectionCredentialStore: agents,
             agentTransport: { _ in Agent(network: network) },
             rnServerImport: { .confirmed(ServerConfig.defaultServerURL) },
-            localSettingsFactory: { [unowned self] id in
+            // Weak: a removal still running after the test (killed, then
+            // finished later) asks for settings when the phone is gone, and
+            // an unowned phone aborted whichever test ran then.
+            localSettingsFactory: { [weak self] id in
+                guard let self else { return InMemoryKeyValueStore() }
                 if let kept = settings[id] { return kept }
                 let made = InMemoryKeyValueStore()
                 settings[id] = made

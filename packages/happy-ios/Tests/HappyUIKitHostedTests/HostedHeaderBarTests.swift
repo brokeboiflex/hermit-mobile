@@ -192,8 +192,9 @@ final class HostedHeaderBarTests: XCTestCase {
             sidebar.tap(row, at: CGPoint(x: row.box.midX, y: row.box.midY))
             try await settle(navigation)
             let chat = try XCTUnwrap(navigation.topViewController as? ChatViewController)
-            // Back, the name, and Compose alone: no More menu.
-            XCTAssertEqual(chat.navigationItem.rightBarButtonItems?.map(\.accessibilityIdentifier), ["compose"])
+            // Back, the name, and Compose alone: no More menu. The viewers'
+            // slot stays hidden off a team server (`ViewersBarItem`).
+            XCTAssertEqual(chat.navigationItem.rightBarButtonItems?.filter { !$0.isHidden }.map(\.accessibilityIdentifier), ["compose"])
             XCTAssertNil(chat.navigationItem.leftBarButtonItems, "Back alone at the left")
             XCTAssertNotNil(chat.navigationItem.rightBarButtonItems?.first?.primaryAction, "Compose composes at a tap")
             // The name and status sit on one capsule of the system's glass,

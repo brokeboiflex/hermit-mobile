@@ -178,7 +178,12 @@ final class BotEditTests: XCTestCase {
         let sent = await server.sent
         XCTAssertEqual(sent.map(\.method), ["GET", "PATCH", "GET", "PATCH"])
         XCTAssertEqual(sent[3].headers["If-Match"], "v2e")
-        XCTAssertEqual(sent[1].body, sent[3].body, "the retry sent something else")
+        // The same changes, compared as JSON: each encoding of an object
+        // lays its keys out in an order of its own, so two encodings of
+        // the same changes need not be the same bytes.
+        let first = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(sent[1].body))
+        let retry = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(sent[3].body))
+        XCTAssertEqual(first, retry, "the retry sent something else")
     }
 
     /// Changed elsewhere in the same field: nothing is saved over it; the
