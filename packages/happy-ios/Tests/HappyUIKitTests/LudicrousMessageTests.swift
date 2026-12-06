@@ -58,7 +58,9 @@ final class LudicrousMessageTests: XCTestCase {
             view.cutsTallPlans = true
             view.drawsTextOffMain = true
             view.band = CGRect(x: 0, y: 0, width: 390, height: 844)
-            let took = ContinuousClock().measure {
+            // The main thread's own work, not the wall clock: a loaded Mac
+            // takes the simulator off the processor in the middle of it.
+            let took = TestTime.threadWork {
                 window.addSubview(view)
                 view.apply(plan)
                 view.layoutIfNeeded()

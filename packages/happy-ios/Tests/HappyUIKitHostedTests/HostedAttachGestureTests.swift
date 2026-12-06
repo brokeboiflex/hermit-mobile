@@ -523,10 +523,14 @@ final class HostedAttachGestureTests: XCTestCase {
             last = now
             speed *= pow(0.999, CGFloat(dt * 1000))
             let maxY = grid.contentSize.height - grid.bounds.height + grid.adjustedContentInset.bottom
-            let scrollStart = CACurrentMediaTime()
-            grid.contentOffset.y = min(maxY, grid.contentOffset.y + speed * dt)
-            grid.layoutIfNeeded()
-            scrollWorst = max(scrollWorst, CACurrentMediaTime() - scrollStart)
+            // The step's own work on the main thread, not the wall clock,
+            // which a busy Mac stretches while the simulator waits for a
+            // processor (4.7 ms at a load average of about 20, in a full run).
+            let step = TestTime.threadWork {
+                grid.contentOffset.y = min(maxY, grid.contentOffset.y + speed * dt)
+                grid.layoutIfNeeded()
+            }
+            scrollWorst = max(scrollWorst, Double(step.components.attoseconds) / 1e18 + Double(step.components.seconds))
             frame += 1
             if frame == 40 { library.arrive(40) }
             if frame == 80 { library.remove([5, 6, 7]) }

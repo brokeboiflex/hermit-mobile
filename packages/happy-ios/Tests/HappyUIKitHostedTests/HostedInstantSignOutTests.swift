@@ -253,6 +253,10 @@ final class HostedInstantSignOutTests: XCTestCase {
         let handler = unsafeBitCast(try XCTUnwrap(action.value(forKey: "handler") as AnyObject?), to: Handler.self)
         var start: CFTimeInterval?
         var moved: Double?
+        // The main thread's own processor time from the button to the
+        // change: what of the wait was work, not waiting.
+        var startWork: UInt64 = 0
+        var work: Double?
         var drawn = 0
         var last = CACurrentMediaTime()
         var longest = 0.0
@@ -268,30 +272,40 @@ final class HostedInstantSignOutTests: XCTestCase {
             longest = max(longest, now - max(last, start))
             last = now
             drawn += 1
-            if gone() { moved = (now - start) * 1000 }
+            if gone() {
+                moved = (now - start) * 1000
+                work = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - startWork) / 1e6
+            }
         }
         defer { ticks.stop() }
         alert.dismiss(animated: false) {
             start = CACurrentMediaTime()
             last = start!
+            startWork = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             handler(action)
         }
         try await until(15) { moved != nil }
         let ms = try XCTUnwrap(moved, "the account never left the screen")
-        let timing = Timing(frames: drawn, ms: ms, longestGap: longest * 1000)
-        print("INSTANT-SIGNOUT \(name): \(timing.frames) frames drawn, \(String(format: "%.1f", ms)) ms, longest main-thread gap \(String(format: "%.1f", timing.longestGap)) ms")
+        let timing = Timing(frames: drawn, ms: ms, longestGap: longest * 1000, waited: max(0, ms - (work ?? 0)))
+        print("INSTANT-SIGNOUT \(name): \(timing.frames) frames drawn, \(String(format: "%.1f", ms)) ms, \(String(format: "%.1f", timing.waited)) ms of it waiting, longest main-thread gap \(String(format: "%.1f", timing.longestGap)) ms")
         return timing
     }
 
-    private struct Timing { var frames: Int; var ms: Double; var longestGap: Double }
+    private struct Timing { var frames: Int; var ms: Double; var longestGap: Double; var waited: Double }
 
-    /// The first or second frame drawn after the button shows the change, and
-    /// nothing waited on the network (the old sign-out sat out the 5 s push
-    /// unregister). Building the next home is real main-thread work (about
-    /// 15 ms in a Debug simulator), so the milliseconds bound is loose enough
-    /// for a loaded machine and far below any network wait.
+    /// The first or second frame drawn after the button shows the change,
+    /// or the frames before it went to building it: no more than two
+    /// frames of the time from the button went to anything but the main
+    /// thread's own work. Nothing waited on the network (the old sign-out
+    /// sat out the 5 s push unregister). Building the next home, and the
+    /// Settings page kept over it again in its account's language, is real
+    /// main-thread work, 20 to 60 ms in a Debug simulator over a few turns
+    /// of the run loop, so a third frame could come between them with
+    /// nothing waiting. The milliseconds bound is loose enough for a loaded
+    /// machine and far below any network wait.
     private func assertInstant(_ timing: Timing, line: UInt = #line) {
-        XCTAssertLessThanOrEqual(Double(timing.frames), TestTime.budget(2), "frame \(timing.frames) after the button showed it (\(timing.ms) ms)", line: line)
+        let inTime = Double(timing.frames) <= TestTime.budget(2) || timing.waited <= TestTime.budget(2 * 1000 / 60)
+        XCTAssertTrue(inTime, "frame \(timing.frames) after the button showed it, \(timing.waited) of \(timing.ms) ms waiting", line: line)
         XCTAssertLessThan(timing.ms, TestTime.budget(250), "took \(timing.ms) ms", line: line)
     }
 

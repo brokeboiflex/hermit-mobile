@@ -16,4 +16,15 @@ enum TestTime {
     /// A floor of `frames` frames sampled, in what this simulator draws in
     /// their time.
     static func sampled(_ frames: Int) -> Int { Int((Double(frames) / scale).rounded(.down)) }
+
+    /// The processor time the calling thread spends in `body`: the work it
+    /// does, without the time the Mac gave to other processes meanwhile, so a
+    /// busy host doesn't count against a main-thread budget the way a wall
+    /// clock does (`CLOCK_THREAD_CPUTIME_ID`, clock_gettime(3)).
+    static func threadWork(_ body: () throws -> Void) rethrows -> Duration {
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        try body()
+        let end = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        return .nanoseconds(Int64(end - start))
+    }
 }
