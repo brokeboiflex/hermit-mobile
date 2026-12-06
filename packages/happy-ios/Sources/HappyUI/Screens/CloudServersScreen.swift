@@ -213,8 +213,9 @@ enum CloudScreens {
         // the stand-in to copy. Its observer, heard first, finds it out of
         // its window and leaves the keyboard to `keyboardPushStarted`.
         screen.loadViewIfNeeded()
-        let keyboardUp = (navigation.topViewController as? CloudStageViewController)?.keyboardTop != nil
-        KeyboardPush.push(screen, on: navigation, traits: screen.typingField, keyboardUp: keyboardUp, show: show)
+        let keyboardTop = (navigation.topViewController as? CloudStageViewController)?.keyboardTop
+        (screen as? CloudStageViewController)?.keyboardTopUnder = keyboardTop
+        KeyboardPush.push(screen, on: navigation, traits: screen.typingField, keyboardUp: keyboardTop != nil, show: show)
     }
 
     /// Done. When the account open changed, the coordinator ends the flow
@@ -657,6 +658,13 @@ class CloudStageViewController: UIViewController, CloudFlowScreen, CloudTyping, 
     /// down, whatever the guide already says, so its notification carries
     /// the step up with it.
     private var startsDown = false
+    /// Pushed with the keyboard already up (`CloudScreens.pushTyping`):
+    /// where it stands on the step under. The guide of a view just put on
+    /// screen may not know it yet while the keyboard takes this step's kind
+    /// (the address's keyboard turning into the code's digits); read alone,
+    /// the step came in laid out for no keyboard and jumped up a frame or
+    /// two later, when the keyboard said where it was.
+    fileprivate var keyboardTopUnder: CGFloat?
     /// Between coming in and starting to go: a step on its way out stays as
     /// it is while the keyboard leaves with it (a pop takes the keyboard
     /// sideways with the step, not down).
@@ -772,8 +780,9 @@ class CloudStageViewController: UIViewController, CloudFlowScreen, CloudTyping, 
         super.viewIsAppearing(animated)
         followsGuide = false
         view.layoutIfNeeded()
-        keyboardTop = startsDown ? nil : guideTop
+        keyboardTop = startsDown ? nil : guideTop ?? keyboardTopUnder
         startsDown = false
+        keyboardTopUnder = nil
         showing = true
         view.setNeedsLayout()
         guard !isMovingToParent else { return }

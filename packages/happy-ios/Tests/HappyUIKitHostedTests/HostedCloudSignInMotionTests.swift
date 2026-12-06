@@ -447,6 +447,11 @@ final class HostedCloudSignInMotionTests: XCTestCase {
         for name in ["title", "primary", "secondary"] {
             XCTAssertEqual(code.lateMoves(name), 0, "\(name) never moves after the keyboard has stopped\n" + code.log(names))
             XCTAssertLessThanOrEqual(code.reversals(name), 0, "\(name) never turns back\n" + code.log(names))
+            // Laid out from its first frame where the keyboard already is,
+            // never for no keyboard and then moved up: only the frames
+            // before its first layout, at the view's top, are left out.
+            let tops = code.track(name).map(\.rect.minY).filter { $0 > 0.5 }
+            XCTAssertLessThanOrEqual((tops.max() ?? 0) - (tops.min() ?? 0), 0.5, "\(name) comes in where the keyboard is\n" + code.log(names))
         }
         let step = try XCTUnwrap(navigation.topViewController as? CloudEmailCodeViewController)
         XCTAssertTrue(step.field.text.isFirstResponder)
