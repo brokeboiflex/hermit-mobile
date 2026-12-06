@@ -269,6 +269,9 @@ final class HostedSendFlightTests: XCTestCase {
         XCTAssertTrue(done, "\(label): the flight never ended")
         try await Task.sleep(for: .milliseconds(Int(150 * slow)))
         sampler.stop()
+        // Where the rows above come to rest (the model's place, not the
+        // last sampled frame, which on a slow run can be a frame short of it).
+        let settled = row(previousIdentity, in: screen.list).map { $0.convert($0.bounds, to: window) }
         window.layer.speed = 1
 
         let rowView = try XCTUnwrap(flight.row, "\(label): no row")
@@ -332,7 +335,7 @@ final class HostedSendFlightTests: XCTestCase {
         // The rows above made room by the new row's height, no frame
         // further than the curve's steepest stretch moves them.
         let moved = sampler.samples.compactMap(\.previous)
-        let before = try XCTUnwrap(moved.first), after = try XCTUnwrap(moved.last)
+        let before = try XCTUnwrap(moved.first), after = try XCTUnwrap(settled ?? moved.last)
         XCTAssertEqual(before.minY - after.minY, plan.size.height, accuracy: 1, "\(label): the rows above made room for the new row\n\(log(sampler.samples))")
         let slopes: [CGFloat] = (0..<300).map { (index: Int) -> CGFloat in
             let rise: Double = vertical.value(at: Double(index + 1) / 300) - vertical.value(at: Double(index) / 300)

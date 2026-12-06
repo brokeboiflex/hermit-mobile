@@ -15,8 +15,14 @@ actor BrowserDaemon: AgentTransport {
     var targetCredentials: [String] = []
     let artifactHTML: String?
     let keepAlive: Bool
+    /// The network a chat's agent runs in, as `GET
+    /// /v0/workspaces/:ws/agents/:id/proxy` names it; nil plays a computer
+    /// too old to name one (404), whose chats keep the workspace's proxy.
+    let agentNetwork: String?
     var connections = 0
-    init(artifactHTML: String? = nil, keepAlive: Bool = false) { self.artifactHTML = artifactHTML; self.keepAlive = keepAlive }
+    init(artifactHTML: String? = nil, keepAlive: Bool = false, agentNetwork: String? = "host") {
+        self.artifactHTML = artifactHTML; self.keepAlive = keepAlive; self.agentNetwork = agentNetwork
+    }
 
     func browserConnection() async throws -> any BrowserStream { connections += 1; return Socket(self) }
     func close() async {}
@@ -25,6 +31,10 @@ actor BrowserDaemon: AgentTransport {
         if path == "/v0/config" { text = #"{"config":{"node":{"name":"Studio Mac"}}}"# }
         else if path == "/v0/workspaces" { text = #"{"workspaces":[{"id":"host1","status":"active","compute":{"type":"host"}}]}"# }
         else if path.hasPrefix("/v0/agents/") { text = #"{"agent":{"id":"agent1","workspaceId":"work1","status":"idle"}}"# }
+        else if path == "/v0/workspaces/work1/agents/agent1/proxy" {
+            guard let agentNetwork else { return HTTP1Response(status: 404, body: Data(#"{"error":"not_found"}"#.utf8)) }
+            text = #"{"networkId":"\#(agentNetwork)"}"#
+        }
         else if path.hasPrefix("/v0/artifacts/") { text = #"{"artifact":{"updatedSource":{"kind":"workspace","workspaceId":"work1"}}}"# }
         else { text = "{}" }
         return HTTP1Response(status: 200, body: Data(text.utf8))
@@ -207,8 +217,18 @@ final class HostedBrowserTests: XCTestCase {
         XCTAssertFalse(browser.failureView.isHidden)
     }
 
-    func testChatLocalhostLinkUsesItsWorkspace() async throws {
-        let daemon = BrowserDaemon()
+    /// A link in a chat opens in its agent's own network, which the
+    /// computer names (`BrowserAgentNetwork`); a computer too old to name
+    /// one keeps the agent's workspace proxy.
+    func testChatLocalhostLinkUsesItsAgentsNetwork() async throws {
+        try await openChatLocalhostLink(daemon: BrowserDaemon(), tunnel: "CONNECT /v0/networks/host/proxy", shots: "browser-chat")
+    }
+
+    func testChatLocalhostLinkOnAnOlderComputerUsesItsWorkspace() async throws {
+        try await openChatLocalhostLink(daemon: BrowserDaemon(agentNetwork: nil), tunnel: "CONNECT /v0/workspaces/work1/proxy", shots: nil)
+    }
+
+    private func openChatLocalhostLink(daemon: BrowserDaemon, tunnel: String, shots: String?) async throws {
         let account = AccountController(serverConfig: ServerConfig(storage: InMemoryKeyValueStore()), clientID: "browser-test", credentialStore: InMemoryCredentialStore(), storeDirectory: nil, agentTransport: { _ in daemon })
         await account.agentConnections.setForeground(false)
         let connection = try await account.agentConnections.add(JSONDecoder().decode(AgentConnectionCredentials.self,
@@ -228,12 +248,14 @@ final class HostedBrowserTests: XCTestCase {
         try await waitForText("ws-live", web: web)
         XCTAssertNil(browser.view.subviews.first { $0.accessibilityIdentifier == "browser-route" }, "No “via <computer>” line")
         let requests = await daemon.requests
-        XCTAssertTrue(requests.contains { $0.hasPrefix("CONNECT /v0/workspaces/work1/proxy") })
+        XCTAssertTrue(requests.contains { $0.hasPrefix(tunnel) }, "\(requests)")
+        XCTAssertFalse(requests.contains { $0.hasPrefix("CONNECT /v0/") && !$0.hasPrefix(tunnel) }, "\(requests)")
+        guard let shots else { return }
         window.overrideUserInterfaceStyle = .light
-        try screenshot(window, name: "browser-chat-light")
+        try screenshot(window, name: "\(shots)-light")
         window.overrideUserInterfaceStyle = .dark
         try await Task.sleep(for: .milliseconds(150))
-        try screenshot(window, name: "browser-chat-dark")
+        try screenshot(window, name: "\(shots)-dark")
     }
 
     func testLiveArtifactOpensThroughItsOwnProxyWithNoAPIBridge() async throws {

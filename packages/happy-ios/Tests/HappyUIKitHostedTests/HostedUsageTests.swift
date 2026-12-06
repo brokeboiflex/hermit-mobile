@@ -22,7 +22,11 @@ private actor ScriptedDaily: DailyUsageSource {
 
 @MainActor
 final class HostedUsageTests: XCTestCase {
-    private let now = Date()
+    /// On a whole second: the fixture's times go out as milliseconds in a
+    /// Double and come back as seconds, so from a clock with a fraction of a
+    /// millisecond "10 minutes ago" came back a hair under ten minutes and
+    /// read "9 min ago" in some runs.
+    private let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
     private var today: String { UsageDates.day(now, in: .current) }
 
     private func page(_ daily: any DailyUsageSource) -> UsageViewController {

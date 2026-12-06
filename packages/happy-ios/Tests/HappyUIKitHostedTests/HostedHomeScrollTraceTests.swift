@@ -233,6 +233,13 @@ final class HostedHomeScrollTraceTests: XCTestCase {
         var samples: [Sample] = []
         var pending = during
         let start = CACurrentMediaTime()
+        // The view that held the anchor at the frame before: a row view the
+        // list hands the anchor to (recycled from another row as it comes
+        // on) shows its old row until the next commit, and its presentation
+        // layer says so (CALayer.presentation(): "as it currently appears
+        // onscreen"). That first frame is not the anchor on screen, so it
+        // isn't a sample; it read as a 1,276-point jump in some runs.
+        var holder: ObjectIdentifier?
         let recorder = TickRecorder { _ in
             MainActor.assumeIsolated {
                 let now = CACurrentMediaTime() - start
@@ -241,7 +248,10 @@ final class HostedHomeScrollTraceTests: XCTestCase {
                     next.run()
                     sidebar.layoutIfNeeded()
                 }
-                guard let row = sidebar.view(for: anchor), let shown = self.shownY(anchor, sidebar, window) else { return }
+                let view = sidebar.view(for: anchor)
+                let held = holder
+                holder = view.map(ObjectIdentifier.init)
+                guard let row = view, held == ObjectIdentifier(row), let shown = self.shownY(anchor, sidebar, window) else { return }
                 samples.append(Sample(
                     time: now,
                     offset: sidebar.contentOffsetY,

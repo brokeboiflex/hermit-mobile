@@ -324,8 +324,12 @@ final class HostedLegacyAttachTests: XCTestCase {
         XCTAssertEqual(ring.state, .waiting)
         // This device's copy, not a download.
         try await wait { sent.tile.pictureImage != nil }
+        // The ring's tap comes with the row's plan, made off the main thread,
+        // which can land a pass after the picture shows.
+        let cancel = ChatRowAction.cancelUpload(messageId: sent.file, piece: sent.file)
+        try await wait { (try? self.ringAction(sent.tile))?.0 == cancel }
         let (action, _) = try ringAction(sent.tile)
-        XCTAssertEqual(action, .cancelUpload(messageId: sent.file, piece: sent.file))
+        XCTAssertEqual(action, cancel)
 
         // The last quarter is done at once, and the picture posted.
         for quarter in 1...3 {

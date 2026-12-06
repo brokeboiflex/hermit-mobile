@@ -8,9 +8,10 @@ import XCTest
 
 /// A daemon whose System Monitor reads a busy machine: two minutes of
 /// history, eight cores, two volumes, a GPU and a dozen processes, a new
-/// sample every read. It can be told to go away, or that the Surface is gone.
+/// sample every read. It can be told to go away, that the Surface is gone,
+/// or to hold still: the same sample on every read, so nothing redraws.
 actor MonitorDaemon: AgentTransport {
-    enum Mode { case live, away, missing }
+    enum Mode { case live, still, away, missing }
     let surfaceId: String
     var mode = Mode.live
     private(set) var reads = 0
@@ -24,6 +25,7 @@ actor MonitorDaemon: AgentTransport {
         switch mode {
         case .away: throw URLError(.cannotConnectToHost)
         case .missing: return HTTP1Response(status: 404, body: Data(#"{"error":"not_found"}"#.utf8))
+        case .still: return HTTP1Response(status: 200, body: Data(Self.sample(tick: reads).utf8))
         case .live: break
         }
         reads += 1
@@ -293,10 +295,15 @@ final class HostedSystemMonitorTests: XCTestCase {
     /// A sample a second for four seconds with the list still, then the
     /// frame meter's flings and drags through it while the samples keep
     /// coming: the charts redraw off the main thread, so neither drops
-    /// frames for them.
+    /// frames for them. The scroll is driven twice, first with the samples
+    /// holding still (nothing to redraw) and then with them coming, and
+    /// what counts is what the samples add, as `HostedHomeScrollTraceTests`
+    /// compares a scroll with updates to the same scroll alone: late in a
+    /// full run the scroll alone hitched 6 ms a second, alone 0.
     func testTheMainThreadNeverHitches() async throws {
         setenv("HAPPY_GYM_METER", "1", 1)
-        let opened = try await open(MonitorDaemon(surfaceId: surfaceId))
+        let daemon = MonitorDaemon(surfaceId: surfaceId)
+        let opened = try await open(daemon)
         let screen = opened.screen
         try await wait("the processes") { self.processes(screen).count == 12 }
         var stamps: [CFTimeInterval] = []
@@ -315,23 +322,38 @@ final class HostedSystemMonitorTests: XCTestCase {
         screen.list.list.accessibilityIdentifier = "transcript"
         let button = try XCTUnwrap(Self.find("gym-meter", in: opened.window))
         setenv("HAPPY_GYM_SCRIPT", "down*3 up*3 dragdown*2 dragup*2", 1)
-        meter.perform(NSSelectorFromString("runScript"))
-        let deadline = ContinuousClock.now + .seconds(60)
-        try await Task.sleep(for: .milliseconds(300))
-        while button.accessibilityValue?.contains("scripting=1") == true, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(100))
+        func scroll(_ name: String) async throws -> (values: [String: Double], summary: String) {
+            meter.perform(NSSelectorFromString("runScript"))
+            let deadline = ContinuousClock.now + .seconds(60)
+            try await Task.sleep(for: .milliseconds(300))
+            while button.accessibilityValue?.contains("scripting=1") == true, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            let summary = button.accessibilityValue ?? ""
+            print("MONITOR_PERF scroll \(name) \(summary)")
+            let values = Dictionary(summary.split(separator: " ").compactMap { pair -> (String, Double)? in
+                let parts = pair.split(separator: "=")
+                guard parts.count == 2, let value = Double(parts[1]) else { return nil }
+                return (String(parts[0]), value)
+            }, uniquingKeysWith: { a, _ in a })
+            XCTAssertGreaterThan(values["frames"] ?? 0, 100, "\(name): the list scrolled")
+            return (values, summary)
         }
-        let summary = button.accessibilityValue ?? ""
-        print("MONITOR_PERF scroll \(summary)")
-        let values = Dictionary(summary.split(separator: " ").compactMap { pair -> (String, Double)? in
-            let parts = pair.split(separator: "=")
-            guard parts.count == 2, let value = Double(parts[1]) else { return nil }
-            return (String(parts[0]), value)
-        }, uniquingKeysWith: { a, _ in a })
-        XCTAssertGreaterThan(values["frames"] ?? 0, 100, "the list scrolled")
-        XCTAssertLessThan(values["allMax"] ?? .infinity, TestTime.budget(50), summary)
-        // Apple's "good": under 5 ms of hitch per second of scrolling.
-        XCTAssertLessThan(values["hitchRatio"] ?? .infinity, TestTime.budget(5), summary)
+        await daemon.set(.still)
+        let alone = try await scroll("still")
+        await daemon.set(.live)
+        let readsBefore = await daemon.reads
+        let sampled = try await scroll("sampled")
+        let readsDuring = await daemon.reads - readsBefore
+        XCTAssertGreaterThanOrEqual(readsDuring, 3, "samples came in while it scrolled")
+        XCTAssertLessThan(screen.longestApply, TestTime.budget(8), "a sample's apply on the main thread")
+        // Apple's "good" (under 5 ms of hitch per second of scrolling) is
+        // what the samples may add; no frame waits a 60 Hz frame longer
+        // than the scroll's own longest.
+        let added = (sampled.values["hitchRatio"] ?? .infinity) - (alone.values["hitchRatio"] ?? 0)
+        XCTAssertLessThan(added, TestTime.budget(5), "the samples' hitches: \(sampled.summary)\nalone: \(alone.summary)")
+        let longest = (sampled.values["allMax"] ?? .infinity) - max(alone.values["allMax"] ?? 0, 1000.0 / 60)
+        XCTAssertLessThan(longest, TestTime.budget(1000.0 / 60), "the longest frame with samples: \(sampled.summary)\nalone: \(alone.summary)")
         unsetenv("HAPPY_GYM_METER")
     }
 }

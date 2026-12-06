@@ -114,6 +114,10 @@ final class HostedDevicesTests: XCTestCase {
         page.now = { DevicesDaemon.now }
         _ = try await host(page)
         _ = try await until { page.shownRow("device-mac") }
+        // The rows are the page's as soon as they are read; their headers
+        // and footers are placed in the layout pass that follows, which may
+        // not have run yet in the turn that saw them.
+        page.view.window?.layoutIfNeeded()
         return (page, session)
     }
 

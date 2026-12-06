@@ -267,6 +267,10 @@ final class HostedProvidersTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(5)
         while list.shownRow("provider-anthropic") == nil || list.shownRow("providers-add") == nil, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        // The rows are the page's as soon as they are read; their cards and
+        // footers are placed in the layout pass that follows, which may not
+        // have run yet in the turn that saw them.
+        window.layoutIfNeeded()
         return (list, navigation, window, session)
     }
 
