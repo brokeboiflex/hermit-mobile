@@ -139,13 +139,20 @@ final class AgentInputCompactCardTests: XCTestCase {
         XCTAssertTrue(layout.textScrolls)
         XCTAssertEqual(card.textView.textContainerInset.top, 0)
         XCTAssertEqual(card.textView.textContainerInset.bottom, 0)
-        // Two lines tall and nothing around them, so the text scrolled to
-        // its end shows the last two lines. TextKit 2 lays three 22-point
-        // lines out in 64 or 66 here from run to run, so the content's
-        // height isn't judged; the UI test's still is what shows it.
+        // Two lines tall as TextKit draws them, a little under 22 each
+        // (`drawnLineHeight`), nothing around them and its foot on the
+        // text's, so the text scrolled to its end shows the last two lines
+        // whole and no sliver of the one above. TextKit 2 lays three
+        // 22-point lines out in 64 or 66 here from run to run, so the
+        // content's height isn't judged; the UI test's still is what shows
+        // it. Each edge sits on the pixel grid, so within a pixel.
         let line = layout.text.height / 2
         XCTAssertEqual(line, 22)
-        XCTAssertEqual(card.textView.bounds.height, 2 * line, accuracy: 0.01, "the view is two lines")
+        let pixel = 1 / max(1, window.screen.scale) + 1e-6
+        let drawn = 2 * card.drawnLineHeight
+        XCTAssertLessThan(drawn, 2 * line, "trimmed to the lines as drawn")
+        XCTAssertEqual(card.textView.frame.maxY, layout.text.maxY, accuracy: pixel, "its foot is the text's")
+        XCTAssertEqual(card.textView.bounds.height, drawn, accuracy: pixel, "the view is two lines as drawn")
 
         setCompact(card, false)
         XCTAssertEqual(card.textView.textContainerInset.top, MobileComposerMetrics.mobile.inputPaddingTop)

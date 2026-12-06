@@ -241,10 +241,15 @@ final class StateSceneTests: XCTestCase {
             XCTAssertTrue(view.isAnimating, "\(play): a tap plays it")
             try await Task.sleep(nanoseconds: 1_200_000_000)
             XCTAssertTrue(view.isAnimating, "\(play): once through, 180 frames at 60 fps")
-            for _ in 0..<80 where view.isAnimating {
+            // Until the play is over as the view counts it: Core Animation
+            // drops the finished animation (`isAnimating` false, the last
+            // frame showing) a moment before the completion that puts the
+            // wand back at rest, longer on a loaded Mac.
+            for _ in 0..<80 where view.isAnimating || view.isPlaying {
                 try await Task.sleep(nanoseconds: 50_000_000)
             }
             XCTAssertFalse(view.isAnimating, "\(play): it stops")
+            XCTAssertFalse(view.isPlaying, "\(play): its play ends")
             XCTAssertEqual(view.progress, 0, accuracy: 0.001, "\(play): back at rest")
             view.isHidden = true
             view.isHidden = false

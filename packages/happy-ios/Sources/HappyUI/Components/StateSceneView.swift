@@ -125,8 +125,10 @@ public final class StateSceneView: UIView {
     /// Set once the first `onAppear` play has been asked for, so reaching a
     /// window again is a resume and not a fresh play.
     private var hasPlayed = false
-    /// True between asking Lottie to play and its completion.
-    private var isPlaying = false
+    /// True between asking Lottie to play and its completion: the play as
+    /// this view counts it, which ends a moment after Lottie's frames stop
+    /// (`isAnimating`), when the completion has put the picture at rest.
+    private(set) var isPlaying = false
     /// Read, and waiting to go on screen (`waits`).
     private var pending: LottieAnimation?
 

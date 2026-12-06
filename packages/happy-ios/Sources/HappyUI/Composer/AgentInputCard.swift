@@ -536,7 +536,7 @@ public final class AgentInputCardView: UIView {
     /// How far apart the text's lines are drawn: TextKit 2 sets them the
     /// style's `baselineOffset` closer than its fixed line height (21.27
     /// for 22), so five lines take a little less than 5 × 22.
-    private var drawnLineHeight: CGFloat {
+    var drawnLineHeight: CGFloat {
         let style = inputStyle
         guard let lineHeight = style.lineHeight else { return inputLineHeight }
         return lineHeight - (lineHeight - style.font.lineHeight) / 4
