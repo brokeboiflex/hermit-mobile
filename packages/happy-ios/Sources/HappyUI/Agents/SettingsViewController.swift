@@ -196,9 +196,15 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         observation = context.account.observeAccounts { [weak self] _ in self?.reload() }
         offersObservation = Offers.shared.observe { [weak self] in self?.rebuild() }
         // A switch made here builds the new home in its account's language:
-        // this page, kept over it, speaks it too.
-        rootChange = NotificationCenter.default.addObserver(forName: AppCoordinator.rootDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.rebuild() }
+        // this page, kept over it, speaks it too. Only its own window's
+        // switch: a page anywhere else (another window, or one let go of but
+        // not yet freed) has nothing new to say and rebuilt for nothing.
+        rootChange = NotificationCenter.default.addObserver(forName: AppCoordinator.rootDidChange, object: nil, queue: .main) { [weak self] note in
+            nonisolated(unsafe) let window = note.object
+            MainActor.assumeIsolated {
+                guard let self, let window = window as? UIWindow, self.viewIfLoaded?.window === window else { return }
+                self.rebuild()
+            }
         }
         reload()
     }
@@ -1076,6 +1082,23 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
 
     private func endSearch() {
         searchController.isActive = false
+    }
+
+    /// Leaving the stack mid-search (Back steps aside while searching, so
+    /// the edge swipe, or a pop from elsewhere) ends the search while the
+    /// page is still on screen. UIKit leaves the search controller
+    /// presented over a page popped with it open, holding the page and its
+    /// observers for good, and a dismissal asked for once the page is off
+    /// screen doesn't take. `isMovingFromParent` is false for that pop, so
+    /// the stack itself is asked.
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        guard searchController.isActive, isMovingFromParent || navigationController?.viewControllers.contains(self) != true else { return }
+        guard let coordinator = transitionCoordinator, coordinator.isInteractive else { return endSearch() }
+        // A swipe let go early comes back here, still searching.
+        coordinator.notifyWhenInteractionChanges { [weak self] context in
+            if !context.isCancelled { self?.endSearch() }
+        }
     }
 
     // MARK: Actions

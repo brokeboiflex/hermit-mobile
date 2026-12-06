@@ -397,6 +397,10 @@ final class HostedSettingsUnifiedTests: XCTestCase {
         let left = try await until { navigation.topViewController === root && navigation.transitionCoordinator == nil }
         XCTAssertTrue(left, "\(navigation.viewControllers)")
         XCTAssertFalse(search.isActive)
+        // Gone for good: nothing is left presented over the page it left
+        // once the search's own dismissal, which runs beside the pop, ends.
+        let dismissed = try await until { settings.presentedViewController == nil && search.presentingViewController == nil }
+        XCTAssertTrue(dismissed, "the search is still presented over the page it left: \(String(describing: settings.presentedViewController))")
         withExtendedLifetime(account) {}
     }
 }
