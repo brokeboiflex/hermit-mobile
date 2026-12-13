@@ -399,6 +399,14 @@ class AgentSession internal constructor(
     private val providerSignInAvailability = keptCapability(PROVIDER_SIGN_IN_AVAILABLE)
     val providerSignInAvailable: StateFlow<Boolean> get() = providerSignInAvailability.available
 
+    /** Whether Settings lists Devices: bootstrap health's `capabilities.mesh`, never probed. */
+    private val meshAvailability = keptCapability(MESH_AVAILABLE)
+    val meshAvailable: StateFlow<Boolean> get() = meshAvailability.available
+
+    /** Whether this computer supports mesh pairing (`capabilities.meshPairing`), never probed. */
+    private val meshPairingAvailability = keptCapability(MESH_PAIRING_AVAILABLE)
+    val meshPairingAvailable: StateFlow<Boolean> get() = meshPairingAvailability.available
+
     /** The provider accounts' sign-ins (Settings › Inference), made when a page first asks. */
     val providerAccounts: ProviderAccounts by lazy { ProviderAccounts(AgentProviderSignIns(client), events, scope) }
 
@@ -1115,6 +1123,8 @@ class AgentSession internal constructor(
         pipelinesAvailability.noteHealth(info.pipelines)
         featuresAvailability.noteHealth(info.features)
         providerSignInAvailability.noteHealth(info.providerSignIn)
+        meshAvailability.noteHealth(info.mesh)
+        meshPairingAvailability.noteHealth(info.meshPairing)
         avatarHash = info.thumbhash?.takeIf { it != known?.thumbhash || known.avatarFile == null }
         if (known != null) {
             val hasNode = bootstrap.config?.get("node") is JsonObject
@@ -1475,6 +1485,10 @@ class AgentSession internal constructor(
         const val FEATURES_AVAILABLE = "features-available"
         /** Where the connection keeps whether its accounts sign in here. */
         const val PROVIDER_SIGN_IN_AVAILABLE = "provider-sign-in-available"
+        /** Where the connection keeps whether it serves the mesh device map. */
+        const val MESH_AVAILABLE = "mesh-available"
+        /** Where the connection keeps whether it supports mesh pairing. */
+        const val MESH_PAIRING_AVAILABLE = "mesh-pairing-available"
 
         /** Surface events that come together read the snapshot once. */
         const val SNAPSHOT_COALESCE = 300L

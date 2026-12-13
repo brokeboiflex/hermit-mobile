@@ -99,9 +99,16 @@ internal class AgentEndpointTransport(
         old?.close()
     }
 
-    override suspend fun request(method: String, path: String, credential: String, body: ByteArray?, headers: Map<String, String>, category: RequestCategory): TransportResponse {
+    override suspend fun request(method: String, path: String, credential: String, body: ByteArray?, headers: Map<String, String>, category: RequestCategory): TransportResponse =
+        request(method, path, credential, body, headers, category, timeoutMillis = null)
+
+    override suspend fun request(method: String, path: String, credential: String, body: ByteArray?, headers: Map<String, String>, category: RequestCategory, timeoutMillis: Long?): TransportResponse {
         val (base, snapshot) = current()
-        val response = base.request(method, path, credential, body, headers, category)
+        val response = if (timeoutMillis != null) {
+            base.request(method, path, credential, body, headers, category, timeoutMillis = timeoutMillis)
+        } else {
+            base.request(method, path, credential, body, headers, category)
+        }
         // A team server (OAuth) is reached at the address it was signed in to, whatever its config says.
         if (method == "GET" && path in setOf("/v0/config", "/v0/bootstrap/desktop") && response.status == 200 && snapshot.credentials.oauth == null && credential == snapshot.credentials.deviceToken) {
             val advertisement = AgentEndpointAdvertisement.decode(response.body, configOptional = path == "/v0/bootstrap/desktop")

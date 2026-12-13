@@ -47,6 +47,10 @@ data class AgentConnection(
     /** Last health response's daemon version, shown separately from this phone's build. */
     val daemonVersion: String? = null,
     val protocol: Int? = null,
+    /** The computer's mesh node ID once known (from `GET /v0/mesh/nodes` self row). */
+    val nodeId: String? = null,
+    /** The computer's platform (`darwin`, `linux`, `win32`) once known. */
+    val platform: String? = null,
 ) {
     /**
      * A team server's session ended (not just a name owed): the phone shows

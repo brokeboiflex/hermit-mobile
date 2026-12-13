@@ -580,7 +580,24 @@ class AppGraph(
     /** Starts connecting the agent behind a `happy://direct?` code, replacing any unfinished pairing. */
     fun startAgentPairing(code: String, start: PairingStart) {
         agentPairingState.value?.close()
-        agentPairingState.value = PairingFlow(scope, agentConnections, deviceName, start).also { it.start(code) }
+        agentPairingState.value = PairingFlow(
+            scope = scope,
+            accounts = agentConnections,
+            deviceName = deviceName,
+            start = start,
+            onPaired = { deviceChanges.afterPairing() },
+            onLinkWithOthers = { added, others ->
+                // Learn the new computer's nodeId and send phone reports before queuing pair links.
+                deviceChanges.sendPhoneReports()
+                val paired = deviceChangesHost.pairedComputers()
+                val newNodeId = paired.firstOrNull { it.connectionId == added.id }?.nodeId
+                val otherIds = others.mapNotNull { o -> paired.firstOrNull { it.connectionId == o.id }?.nodeId }
+                if (!newNodeId.isNullOrEmpty() && otherIds.isNotEmpty()) {
+                    deviceChanges.linkWithOtherComputers(newNodeId, otherIds)
+                }
+                newNodeId
+            },
+        ).also { it.start(code) }
     }
 
     /** The pairing screen left. */
@@ -762,6 +779,105 @@ class AppGraph(
     private val userEnvironment = com.slopus.happy.agent.UserEnvironmentRuntime(
         appContext, openAgentId, isForeground, { agentSessions.session(it)?.client }, installationId, scope,
     ).also { it.start() }
+
+    /** Stable per-installation phone ID kept in Keystore for the Device Map (`PUT /v0/mesh/phone`). */
+    val phoneIdentity = com.slopus.happy.agent.PhoneIdentity(
+        ExpoSecureStore(
+            prefs = context.getSharedPreferences(com.slopus.happy.agent.PhoneIdentity.PREFS_NAME, Context.MODE_PRIVATE),
+            keys = secureStoreKeys,
+            keychainService = com.slopus.happy.agent.PhoneIdentity.KEYCHAIN_SERVICE,
+        ),
+    )
+
+    /** Cached `/v0/mesh/nodes` reports per connection and durable first-seen tile order. */
+    val meshReports = com.slopus.happy.agent.MeshReportsStore(
+        orderFile = File(appContext.noBackupFilesDir, "device-map-order.json"),
+    )
+
+    /** Host bridge for [deviceChanges] and [com.slopus.happy.agent.DeviceMapMonitor]. */
+    val deviceChangesHost: com.slopus.happy.agent.DeviceChangesHost = object : com.slopus.happy.agent.DeviceChangesHost {
+        override suspend fun thisPhone(): com.slopus.happy.agent.ThisPhoneInfo =
+            com.slopus.happy.agent.ThisPhoneInfo(
+                phoneId = phoneIdentity.phoneId(),
+                name = com.slopus.happy.agent.PhoneIdentity.sanitizedName(deviceName),
+                platform = "android",
+            )
+
+        override suspend fun pairedComputers(): List<com.slopus.happy.agent.PairedComputerInfo> =
+            agentConnections.accounts.value
+                .filter { !it.revoked && it.server == null }
+                .mapNotNull { conn ->
+                    val creds = agentConnections.credentials(conn.id) ?: return@mapNotNull null
+                    val session = agentSessions.session(conn.id)
+                    com.slopus.happy.agent.PairedComputerInfo(
+                        connectionId = conn.id,
+                        deviceId = creds.deviceId,
+                        nodeId = conn.nodeId,
+                        name = conn.name,
+                        platform = conn.platform,
+                        connected = session?.status?.value == com.slopus.happy.agent.AgentLinkStatus.Connected,
+                        addedAt = conn.addedAt,
+                        canLink = session?.meshPairingAvailable?.value ?: true,
+                    )
+                }
+
+        override suspend fun client(connectionId: String): com.slopus.happy.agent.AgentClient? =
+            agentSessions.session(connectionId)?.client
+
+        override suspend fun markRemovedLocally(connectionId: String) {
+            meshReports.remove(connectionId)
+            com.slopus.happy.ui.connection.removeAgentConnection(this@AppGraph, connectionId)
+        }
+
+        override suspend fun updateKnownIdentity(connectionId: String, nodeId: String, platform: String?) {
+            agentConnections.update(connectionId) { current ->
+                if (current.nodeId == nodeId && (platform == null || current.platform == platform)) current
+                else current.copy(nodeId = nodeId, platform = platform ?: current.platform)
+            }
+        }
+
+        override suspend fun onReportReceived(connectionId: String, report: com.slopus.happy.agent.MeshNodeListResponse) {
+            meshReports.record(connectionId, report)
+        }
+    }
+
+    /** Carries out computer pair changes, manages the durable outbox, and reports this phone. */
+    val deviceChanges = com.slopus.happy.agent.DeviceChanges(
+        host = deviceChangesHost,
+        storageFile = File(appContext.noBackupFilesDir, "device-changes-outbox.json"),
+    )
+
+    private val pendingOpenDevicesState = MutableStateFlow<Pair<String, String?>?>(null)
+
+    /** One-shot request to open Settings › Devices (with optional highlighted nodeId) after pairing. */
+    val pendingOpenDevices: StateFlow<Pair<String, String?>?> = pendingOpenDevicesState.asStateFlow()
+
+    fun requestOpenDevices(connectionId: String, highlightNodeId: String? = null) {
+        pendingOpenDevicesState.value = connectionId to highlightNodeId
+    }
+
+    fun consumeOpenDevices(): Pair<String, String?>? {
+        val current = pendingOpenDevicesState.value ?: return null
+        pendingOpenDevicesState.value = null
+        return current
+    }
+
+    init {
+        scope.launch {
+            var wasForeground = false
+            foreground.collect { front ->
+                if (front && !wasForeground) {
+                    deviceChanges.launchForeground(scope)
+                }
+                wasForeground = front
+            }
+        }
+        scope.launch {
+            agentConnections.accounts.collect {
+                if (foreground.value) deviceChanges.launchConnectionChanged(scope)
+            }
+        }
+    }
 
     init {
         analyticsTarget?.let(::startAnalytics)

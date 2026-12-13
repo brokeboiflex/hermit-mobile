@@ -1,6 +1,8 @@
 package com.slopus.happy.ui.connection
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +42,10 @@ object PairingTags {
     const val MATCH = "agentPairing.match"
     const val MISMATCH = "agentPairing.mismatch"
     const val DONE = "agentPairing.done"
+    const val ASK_LINK = "agentPairing.askLink"
+    const val LINK_PHONE_ONLY = "agentPairing.linkPhoneOnly"
+    const val LINK_ALL_COMPUTERS = "agentPairing.linkAllComputers"
+    const val LINK_TRUST_NOTE = "agentPairing.linkTrustNote"
 }
 
 /**
@@ -57,6 +63,8 @@ fun PairingScreen(
     onReject: () -> Unit,
     onBack: () -> Unit,
     onDone: () -> Unit,
+    onLinkPhoneOnly: () -> Unit = onDone,
+    onLinkAllComputers: () -> Unit = {},
 ) {
     val colors = HappyTheme.colors
     val title = happyTextStyle(fontSize = 20, lineHeight = 28, weight = FontWeight.SemiBold)
@@ -128,6 +136,44 @@ fun PairingScreen(
                     Emoji(state.emoji)
                     Spinner()
                     Line(stringResource(R.string.pairing_confirming, state.agentName), body)
+                }
+                is PairingState.AskLink -> {
+                    val otherNames = joinDeviceNames(state.otherComputers.map { it.name }, currentLocale())
+                    Column(
+                        modifier = Modifier.fillMaxWidth().testTag(PairingTags.ASK_LINK),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Line(stringResource(R.string.devices_link_question_title, state.account.name), title)
+                        Spacer(Modifier.height(4.dp))
+                        RoundButton(
+                            stringResource(R.string.devices_link_phone_only),
+                            onLinkPhoneOnly,
+                            Modifier.testTag(PairingTags.LINK_PHONE_ONLY),
+                            enabled = !state.linking,
+                        )
+                        Line(stringResource(R.string.devices_link_phone_only_body), note, secondary = true)
+                        Spacer(Modifier.height(4.dp))
+                        RoundButton(
+                            stringResource(R.string.devices_link_phone_and_computers),
+                            onLinkAllComputers,
+                            Modifier
+                                .testTag(PairingTags.LINK_ALL_COMPUTERS)
+                                .border(1.dp, colors.textSecondary.copy(alpha = 0.35f), RoundedCornerShape(24.dp)),
+                            display = RoundButtonDisplay.Inverted,
+                            loading = state.linking,
+                            enabled = !state.linking,
+                        )
+                        Line(stringResource(R.string.devices_link_phone_and_computers_body, otherNames), note, secondary = true)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.devices_full_trust_note),
+                            style = note,
+                            color = colors.textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().testTag(PairingTags.LINK_TRUST_NOTE),
+                        )
+                    }
                 }
                 is PairingState.Paired -> {
                     Line(stringResource(R.string.pairing_paired, state.account.name), title)

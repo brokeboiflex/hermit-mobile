@@ -80,15 +80,37 @@ private fun Pairing(graph: AppGraph, nav: NavHostController) {
     val flow by graph.agentPairing.collectAsStateWithLifecycle()
     LaunchedEffect(flow) { flow?.let { holder.flow = it } }
     val state = key(flow) { flow?.state?.collectAsStateWithLifecycle()?.value }
+    LaunchedEffect(state) {
+        val paired = state as? PairingState.Paired ?: return@LaunchedEffect
+        if (paired.openDevices) {
+            graph.requestOpenDevices(paired.account.id, paired.highlightNodeId)
+            graph.open(paired.account.id)
+        }
+    }
     PairingScreen(
         state = state,
         onConfirm = { flow?.confirm() },
         onReject = { flow?.reject() },
-        onBack = { nav.popBackStack() },
+        onBack = {
+            // Dismissing the post-pairing question means Phone only (pairing already succeeded).
+            val ask = state as? PairingState.AskLink
+            if (ask != null) {
+                flow?.choosePhoneOnly()
+                graph.open(ask.account.id)
+            } else {
+                nav.popBackStack()
+            }
+        },
         onDone = {
             // A new connection opens, as on iOS; a failed pairing just leaves.
             (state as? PairingState.Paired)?.let { graph.open(it.account.id) } ?: nav.popBackStack()
         },
+        onLinkPhoneOnly = {
+            val ask = state as? PairingState.AskLink
+            flow?.choosePhoneOnly()
+            if (ask != null) graph.open(ask.account.id)
+        },
+        onLinkAllComputers = { flow?.chooseLinkAll() },
     )
 }
 

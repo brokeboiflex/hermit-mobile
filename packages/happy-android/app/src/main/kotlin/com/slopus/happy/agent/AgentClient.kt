@@ -107,13 +107,18 @@ class AgentClient private constructor(
         headers: Map<String, String> = emptyMap(),
         category: RequestCategory = RequestCategory.Query,
         onAsked: () -> Unit = {},
+        timeoutMillis: Long? = null,
     ): TransportResponse {
         val link = link()
         val bytes = body?.let { json.encodeToString(JsonElement.serializer(), it).toByteArray(Charsets.UTF_8) }
         return check(link, authorized(link) { token ->
             observeAsk?.invoke(method, path)
             onAsked()
-            link.transport.request(method, path, token, bytes, headers, category)
+            if (timeoutMillis != null) {
+                link.transport.request(method, path, token, bytes, headers, category, timeoutMillis = timeoutMillis)
+            } else {
+                link.transport.request(method, path, token, bytes, headers, category)
+            }
         }, method)
     }
 
@@ -176,8 +181,9 @@ class AgentClient private constructor(
         path: String,
         body: JsonElement? = null,
         headers: Map<String, String> = emptyMap(),
+        timeoutMillis: Long? = null,
     ): T {
-        val response = send(method, path, body, headers)
+        val response = send(method, path, body, headers, timeoutMillis = timeoutMillis)
         return try {
             json.decodeFromString(deserializer, response.text)
         } catch (e: Exception) {
@@ -260,6 +266,8 @@ class AgentClient private constructor(
         val capabilities = health["capabilities"] as? JsonObject
         webSocketTunnels = capabilities?.get("webSocketTunnels") == JsonPrimitive(true)
         search = capabilities?.get("search") == JsonPrimitive(true)
+        mesh = capabilities?.get("mesh") == JsonPrimitive(true)
+        meshPairing = capabilities?.get("meshPairing") == JsonPrimitive(true)
     }
     private val blocked = MutableStateFlow(false)
 
@@ -277,10 +285,20 @@ class AgentClient private constructor(
     @Volatile var search: Boolean = false
         private set
 
+    /** Health's `capabilities.mesh`, false until health is read. */
+    @Volatile var mesh: Boolean = false
+        private set
+
+    /** Health's `capabilities.meshPairing`, false until health is read. */
+    @Volatile var meshPairing: Boolean = false
+        private set
+
     /** What health said, kept so a tunnel needn't ask again. */
     fun noteHealth(info: AgentInfo) {
         webSocketTunnels = info.webSocketTunnels
         search = info.search
+        mesh = info.mesh
+        meshPairing = info.meshPairing
     }
 
     internal fun blockTunnels() {
@@ -361,4 +379,5 @@ suspend inline fun <reified T> AgentClient.decode(
     path: String,
     body: JsonElement? = null,
     headers: Map<String, String> = emptyMap(),
-): T = decode(serializer<T>(), method, path, body, headers)
+    timeoutMillis: Long? = null,
+): T = decode(serializer<T>(), method, path, body, headers, timeoutMillis)

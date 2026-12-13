@@ -114,7 +114,7 @@ data class AgentSettingsRow(val id: String, val title: String, val icon: Ionicon
  * connection away. The titles are the page's own (`AgentSettingsIndexTest`).
  */
 @Composable
-fun agentSettingsIndex(projectsAvailable: Boolean = true, notificationsAvailable: Boolean = false, providerAccountsAvailable: Boolean = false, cloud: Boolean = false): List<AgentSettingsRow> {
+fun agentSettingsIndex(projectsAvailable: Boolean = true, notificationsAvailable: Boolean = false, providerAccountsAvailable: Boolean = false, cloud: Boolean = false, devicesAvailable: Boolean = false): List<AgentSettingsRow> {
     fun row(id: String, title: String, icon: Ionicon, place: AgentSettingsPlace = AgentSettingsPlace.Settings, ask: String? = null) =
         AgentSettingsRow(id, title, icon, place, ask)
     return listOfNotNull(
@@ -122,6 +122,7 @@ fun agentSettingsIndex(projectsAvailable: Boolean = true, notificationsAvailable
         row(AgentPagesTags.HIDE_PROJECTS_ROW, stringResource(R.string.settings_hide_projects), Ionicon.FolderOutline, AgentSettingsPlace.Appearance).takeIf { projectsAvailable },
         row(AgentPagesTags.GROUP_TOOL_CALLS_ROW, stringResource(R.string.agent_settings_group_tool_calls), Ionicon.LayersOutline, AgentSettingsPlace.Appearance),
         row(AgentSettingsTags.PROFILE, stringResource(R.string.settings_account_profile), Ionicon.PersonCircleOutline),
+        row(DevicesTags.ROW, stringResource(R.string.devices_title), Ionicon.DesktopOutline).takeIf { devicesAvailable },
         row(AgentSettingsTags.ASK_NAME, stringResource(R.string.agent_settings_edit_name), Ionicon.CreateOutline, AgentSettingsPlace.Ask, stringResource(R.string.agent_settings_edit_name_prefix)),
         row(AgentSettingsTags.ASK_AVATAR, stringResource(R.string.agent_settings_edit_avatar), Ionicon.ImageOutline, AgentSettingsPlace.Ask, stringResource(R.string.agent_settings_edit_avatar_prefix)),
         row(AgentVoiceTags.ROW, stringResource(R.string.agent_voice_title), Ionicon.MicOutline),
@@ -187,6 +188,8 @@ class AgentSettingsActions(
     val onBack: () -> Unit = {},
     /** The person's own name and picture on this agent. */
     val onProfile: () -> Unit = {},
+    /** Devices & Device Map (when `capabilities.mesh` is advertised); null otherwise. */
+    val onDevices: (() -> Unit)? = null,
     val onAppearance: () -> Unit = {},
     /** Voice: what it is and the free time left. */
     val onVoice: () -> Unit = {},
@@ -302,6 +305,14 @@ fun AgentConnectionSettingsScreen(
                     detail = person.name.takeIf { it.isNotEmpty() },
                     onClick = actions.onProfile,
                 ),
+                actions.onDevices?.let { open ->
+                    SettingsEntry(
+                        id = DevicesTags.ROW,
+                        title = stringResource(R.string.devices_title),
+                        icon = { SettingsTile(Ionicon.DesktopOutline, SettingsTiles.blue) },
+                        onClick = open,
+                    )
+                },
                 agentVoiceEntry(voice, actions.onVoice),
                 actions.onDataStorage?.let { open ->
                     SettingsEntry(
@@ -599,11 +610,13 @@ internal fun AgentConnectionSettings(graph: AppGraph, nav: NavHostController, co
     val policy = cloud && permissions?.let(com.slopus.happy.agent.PolicyDocument::served) == true
     // Happy Cloud keeps its own AI providers; a Happy Agent says it signs accounts in.
     val providerAccounts = !cloud && session?.providerSignInAvailable?.collectAsStateWithLifecycle()?.value == true
+    val devicesAvailable = !cloud && session?.meshAvailable?.collectAsStateWithLifecycle()?.value == true
     val plugins = session?.pluginsAvailable?.collectAsStateWithLifecycle()?.value == true
-    val actions = remember(graph, nav, connectionId, switcher, cloud, askChief, compute, policy, providerAccounts, plugins) {
+    val actions = remember(graph, nav, connectionId, switcher, cloud, askChief, compute, policy, providerAccounts, devicesAvailable, plugins) {
         AgentSettingsActions(
             onBack = { nav.popBackStack() },
             onProfile = { nav.navigate(AgentProfileRoute(connectionId)) },
+            onDevices = if (devicesAvailable) ({ nav.navigate(AgentDevicesRoute(connectionId)) }) else null,
             onAppearance = { nav.navigate(AgentAppearanceRoute(connectionId)) },
             onVoice = { nav.navigate(AgentVoiceRoute(connectionId)) },
             onDataStorage = { nav.navigate(AgentDataStorageRoute(connectionId)) },

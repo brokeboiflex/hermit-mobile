@@ -101,10 +101,14 @@ class HttpsTransport internal constructor(
         }
     }
 
-    override suspend fun request(method: String, path: String, credential: String, body: ByteArray?, headers: Map<String, String>, category: RequestCategory): TransportResponse {
+    override suspend fun request(method: String, path: String, credential: String, body: ByteArray?, headers: Map<String, String>, category: RequestCategory): TransportResponse =
+        request(method, path, credential, body, headers, category, timeoutMillis = null)
+
+    override suspend fun request(method: String, path: String, credential: String, body: ByteArray?, headers: Map<String, String>, category: RequestCategory, timeoutMillis: Long?): TransportResponse {
         val head = TailcatHttp.requestHead(method, path, origin.port, credential, body, headers, origin.authority, gzip = true)
+        val deadline = timeoutMillis ?: if (category == RequestCategory.File) fileTimeoutMillis else requestTimeoutMillis
         try {
-            return withTimeout(if (category == RequestCategory.File) fileTimeoutMillis else requestTimeoutMillis) {
+            return withTimeout(deadline) {
                 val stream = socket(category)
                 try {
                     stream.write(head)

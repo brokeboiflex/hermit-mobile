@@ -102,6 +102,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class AgentProfileRoute(val connectionId: String)
 
 internal fun NavGraphBuilder.agentSettingsPages(graph: AppGraph, nav: NavHostController) {
+    page<AgentDevicesRoute> { entry ->
+        val route = entry.toRoute<AgentDevicesRoute>()
+        AgentDevices(graph, nav, route.connectionId, route.highlightNodeId)
+    }
     page<AgentAppearanceRoute> { entry ->
         val route = entry.toRoute<AgentAppearanceRoute>()
         val id = route.connectionId

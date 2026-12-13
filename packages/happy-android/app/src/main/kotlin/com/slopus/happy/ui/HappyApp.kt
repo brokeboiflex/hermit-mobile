@@ -233,6 +233,17 @@ fun HappyApp(graph: AppGraph, onNavigationReady: (NavHostController) -> Unit = {
                     com.slopus.happy.ui.gates.CloudOnboardingEffect(graph, nav, agent)
                     SessionEndedEffect(graph, nav, agent)
                     com.slopus.happy.ui.pipelines.PipelinesOffEffect(graph, nav, agent)
+                    val openDevicesRequest by graph.pendingOpenDevices.collectAsStateWithLifecycle()
+                    LaunchedEffect(openDevicesRequest, agent) {
+                        val pending = openDevicesRequest ?: return@LaunchedEffect
+                        if (pending.first == agent) {
+                            graph.consumeOpenDevices()
+                            nav.navigate(SettingsRoute()) { launchSingleTop = true }
+                            nav.navigate(com.slopus.happy.ui.connection.AgentDevicesRoute(pending.first, pending.second)) {
+                                launchSingleTop = true
+                            }
+                        }
+                    }
                     val start: Any = if (open == OpenAccount.None) StartRoute else HomeRoute
                     val motion = rememberNavMotion()
                     RetainedNavHost(nav, start, motion, modifier = Modifier.backdrop(nav)) {

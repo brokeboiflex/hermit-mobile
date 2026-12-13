@@ -50,6 +50,21 @@ interface Transport {
     ): TransportResponse
 
     /**
+     * One request with an explicit per-request deadline ([timeoutMillis]),
+     * overriding the transport's default request timeout (e.g. 60 s for
+     * `POST /v0/mesh/pairing/accept`).
+     */
+    suspend fun request(
+        method: String,
+        path: String,
+        credential: String,
+        body: ByteArray? = null,
+        headers: Map<String, String> = emptyMap(),
+        category: RequestCategory = RequestCategory.Query,
+        timeoutMillis: Long?,
+    ): TransportResponse = request(method, path, credential, body, headers, category)
+
+    /**
      * A GET whose answer keeps coming (Server-Sent Events), over the
      * [RequestCategory.Realtime] client: returns once the head is in; the
      * body is read piece by piece from the [TransportStream]. A read that
@@ -212,6 +227,16 @@ class TailcatTransport internal constructor(
         body: ByteArray?,
         headers: Map<String, String>,
         category: RequestCategory,
+    ): TransportResponse = request(method, path, credential, body, headers, category, timeoutMillis = null)
+
+    override suspend fun request(
+        method: String,
+        path: String,
+        credential: String,
+        body: ByteArray?,
+        headers: Map<String, String>,
+        category: RequestCategory,
+        timeoutMillis: Long?,
     ): TransportResponse {
         val head = TailcatHttp.requestHead(method, path, port, credential, body, headers, close = false, gzip = true)
         val progress = kotlinx.coroutines.currentCoroutineContext()[BodyProgress]
@@ -220,13 +245,14 @@ class TailcatTransport internal constructor(
             timing.path = pathName(lease.client.path)
             timing.openFlows = owners.values.sumOf { it.count }
         }
-        val deadline = if (category == RequestCategory.File) fileTimeoutMillis else requestTimeoutMillis
+        val effectiveTimeout = timeoutMillis ?: requestTimeoutMillis
+        val deadline = timeoutMillis ?: if (category == RequestCategory.File) fileTimeoutMillis else requestTimeoutMillis
         // In a dead relay even the flow's opening and the head's write hang.
         val watch = lease.watch()
         return try {
             withTimeout(deadline) {
                 val pool = idle[lease.client] ?: throw AgentConnectionException(AgentConnectionException.Reason.Unavailable)
-                exchangeHttp(pool, method, head, body, requestTimeoutMillis, progress, lease::heard) { open(lease.client) }
+                exchangeHttp(pool, method, head, body, effectiveTimeout, progress, lease::heard) { open(lease.client) }
             }
         } catch (e: AgentConnectionException) {
             throw e

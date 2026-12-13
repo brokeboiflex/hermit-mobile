@@ -29,7 +29,24 @@ sealed interface PairingState {
     /** The phone said they match; waiting for the agent to say so too. */
     data class Confirming(override val agentName: String, val emoji: List<String>) : PairingState
 
-    data class Paired(val account: AgentConnection) : PairingState {
+    /**
+     * Newly paired when the phone already has other direct computers:
+     * asks whether to link with them both ways or keep it Phone only.
+     * Dismissing this screen equals Phone only.
+     */
+    data class AskLink(
+        val account: AgentConnection,
+        val otherComputers: List<AgentConnection>,
+        val linking: Boolean = false,
+    ) : PairingState {
+        override val agentName get() = account.name
+    }
+
+    data class Paired(
+        val account: AgentConnection,
+        val openDevices: Boolean = false,
+        val highlightNodeId: String? = null,
+    ) : PairingState {
         override val agentName get() = account.name
     }
 
@@ -53,6 +70,10 @@ class PairingFlow(
     private val makeTransport: (PairingLink) -> Transport = { agentTransport(it.address, it.port, it.publicUrl) },
     private val now: () -> Long = System::currentTimeMillis,
     private val record: (AnalyticsEvent) -> Unit = Analytics::record,
+    /** Called after a new direct computer is saved (e.g. to send `PUT /v0/mesh/phone`). */
+    private val onPaired: (suspend (AgentConnection) -> Unit)? = null,
+    /** Called when the user picks "Phone and my other computers"; returns the new computer's `nodeId` if known. */
+    private val onLinkWithOthers: (suspend (AgentConnection, List<AgentConnection>) -> String?)? = null,
 ) {
     private val mutableState = MutableStateFlow<PairingState?>(null)
     val state: StateFlow<PairingState?> = mutableState.asStateFlow()
@@ -92,7 +113,37 @@ class PairingFlow(
         run(compare.agentName) {
             val credentials = service.confirm()
             transport?.close()
-            mutableState.value = PairingState.Paired(accounts.add(credentials, link.name))
+            val added = accounts.add(credentials, link.name)
+            if (onPaired != null) {
+                scope.launch { runCatching { onPaired.invoke(added) } }
+            }
+            val others = accounts.accounts.value.filter { it.id != added.id && !it.revoked && it.server == null }
+            mutableState.value = if (others.isNotEmpty() && onLinkWithOthers != null) {
+                PairingState.AskLink(added, others)
+            } else {
+                PairingState.Paired(added)
+            }
+        }
+    }
+
+    /** Answers "Phone only" to the post-pairing question (the default). */
+    fun choosePhoneOnly() {
+        val ask = mutableState.value as? PairingState.AskLink ?: return
+        mutableState.value = PairingState.Paired(ask.account)
+    }
+
+    /** Answers "Phone and my other computers": links both ways and opens the Devices map. */
+    fun chooseLinkAll() {
+        val ask = mutableState.value as? PairingState.AskLink ?: return
+        if (ask.linking) return
+        mutableState.value = ask.copy(linking = true)
+        scope.launch {
+            val highlightNodeId = runCatching { onLinkWithOthers?.invoke(ask.account, ask.otherComputers) }.getOrNull()
+            mutableState.value = PairingState.Paired(
+                account = ask.account,
+                openDevices = true,
+                highlightNodeId = highlightNodeId,
+            )
         }
     }
 
@@ -104,9 +155,10 @@ class PairingFlow(
         mutableState.value = PairingState.Failed(name, AgentConnectionException.Reason.Rejected.message, AgentConnectionException.Reason.Rejected)
     }
 
-    /** The screen went away. An unfinished pairing is rejected. */
+    /** The screen went away. An unfinished pairing is rejected; dismissing AskLink keeps Phone only. */
     fun close() {
-        if (mutableState.value !is PairingState.Paired) stop()
+        val current = mutableState.value
+        if (current !is PairingState.Paired && current !is PairingState.AskLink) stop()
         report()
     }
 
@@ -117,7 +169,7 @@ class PairingFlow(
         val method = PairingMethod.Direct
         record(
             when {
-                state is PairingState.Paired -> AnalyticsEvent.MobilePairingCompleted(method, AnalyticsReasons.start(start))
+                state is PairingState.Paired || state is PairingState.AskLink -> AnalyticsEvent.MobilePairingCompleted(method, AnalyticsReasons.start(start))
                 mismatch -> AnalyticsEvent.MobilePairingFailed(method, AnalyticsReasons.start(start), PairingError.EmojiMismatch)
                 state is PairingState.Failed -> AnalyticsEvent.MobilePairingFailed(
                     method,

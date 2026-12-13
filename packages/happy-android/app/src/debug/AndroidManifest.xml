@@ -40,6 +40,11 @@
             android:name=".ui.connection.ProviderAccountsFixturesActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Settings › Devices (Device Map states, sheets, post-pairing question, and live throwaway agents) (ui/connection/DevicesFixturesActivity). -->
+        <activity
+            android:name=".ui.connection.DevicesFixturesActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Settings › Compute over a live plain-HTTP test API, token in the intent (ui/connection/ComputeLiveActivity). -->
         <activity
             android:name=".ui.connection.ComputeLiveActivity"

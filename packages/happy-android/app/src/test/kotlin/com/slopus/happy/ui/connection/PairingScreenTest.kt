@@ -69,4 +69,33 @@ class PairingScreenTest {
         assertEquals(2, done)
         assertEquals(0, back)
     }
+
+    @Test
+    fun askLinkShowsExactCopyAndBothChoices() {
+        var phoneOnly = 0
+        var linkAll = 0
+        val added = AgentConnection(id = "c2", name = "Mac mini", addedAt = 2)
+        val existing = AgentConnection(id = "c1", name = "MacBook Pro", addedAt = 1)
+        rule.setHappyContent {
+            PairingScreen(
+                state = PairingState.AskLink(added, listOf(existing)),
+                onConfirm = {},
+                onReject = {},
+                onBack = {},
+                onDone = {},
+                onLinkPhoneOnly = { phoneOnly++ },
+                onLinkAllComputers = { linkAll++ },
+            )
+        }
+        rule.node(PairingTags.ASK_LINK).assertExists()
+        rule.onNodeWithText("Link \"Mac mini\" with your other computers?").assertExists()
+        rule.onNodeWithText("Phone only").assertExists()
+        rule.onNodeWithText("Phone and my other computers").assertExists()
+        rule.onNodeWithText("MacBook Pro", substring = true).assertExists()
+        rule.node(PairingTags.LINK_TRUST_NOTE).assertExists()
+        rule.node(PairingTags.LINK_PHONE_ONLY).performClick()
+        rule.node(PairingTags.LINK_ALL_COMPUTERS).performClick()
+        assertEquals(1, phoneOnly)
+        assertEquals(1, linkAll)
+    }
 }
