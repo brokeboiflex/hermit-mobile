@@ -140,6 +140,10 @@ public final class SignedInTransport: SelfMeteringTransport {
         try await signed { try await base.request(method: method, path: path, credential: $0, body: body, headers: headers, category: category) }
     }
 
+    public func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration?) async throws -> HTTP1Response {
+        try await signed { try await base.request(method: method, path: path, credential: $0, body: body, headers: headers, category: category, timeout: timeout) }
+    }
+
     public func upload(path: String, credential: String, body: Data) async throws -> HTTP1Response {
         try await signed { try await base.upload(path: path, credential: $0, body: body) }
     }

@@ -165,4 +165,94 @@ final class MeshTests: XCTestCase {
         XCTAssertEqual(DeviceKind(platform: "linux"), .linux)
         XCTAssertEqual(DeviceKind(platform: "freebsd"), .other)
     }
+
+    func testLinksBlockAndPeerMetadataDecodeFieldForField() throws {
+        let json = #"""
+        {
+            "version": "01991f3a-6d2f-7000-8000-3a0b2c4d5e6f",
+            "nodes": [
+                {
+                    "nodeId": "mac", "self": true, "online": true, "since": 1755400000000, "recordedAt": 1755400000500, "wakeable": true,
+                    "source": "pairing", "removable": true, "peerControlsThis": true,
+                    "record": {
+                        "name": "Studio", "platform": "darwin", "arch": "arm64", "hostname": "studio.local", "version": "2026.12.0",
+                        "cpu": { "model": "Apple M4", "cores": 10 }, "memoryBytes": 34359738368,
+                        "gpus": [], "services": {}, "interfaces": [], "tailscale": [],
+                        "links": {
+                            "peers": [
+                                { "nodeId": "pc", "name": "Gaming PC", "platform": "win32", "peerControlsThis": false }
+                            ],
+                            "phones": [
+                                {
+                                    "deviceId": "dev-1", "phoneId": "p_abc", "name": "Alex's iPhone", "platform": "ios",
+                                    "computers": [{ "nodeId": "mac", "deviceId": "dev-1", "name": "Studio", "platform": "darwin" }]
+                                },
+                                {
+                                    "deviceId": "dev-2", "phoneId": null, "name": "Old Phone", "platform": "android",
+                                    "computers": []
+                                }
+                            ],
+                            "pending": [
+                                { "a": "mac", "b": "pc", "want": "aControlsB", "waitingFor": ["pc"] }
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+        """#
+        let list = try registry(json)
+        let node = try XCTUnwrap(list.nodes.first)
+        XCTAssertEqual(node.source, "pairing")
+        XCTAssertEqual(node.removable, true)
+        XCTAssertEqual(node.peerControlsThis, true)
+        let links = try XCTUnwrap(node.record?.links)
+        XCTAssertEqual(links.peers, [MeshLinksPeer(nodeId: "pc", name: "Gaming PC", platform: "win32", peerControlsThis: false)])
+        XCTAssertEqual(links.phones.count, 2)
+        XCTAssertEqual(links.phones[0].phoneId, "p_abc")
+        XCTAssertNil(links.phones[1].phoneId)
+        XCTAssertEqual(links.pending, [MeshLinksPending(a: "mac", b: "pc", want: .aControlsB, waitingFor: ["pc"])])
+
+        // `phoneId` is nullable-but-required on `MeshLinksPhone`.
+        let missingPhoneId = json.replacingOccurrences(of: #""phoneId": null, "#, with: "")
+        XCTAssertThrowsError(try registry(missingPhoneId))
+    }
+
+    func testInvitationAcceptRemoveLinksAndPhoneWireTypes() throws {
+        let create = try JSONDecoder().decode(MeshInvitationCreateResponse.self, from: Data(#"""
+        {
+            "invitation": {
+                "invitationId": "inv-1", "nodeId": "studio", "name": "Studio",
+                "createdAt": 1000, "expiresAt": 601000, "addresses": ["127.0.0.1:4100"], "loopbackOnly": true
+            },
+            "code": "hermit-secret-code-123"
+        }
+        """#.utf8))
+        XCTAssertEqual(create.invitation.invitationId, "inv-1")
+        XCTAssertTrue(create.invitation.loopbackOnly)
+        XCTAssertEqual(create.code, "hermit-secret-code-123")
+        // Security invariant: code must never appear in description / debugDescription.
+        XCTAssertFalse("\(create)".contains("hermit-secret-code-123"))
+        XCTAssertFalse(String(reflecting: create).contains("hermit-secret-code-123"))
+        let acceptReq = MeshPairingAcceptRequest(code: "hermit-secret-code-123")
+        XCTAssertFalse("\(acceptReq)".contains("hermit-secret-code-123"))
+
+        let cancel = try JSONDecoder().decode(MeshInvitationCancelResponse.self, from: Data(#"{"invitationId":"inv-1","cancelled":true}"#.utf8))
+        XCTAssertTrue(cancel.cancelled)
+        XCTAssertThrowsError(try JSONDecoder().decode(MeshInvitationCancelResponse.self, from: Data(#"{"invitationId":"inv-1","cancelled":false}"#.utf8)))
+
+        let removed = try JSONDecoder().decode(MeshNodeRemoveResponse.self, from: Data(#"{"nodeId":"pc","removed":true,"peerForgot":true,"peerOutcome":"forgot","message":"Removed."}"#.utf8))
+        XCTAssertTrue(removed.removed)
+        XCTAssertThrowsError(try JSONDecoder().decode(MeshNodeRemoveResponse.self, from: Data(#"{"nodeId":"pc","removed":false,"peerForgot":false,"peerOutcome":"err","message":"No."}"#.utf8)))
+
+        let linksResp = try JSONDecoder().decode(MeshLinksUpdateResponse.self, from: Data(#"{"a":"done","b":"pending","failed":null}"#.utf8))
+        XCTAssertEqual(linksResp.a, .done)
+        XCTAssertEqual(linksResp.b, .pending)
+        XCTAssertNil(linksResp.failed)
+        // `failed` is required-nullable.
+        XCTAssertThrowsError(try JSONDecoder().decode(MeshLinksUpdateResponse.self, from: Data(#"{"a":"done","b":"done"}"#.utf8)))
+
+        let phoneResp = try JSONDecoder().decode(MeshPhoneReportResponse.self, from: Data(#"{"deviceId":"d_1","phoneId":"p_1","name":"iPhone","platform":"ios","computers":[]}"#.utf8))
+        XCTAssertEqual(phoneResp.phoneId, "p_1")
+    }
 }

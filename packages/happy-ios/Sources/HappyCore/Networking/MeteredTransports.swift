@@ -270,6 +270,12 @@ public struct MeteredAgentTransport: AgentTransport {
         }
     }
 
+    public func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration?) async throws -> HTTP1Response {
+        try await metered(Self.channel(path: path, category: category), method: method, path: path, headers: headers, body: body) {
+            try await base.request(method: method, path: path, credential: credential, body: body, headers: headers, category: category, timeout: timeout)
+        }
+    }
+
     public func upload(path: String, credential: String, body: Data) async throws -> HTTP1Response {
         try await metered(.media, method: "PUT", path: path, headers: [:], body: body) {
             try await base.upload(path: path, credential: credential, body: body)

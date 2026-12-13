@@ -132,7 +132,16 @@ final class AgentPairingViewController: UIViewController {
             // identity immediately, and the home observes subsequent refreshes.
             expiry?.cancel()
             screen.primary.title = "Loading computer…"
-            try await context.account.addAgentConnection(credentials, name: link.name)
+            let window = view.window ?? navigationController?.viewIfLoaded?.window
+            let added = try await context.account.addAgentConnection(credentials, name: link.name)
+            let others = context.account.agentConnections.otherPairedComputers(excluding: added.id, nodeId: added.nodeId)
+            if !others.isEmpty {
+                NotificationCenter.default.post(
+                    name: AppCoordinator.postPairingLinkPromptRequested,
+                    object: window,
+                    userInfo: ["added": added, "others": others]
+                )
+            }
             finished = true
             report { Analytics.shared.directPairingCompleted(start: $0) }
         } catch {

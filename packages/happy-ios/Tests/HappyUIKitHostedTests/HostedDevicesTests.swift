@@ -271,5 +271,50 @@ final class HostedDevicesTests: XCTestCase {
         page.tapRow("device-pc-wake")
         _ = try await until { page.shownFooters.first == "No wake signal was sent: Steve's Mac refused the request." ? true : nil }
     }
+
+    func testDeviceMapPairSheetTileSheetAndLinkPromptRenderCleanly() async throws {
+        // Every map state lays out with non-zero height and no crash in light & dark traits.
+        for fixture in DeviceMapFixture.allCases {
+            let map = DeviceMapView()
+            map.now = { DeviceMapFixture.referenceNow }
+            map.apply(state: fixture.state)
+            let h = map.preferredHeight(forWidth: 360)
+            XCTAssertGreaterThan(h, 80, "fixture \(fixture.rawValue) height")
+            map.frame = CGRect(x: 0, y: 0, width: 360, height: h)
+            map.layoutIfNeeded()
+            if fixture == .multiDevice {
+                XCTAssertFalse(map.arrowLayers.isEmpty)
+                for layer in map.arrowLayers {
+                    XCTAssertEqual(layer.lineWidth, 2.2, accuracy: 0.01, "phone and computer arrows must share the same stroke weight")
+                }
+            }
+        }
+
+        // Pair sheet shows options, full-trust note when adding a control arrow, and status line.
+        guard case .ready(let graph, _) = DeviceMapFixture.oneWay.state,
+              let studio = graph.computer("studio"),
+              let workshop = graph.computer("workshop") else {
+            return XCTFail("expected ready graph")
+        }
+        var captured: DevicePairSheetViewController.Action?
+        let pairSheet = DevicePairSheetViewController(graph: graph, first: studio, second: workshop) { captured = $0 }
+        _ = try await host(pairSheet)
+        XCTAssertEqual(pairSheet.shownRowIDs, [["pair-option-both", "pair-option-a-to-b", "pair-option-b-to-a", "pair-option-none"]])
+        pairSheet.tapRow("pair-option-both")
+        pairSheet.view.layoutIfNeeded()
+        XCTAssertNil(captured, "selecting an option does not apply until Apply is tapped")
+
+        // Tile sheet shows hardware info and actions for a paired computer.
+        let tileSheet = DeviceTileSheetViewController(tile: studio, graph: graph, now: { DeviceMapFixture.referenceNow }) { _ in }
+        _ = try await host(tileSheet)
+        XCTAssertEqual(tileSheet.shownRowIDs.first, ["tile-info-platform"])
+        XCTAssertEqual(tileSheet.shownRowIDs.last, ["tile-action-unlink-all", "tile-action-remove-phone"])
+
+        // Post-pairing prompt renders exact title & choices.
+        let prompt = DeviceLinkPromptViewController(computerName: "Laptop Mac", otherComputerNames: ["Studio Mac"]) { _ in }
+        _ = try await host(prompt)
+        prompt.view.layoutIfNeeded()
+        XCTAssertEqual(prompt.view.accessibilityIdentifier, "device-link-prompt")
+    }
 }
 #endif

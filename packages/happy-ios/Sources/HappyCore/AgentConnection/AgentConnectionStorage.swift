@@ -30,6 +30,12 @@ public struct AgentConnection: Codable, Equatable, Sendable, Identifiable {
     /// link (`happy://<instanceId>/…`) must name to open here. Older
     /// daemons have none.
     public var instanceId: String? = nil
+    /// The computer's peer-messaging `nodeId`, once read from `/v0/mesh/nodes`.
+    public var nodeId: String? = nil
+    /// The computer's runtime platform (`darwin`, `win32`, `linux`, ...), once read.
+    public var platform: String? = nil
+    /// Whether `/v0/health` advertised `capabilities.meshPairing == true`.
+    public var canLink: Bool? = nil
 
     public init(id: String, name: String, addedAt: Date = Date()) {
         self.id = id; self.name = name; self.addedAt = addedAt

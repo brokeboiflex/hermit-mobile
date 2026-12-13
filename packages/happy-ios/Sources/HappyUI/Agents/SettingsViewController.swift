@@ -449,7 +449,7 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
             }
         }
         devicesRead = Task { [weak self, client = session.client] in
-            guard (try? await client.servesMesh()) == true, !Task.isCancelled, let self else { return }
+            guard (try? await client.servesDevices()) == true, !Task.isCancelled, let self else { return }
             devicesServed = true
             rebuild()
         }

@@ -70,6 +70,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let kind: UserEnvironment.DeviceKind = UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone
         coordinator.context.account.agentConnections.environment = UserEnvironmentSource(
             deviceId: { (try? installation.read())?.lowercased() }, current: { .current(kind: kind) })
+        coordinator.context.account.agentConnections.phoneName = { UIDevice.current.name }
         coordinator.start()
         // New work's pictures, read now off the main thread, are on screen in its first frame.
         StateSceneView.preload([.magicWand, .robot])

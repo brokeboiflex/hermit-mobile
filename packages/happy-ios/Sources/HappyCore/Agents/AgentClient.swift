@@ -60,7 +60,14 @@ public final class AgentClient: Sendable {
     /// `raw` is sent as is, in place of `json` (an upload's bytes).
     /// `sent` hears the body's bytes as they are written.
     func send(_ method: String, _ path: String, json: JSONValue? = nil, raw: Data? = nil, headers: [String: String] = [:], category: RequestCategory = .query,
-              sent: (@Sendable (Int) -> Void)? = nil) async throws -> HTTP1Response {
+              timeout: Duration? = nil, sent: (@Sendable (Int) -> Void)? = nil) async throws -> HTTP1Response {
+        let response = try await exchange(method, path, json: json, raw: raw, headers: headers, category: category, timeout: timeout, sent: sent)
+        return try Self.checked(response)
+    }
+
+    /// Runs one request and handles `401` / feature-refusal tracking without throwing on other non-2xx statuses.
+    func exchange(_ method: String, _ path: String, json: JSONValue? = nil, raw: Data? = nil, headers: [String: String] = [:], category: RequestCategory = .query,
+                  timeout: Duration? = nil, sent: (@Sendable (Int) -> Void)? = nil) async throws -> HTTP1Response {
         #if DEBUG
         if method != "GET", let slow = Self.slowWrites { try await Task.sleep(for: .seconds(slow)) }
         #endif
@@ -71,18 +78,16 @@ public final class AgentClient: Sendable {
         if let sent, let body, headers.isEmpty {
             // An upload whose progress is heard.
             response = try await transport.send(method: method, path: path, credential: token, body: body, category: category, sent: sent)
-            if response.status == 401 { throw AgentClientError.revoked }
-            featureRefusals.heard(response)
-            return try Self.checked(response)
-        }
-        if let sent, let body {
+        } else if let sent, let body {
             response = try await transport.send(method: method, path: path, credential: token, body: body, headers: headers, category: category, sent: sent)
+        } else if let timeout {
+            response = try await transport.request(method: method, path: path, credential: token, body: body, headers: headers, category: category, timeout: timeout)
         } else {
             response = try await transport.request(method: method, path: path, credential: token, body: body, headers: headers, category: category)
         }
         if response.status == 401 { throw AgentClientError.revoked }
         featureRefusals.heard(response)
-        return try Self.checked(response)
+        return response
     }
 
     static func checked(_ response: HTTP1Response) throws -> HTTP1Response {

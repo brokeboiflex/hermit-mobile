@@ -60,9 +60,13 @@ const PORTS = {
     proxy: Number(process.env.PROOF_PROXY_PORT ?? 28443),
     public: Number(process.env.PROOF_PUBLIC_PORT ?? 24882),
     peer: Number(process.env.PROOF_PEER_PORT ?? 24880),
+    proxyC: Number(process.env.PROOF_PROXY_C_PORT ?? 28444),
+    publicC: Number(process.env.PROOF_PUBLIC_C_PORT ?? 24883),
+    peerC: Number(process.env.PROOF_PEER_C_PORT ?? 24881),
     model: Number(process.env.PROOF_MODEL_PORT ?? 24890),
 };
 const ORIGIN = `https://localhost:${PORTS.proxy}`;
+const ORIGIN_C = `https://localhost:${PORTS.proxyC}`;
 const BUNDLE = 'bot.hermit.app.dev';
 /**
  * What the scripted model answers, after quoting what it was sent:
@@ -89,11 +93,11 @@ const flag = (name) => process.argv.includes(`--${name}`);
 // MARK: The helper servers (this file, run again as `_proxy` and `_model`)
 
 /** TLS on loopback, the whole byte stream piped to the agent's public listener. */
-function serveProxy() {
+function serveProxy(listenPort = PORTS.proxy, targetPort = PORTS.public) {
     const server = tls.createServer(
         { cert: readFileSync(join(WORK, 'ca', 'leaf.pem')), key: readFileSync(join(WORK, 'ca', 'leaf.key')), ALPNProtocols: ['http/1.1'] },
         (client) => {
-            const upstream = net.connect({ host: '127.0.0.1', port: PORTS.public });
+            const upstream = net.connect({ host: '127.0.0.1', port: targetPort });
             const close = () => {
                 client.destroy();
                 upstream.destroy();
@@ -104,7 +108,11 @@ function serveProxy() {
         },
     );
     server.on('tlsClientError', (error) => console.log(`tls client error: ${error.message}`));
-    server.listen(PORTS.proxy, '127.0.0.1', () => console.log(`tls proxy 127.0.0.1:${PORTS.proxy} -> 127.0.0.1:${PORTS.public}`));
+    server.listen(listenPort, '127.0.0.1', () => console.log(`tls proxy 127.0.0.1:${listenPort} -> 127.0.0.1:${targetPort}`));
+}
+
+function serveProxyC() {
+    serveProxy(PORTS.proxyC, PORTS.publicC);
 }
 
 /** The text of the newest user message in a gym request's context. */
@@ -281,7 +289,7 @@ async function up() {
         throw new Error('--agent must be a happy-agent checkout that has been built (pnpm install && pnpm build)');
     }
     if (Buffer.byteLength(join(agentFolder('a'), 'server.sock')) > 100) throw new Error(`${WORK} is too long for a unix socket; set PROOF_WORK to a shorter folder`);
-    for (const folder of ['ca', 'logs', 'pids', 'empty/claude', 'empty/codex', 'empty/grok', 'a/home/Happy/Config', 'b/home/Happy/Config']) {
+    for (const folder of ['ca', 'logs', 'pids', 'empty/claude', 'empty/codex', 'empty/grok', 'a/home/Happy/Config', 'b/home/Happy/Config', 'c/home/Happy/Config']) {
         mkdirSync(join(WORK, folder), { recursive: true });
     }
     writeFileSync(join(WORK, 'agent-path'), agent);
@@ -342,30 +350,56 @@ role = "connect"
 url = "ws://127.0.0.1:${PORTS.peer}"
 token = "${peerToken}"
 `);
+    // Agent "laptop" starts unlinked from studio/workshop so the phone can test
+    // post-pairing linking, changing directions, pending restart recovery, and unlinking.
+    writeFileSync(join(home('c'), 'Happy/Config/happy.toml'), `[defaults]
+permission_mode = "full_access"
+
+[node]
+name = "Laptop Mac"
+
+[api]
+public_url = "${ORIGIN_C}"
+public_port = ${PORTS.publicC}
+
+[providers]
+default_enable = false
+
+[peer_messaging]
+enabled = true
+node_id = "laptop"
+listen = true
+host = "127.0.0.1"
+port = ${PORTS.peerC}
+`);
 
     await down();
     // The lines `serveModel` and `serveProxy` print once they have bound their ports.
     const model = start('model', process.execPath, [SELF, '_model']);
     const proxy = start('proxy', process.execPath, [SELF, '_proxy']);
+    const proxyC = start('proxy-c', process.execPath, [SELF, '_proxy_c']);
     await listening('model', `scripted model 127.0.0.1:${PORTS.model}`, model);
     await listening('proxy', `tls proxy 127.0.0.1:${PORTS.proxy}`, proxy);
+    await listening('proxy-c', `tls proxy 127.0.0.1:${PORTS.proxyC}`, proxyC);
     startAgent('a');
     await ready('a');
     // Only the scripted model's account is on: it is what a message runs on.
     await api('a', 'PATCH', '/v0/config', { providers: { gym: { enabled: true } } });
     startAgent('b');
     await ready('b');
+    startAgent('c');
+    await ready('c');
     for (let waited = 0; ; waited++) {
         const linked = (await api('a', 'GET', '/v0/mesh/nodes')).nodes.find((node) => node.nodeId === 'workshop');
         if (linked?.online && linked.record) break;
         if (waited > 60) throw new Error('the two agents never linked');
         await sleep(500);
     }
-    say(`studio is at ${ORIGIN} with workshop linked; the CA is ${join(ca, 'ca.pem')}`);
+    say(`studio is at ${ORIGIN} with workshop linked; laptop is at ${ORIGIN_C}; the CA is ${join(ca, 'ca.pem')}`);
 }
 
 async function down() {
-    for (const name of ['agent-b', 'agent-a', 'proxy', 'model']) stop(name);
+    for (const name of ['agent-c', 'agent-b', 'agent-a', 'proxy-c', 'proxy', 'model']) stop(name);
     await sleep(500);
     if (flag('clean')) rmSync(WORK, { recursive: true, force: true });
 }
@@ -373,15 +407,15 @@ async function down() {
 // MARK: run
 
 /** The computer's side of a pairing: its code opened on the phone, then its own confirmation. */
-async function pair(udid) {
-    const pairing = (await api('a', 'POST', '/v0/mobile-connector/pairing')).mobileConnector.pairing;
-    if (!pairing?.qr) throw new Error(`no pairing code: ${pairing?.error ?? 'the connector is off'}`);
+async function pair(udid, which = 'a') {
+    const pairing = (await api(which, 'POST', '/v0/mobile-connector/pairing')).mobileConnector.pairing;
+    if (!pairing?.qr) throw new Error(`no pairing code on ${which}: ${pairing?.error ?? 'the connector is off'}`);
     execFileSync('xcrun', ['simctl', 'openurl', udid, pairing.qr]);
     for (let waited = 0; ; waited++) {
-        const now = (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.pairing;
+        const now = (await api(which, 'GET', '/v0/mobile-connector')).mobileConnector.pairing;
         if (now?.id !== pairing.id || !['waiting', 'verifying'].includes(now.status)) throw new Error(`the pairing ended as ${now?.status}`);
         if (now.mobileConfirmed) {
-            say(`the phone confirmed; the computer's emoji are ${now.emoji.join(' ')}`);
+            say(`the phone confirmed (${which}); the computer's emoji are ${now.emoji.join(' ')}`);
             break;
         }
         if (waited > 600) throw new Error('the phone never confirmed the emoji');
@@ -389,8 +423,8 @@ async function pair(udid) {
     }
     // Long enough for the phone's "waiting for the computer" to be seen.
     await sleep(2500);
-    const done = (await api('a', 'POST', '/v0/mobile-connector/pairing/confirm', { pairingId: pairing.id })).mobileConnector;
-    say(`pairing ${done.pairing.status}; paired phones: ${done.devices.map((device) => device.name).join(', ')}`);
+    const done = (await api(which, 'POST', '/v0/mobile-connector/pairing/confirm', { pairingId: pairing.id })).mobileConnector;
+    say(`pairing (${which}) ${done.pairing.status}; paired phones: ${done.devices.map((device) => device.name).join(', ')}`);
 }
 
 async function run() {
@@ -401,6 +435,7 @@ async function run() {
     mkdirSync(shots, { recursive: true });
     await ready('a', 5);
     await ready('b', 5);
+    await ready('c', 5);
     const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
     // Booted without Simulator.app: nothing comes on screen.
     try {
@@ -418,13 +453,18 @@ async function run() {
         } catch {}
         simctl('keychain', udid, 'reset');
         simctl('install', udid, join(dd, 'Build/Products/Debug-iphonesimulator/Hermit.app'));
-        for (const device of (await api('a', 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
-            await api('a', 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
+        for (const which of ['a', 'c']) {
+            for (const device of (await api(which, 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
+                await api(which, 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
+            }
         }
+        // Reset any previous dynamic mesh link between studio and laptop.
+        try { await api('a', 'DELETE', '/v0/mesh/nodes/laptop'); } catch {}
+        try { await api('c', 'DELETE', '/v0/mesh/nodes/studio'); } catch {}
     }
     simctl('keychain', udid, 'add-root-cert', join(WORK, 'ca', 'ca.pem'));
-    // Pairing first: the Devices test then finds its computer already there.
-    for (const test of ['testPairingHomeAndChat', 'testDevices']) await runTest(test, { udid, dd, shots, simctl });
+    const tests = (option('only') ?? 'testPairingHomeAndChat,testDevices,testDeviceLinkingAndMap').split(',');
+    for (const test of tests) await runTest(test, { udid, dd, shots, simctl });
     say(`passed; screens in ${shots}`);
 }
 
@@ -849,8 +889,48 @@ async function runTest(test, { udid, dd, shots, simctl, xctestrun }, suite = 'De
     xcodebuild.stderr.on('data', (chunk) => writeFileSync(log, chunk));
     for await (const line of createInterface({ input: xcodebuild.stdout })) {
         writeFileSync(log, `${line}\n`);
-        if (line.includes('HERMIT_STEP pair')) pair(udid).catch(fail);
-        else if (line.includes('HERMIT_STEP work')) work().catch(fail);
+        if (line.includes('HERMIT_STEP pair-c')) pair(udid, 'c').catch(fail);
+        else if (line.includes('HERMIT_STEP pair')) pair(udid, 'a').catch(fail);
+        else if (line.includes('HERMIT_STEP stop-c')) {
+            stop('agent-c');
+            say('stopped agent c (laptop)');
+        } else if (line.includes('HERMIT_STEP start-c')) {
+            startAgent('c');
+            say('started agent c (laptop)');
+        } else if (line.includes('HERMIT_STEP appearance ')) {
+            const mode = line.split('HERMIT_STEP appearance ')[1].trim();
+            simctl('ui', udid, 'appearance', mode);
+            writeFileSync(join(shots, '.step-answer'), 'ok');
+            say(`simulator appearance -> ${mode}`);
+        } else if (line.includes('HERMIT_STEP check-link ')) {
+            const expected = line.split('HERMIT_STEP check-link ')[1].trim();
+            (async () => {
+                for (let waited = 0; waited < 60; waited++) {
+                    try {
+                        const aNodes = (await api('a', 'GET', '/v0/mesh/nodes')).nodes;
+                        const cNodes = (await api('c', 'GET', '/v0/mesh/nodes')).nodes;
+                        const cOnA = aNodes.find((n) => !n.self && n.nodeId === 'laptop');
+                        const aOnC = cNodes.find((n) => !n.self && n.nodeId === 'studio');
+                        const aLetsC = cOnA ? (cOnA.peerControlsThis ?? true) : false;
+                        const cLetsA = aOnC ? (aOnC.peerControlsThis ?? true) : false;
+                        const actual = !cOnA && !aOnC ? 'none'
+                            : (aLetsC && cLetsA) ? 'both'
+                            : cLetsA ? 'studio-to-laptop'
+                            : aLetsC ? 'laptop-to-studio'
+                            : 'none';
+                        if (actual === expected) {
+                            say(`verified real agents studio/laptop link = ${actual}`);
+                            writeFileSync(join(shots, '.step-answer'), `ok:${actual}`);
+                            return;
+                        }
+                    } catch {}
+                    await sleep(500);
+                }
+                const msg = `link between studio and laptop never became ${expected}`;
+                writeFileSync(join(shots, '.step-answer'), `err:${msg}`);
+                fail(new Error(msg));
+            })();
+        } else if (line.includes('HERMIT_STEP work')) work().catch(fail);
         else if (line.includes('HERMIT_STEP bible-disconnect') || line.includes('HERMIT_STEP bible-reconnect')) {
             const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
             const connect = line.includes('bible-reconnect');
@@ -908,7 +988,7 @@ async function runTest(test, { udid, dd, shots, simctl, xctestrun }, suite = 'De
     if (status !== 0 || failed) throw new Error(`${test} failed (xcodebuild ${status}); see ${join(WORK, 'logs', `${test}.log`)}`);
 }
 
-const commands = { up, down, run, projects, bible, share, _proxy: serveProxy, _model: serveModel };
+const commands = { up, down, run, projects, bible, share, _proxy: serveProxy, _proxy_c: serveProxyC, _model: serveModel };
 const command = commands[process.argv[2]];
 if (!command) {
     console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | bible --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | share --udid <simulator> [--shots <dir>] [--baseline <Hermit.app>] [--keep] [--only <tests>] | down [--clean]');

@@ -25,6 +25,7 @@ public enum NativeAccountFactory {
             accountCredentialStore: KeychainAccountCredentialStore(backend: backend),
             agentConnectionCredentialStore: KeychainAgentConnectionCredentialStore(backend: backend),
             agentConnectionsShared: sharesPairing ? backend : nil,
+            phoneIdBackend: backend,
             rnServerImport: importLegacyServer,
             localSettingsFactory: { UserDefaultsStore(suiteName: suite(LocalSettings.storageSuite(accountID: $0))) },
             appState: appState,

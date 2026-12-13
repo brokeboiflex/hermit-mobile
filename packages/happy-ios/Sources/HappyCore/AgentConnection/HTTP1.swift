@@ -20,6 +20,8 @@ public protocol AgentTransport: Sendable {
     /// `request` as `category`: over that category's client, with its
     /// deadline. A transport with one way to the computer ignores it.
     func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory) async throws -> HTTP1Response
+    /// `request` as `category`, overriding the default deadline when `timeout` is non-nil.
+    func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration?) async throws -> HTTP1Response
     /// A bounded file write with a longer deadline than small API requests: a `.file`.
     func upload(path: String, credential: String, body: Data) async throws -> HTTP1Response
     /// `upload`, or a `request` with `method`, telling `sent` how many of
@@ -71,6 +73,10 @@ extension AgentTransport {
 
     public func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory) async throws -> HTTP1Response {
         try await request(method: method, path: path, credential: credential, body: body, headers: headers)
+    }
+
+    public func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration?) async throws -> HTTP1Response {
+        try await request(method: method, path: path, credential: credential, body: body, headers: headers, category: category)
     }
 
     public func upload(path: String, credential: String, body: Data) async throws -> HTTP1Response {
@@ -312,15 +318,19 @@ public final class AgentHTTPTransport: SelfMeteringTransport {
     }
 
     public func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory) async throws -> HTTP1Response {
-        try await perform(method: method, path: path, credential: credential, body: body, headers: headers, category: category, sent: nil)
+        try await perform(method: method, path: path, credential: credential, body: body, headers: headers, category: category, timeout: nil, sent: nil)
     }
 
-    private func perform(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, sent: (@Sendable (Int) -> Void)?) async throws -> HTTP1Response {
+    public func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration?) async throws -> HTTP1Response {
+        try await perform(method: method, path: path, credential: credential, body: body, headers: headers, category: category, timeout: timeout, sent: nil)
+    }
+
+    private func perform(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration? = nil, sent: (@Sendable (Int) -> Void)?) async throws -> HTTP1Response {
         guard ["GET", "POST", "PATCH", "PUT", "DELETE"].contains(method), Self.safe(path: path, credential: credential, headers: headers) else { throw PairingError.invalidResponse }
         let lease = try await lease(category)
         defer { lease?.release() }
         do {
-            return try await exchange(lease: lease, category: category, method: method, path: path, credential: credential, body: body, headers: headers, timeout: Self.deadline(category), sent: sent)
+            return try await exchange(lease: lease, category: category, method: method, path: path, credential: credential, body: body, headers: headers, timeout: timeout ?? Self.deadline(category), sent: sent)
         } catch {
             // The stream's heartbeats say whether the tunnel is gone or only this request.
             if Self.lostTunnel(error) { await reset(lease, ifSilent: true) }

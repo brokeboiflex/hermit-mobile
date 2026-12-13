@@ -35,6 +35,9 @@ public final class AppCoordinator {
     private var pendingCloudLink: CloudLink?
     /// Links a screen hands over to open as links from outside open (`openHappyLink`).
     private var linkRequests: NSObjectProtocol?
+    /// Post-pairing "Link with your other computers?" prompt waiting for the new home.
+    private var linkPromptRequests: NSObjectProtocol?
+    private var pendingLinkPrompt: (added: AgentConnection, others: [PairedComputerInfo])?
     /// What an instance link opens once its connection is home.
     private var instanceTarget: (connection: String, link: HappyLink)?
     /// The session a tapped notification named, until a signed-in home can
@@ -56,6 +59,15 @@ public final class AppCoordinator {
 
     public func start() {
         ThemeController.apply(from: context, to: window)
+        #if DEBUG
+        if let name = ProcessInfo.processInfo.environment["HAPPY_DEVICE_MAP_FIXTURE"],
+           let fixture = DeviceMapFixture(rawValue: name) {
+            window.rootViewController = UINavigationController(rootViewController: DeviceMapFixtureViewController(fixture: fixture))
+            window.tintColor = UIColor(Palette.headerTint)
+            window.makeKeyAndVisible()
+            return
+        }
+        #endif
         window.rootViewController = shell
         window.tintColor = UIColor(Palette.headerTint)
         window.makeKeyAndVisible()
@@ -71,6 +83,15 @@ public final class AppCoordinator {
                     self?.pendingInstanceLink = text
                     self?.openPendingInstanceLink()
                 }
+            }
+        }
+        linkPromptRequests = NotificationCenter.default.addObserver(forName: Self.postPairingLinkPromptRequested, object: window, queue: .main) { [weak self] note in
+            let added = note.userInfo?["added"] as? AgentConnection
+            let others = note.userInfo?["others"] as? [PairedComputerInfo]
+            MainActor.assumeIsolated {
+                guard let added, let others, !others.isEmpty else { return }
+                self?.pendingLinkPrompt = (added, others)
+                self?.presentPendingLinkPrompt()
             }
         }
         // language.tsx reloads the app after a new language; here the
@@ -447,7 +468,9 @@ public final class AppCoordinator {
                 shell.setStack(stack, animated: false)
                 shell.view.layoutIfNeeded()
             }
-            addingFlow.dismiss(animated: animated)
+            addingFlow.dismiss(animated: animated) { [weak self] in
+                self?.presentPendingLinkPrompt()
+            }
         } else if animated, kept == nil, current.count == 1 || shell.isExpanded || pushedFlow, shell.view.window != nil {
             // Beside the sidebar, the whole split dissolves into the new
             // account's: its home in the sidebar, nothing open beside it.
@@ -476,7 +499,67 @@ public final class AppCoordinator {
         openPendingCloudLink()
         openNotificationSession()
         openInstanceTarget()
+        presentPendingLinkPrompt()
     }
+
+    /// Presents the one-time "Link with your other computers?" question after
+    /// pairing a second+ computer, once the new computer's home is installed.
+    private func presentPendingLinkPrompt() {
+        guard let prompt = pendingLinkPrompt,
+              case .agentConnection(let active) = context.account.state,
+              active.id == prompt.added.id,
+              shell.agentHome != nil,
+              let host = shell.topViewController else { return }
+        if let transition = shell.stackTransition {
+            transition.animate(alongsideTransition: nil) { [weak self] _ in
+                self?.presentPendingLinkPrompt()
+            }
+            return
+        }
+        if let presented = host.presentedViewController {
+            if presented.isBeingDismissed {
+                if let coord = presented.transitionCoordinator {
+                    coord.animate(alongsideTransition: nil) { [weak self] _ in
+                        self?.presentPendingLinkPrompt()
+                    }
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                        self?.presentPendingLinkPrompt()
+                    }
+                }
+            }
+            return
+        }
+        pendingLinkPrompt = nil
+        let added = prompt.added
+        let others = prompt.others
+        let vc = DeviceLinkPromptViewController(
+            computerName: added.name,
+            otherComputerNames: others.map(\.name)
+        ) { [weak self] choice in
+            guard let self, choice == .phoneAndOtherComputers else { return }
+            let newId = added.nodeId ?? "pending:\(added.id)"
+            let otherIds = others.map { $0.nodeId ?? "pending:\($0.connectionId)" }
+            let changes = self.context.account.agentConnections.deviceChanges
+            Task.detached(priority: .userInitiated) {
+                await changes.linkWithOtherComputers(newNodeId: newId, otherNodeIds: otherIds)
+            }
+            if let session = Session.session(for: added.id, context: self.context) {
+                let nav = self.shell.topViewController?.navigationController ?? self.navigation
+                nav.pushViewController(DevicesViewController(session: session, highlightedNodeId: added.nodeId), animated: true)
+            }
+        }
+        let nav = UINavigationController(rootViewController: vc)
+        AppCoordinator.applyAppearance(to: nav.navigationBar)
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = true
+        }
+        host.present(nav, animated: true)
+    }
+
+    /// Posted after pairing a new computer when the phone already has other computers.
+    static let postPairingLinkPromptRequested = Notification.Name("AppCoordinator.postPairingLinkPromptRequested")
 
     /// Posted, with the window as its object, once an account's screens
     /// are its root. Whatever was shown over the old ones went with them,

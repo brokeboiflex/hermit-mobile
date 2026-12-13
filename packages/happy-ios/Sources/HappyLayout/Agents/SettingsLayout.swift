@@ -198,6 +198,10 @@ public struct SettingsLayout: Equatable, Sendable {
     public var cards: [Card]
     /// "Nothing found", while searching.
     public var empty: CGRect
+    /// Optional header view above the cards (e.g. `DeviceMapView` in Settings › Devices).
+    public var pageHeader: CGRect
+    /// Optional footer view below the cards (e.g. Apply button in Pair Sheet).
+    public var pageFooter: CGRect
     public var contentHeight: CGFloat
 
     /// Searching, the strip and the name are hidden and the cards move up
@@ -208,7 +212,7 @@ public struct SettingsLayout: Equatable, Sendable {
     /// measured heights of the cards' footers, at `footerWidth`, by card;
     /// `headers` their headers', at the same width, each over its card,
     /// the gap above it kept.
-    public init(width: CGFloat, nameHeight: CGFloat, subtitleHeight: CGFloat, cards specs: [[RowSpec]], footers: [CGFloat?] = [], headers: [CGFloat?] = [], searching: Bool = false, showsStrip: Bool = true, picture side: CGFloat? = nil) {
+    public init(width: CGFloat, nameHeight: CGFloat, subtitleHeight: CGFloat, cards specs: [[RowSpec]], footers: [CGFloat?] = [], headers: [CGFloat?] = [], searching: Bool = false, showsStrip: Bool = true, picture side: CGFloat? = nil, pageHeaderHeight: CGFloat = 0, pageFooterHeight: CGFloat = 0) {
         typealias M = Metrics
         strip = showsStrip ? CGRect(x: 0, y: M.stripTop, width: width, height: ProfileCarousel.Metrics.height) : .zero
         picture = !showsStrip && !searching ? side.map { CGRect(x: ((width - $0) / 2).rounded(), y: M.stripTop, width: $0, height: $0) } ?? .zero : .zero
@@ -218,9 +222,16 @@ public struct SettingsLayout: Equatable, Sendable {
         subtitle = CGRect(x: M.textSide, y: name.maxY + M.subtitleGap, width: textWidth, height: subtitleHeight)
         let cardWidth = max(0, width - 2 * M.side)
         var y = searching ? M.stripTop : subtitle.maxY + M.cardsTop
+        var bottom = searching ? M.stripTop : subtitle.maxY
+        if pageHeaderHeight > 0 {
+            pageHeader = CGRect(x: M.side, y: y, width: cardWidth, height: pageHeaderHeight)
+            bottom = pageHeader.maxY
+            y = pageHeader.maxY + M.cardGap
+        } else {
+            pageHeader = .zero
+        }
         empty = CGRect(x: 0, y: M.stripTop + M.emptyTop, width: width, height: M.emptyHeight)
         var cards: [Card] = []
-        var bottom = searching ? M.stripTop : subtitle.maxY
         for (index, spec) in specs.enumerated() where !spec.isEmpty {
             var header: CGRect?
             if headers.indices.contains(index), let height = headers[index], height > 0 {
@@ -241,6 +252,13 @@ public struct SettingsLayout: Equatable, Sendable {
             cards.append(Card(frame: frame, rows: rows, footer: footer, header: header))
             bottom = footer?.maxY ?? frame.maxY
             y = bottom + M.cardGap
+        }
+        if pageFooterHeight > 0 {
+            let footerY = cards.isEmpty && pageHeaderHeight == 0 ? y : bottom + M.cardGap
+            pageFooter = CGRect(x: M.side, y: footerY, width: cardWidth, height: pageFooterHeight)
+            bottom = pageFooter.maxY
+        } else {
+            pageFooter = .zero
         }
         self.cards = cards
         contentHeight = bottom + M.bottom

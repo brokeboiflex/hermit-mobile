@@ -51,11 +51,28 @@ public final class AgentConnections {
     /// The open connection's tunnel, connecting since launch: its engine
     /// takes it, and it is let go for any other (`keepStartup`).
     public var startup: StartupLink?
+    /// Stable `phoneId` generated once and kept in the Keychain.
+    public let phoneIdentity: PhoneIdentity
+    /// Cached `/v0/mesh/nodes` reports per connection and stable tile order.
+    public let meshReports: MeshReportsStore
+    /// Device-map change executor, outbox, and `PUT /v0/mesh/phone` reporter.
+    public private(set) lazy var deviceChanges: DeviceChanges = DeviceChanges(
+        host: AgentConnectionsDeviceHost(connections: self),
+        directory: storageDirectory
+    )
+    /// Current device name reported in `PUT /v0/mesh/phone` and on the map.
+    public var phoneName: @MainActor @Sendable () -> String = { "iPhone" }
+    /// Called after this phone revokes its own device credential on a computer.
+    public var onSelfRevoked: (@MainActor (String) async -> Void)?
+    private let storageDirectory: URL?
 
     /// `shared`: the Keychain the share extension reads which computer to
     /// save to from (`SharedPairing`); nil keeps no copy there.
-    public init(credentials: any AgentConnectionCredentialStore, directory: URL?, makeTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) }, shared: (any KeychainBackend)? = nil) {
+    public init(credentials: any AgentConnectionCredentialStore, directory: URL?, makeTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) }, shared: (any KeychainBackend)? = nil, phoneIdBackend: (any KeychainBackend)? = nil) {
         storage = AgentConnectionStorage(credentials: credentials, directory: directory, shared: shared)
+        storageDirectory = directory
+        phoneIdentity = PhoneIdentity(backend: phoneIdBackend ?? InMemoryKeychainBackend())
+        meshReports = MeshReportsStore(directory: directory)
         self.makeTransport = makeTransport
     }
 
@@ -234,6 +251,84 @@ public final class AgentConnections {
     private func identifiedByEngine(_ id: String) -> Bool { foreground && activeID == id && engines[id] != nil }
 
     func credential(for id: String) -> AgentConnectionCredentials? { credentials[id] }
+    /// The computer-assigned device ID for a direct paired connection (not a secret).
+    public func deviceID(for id: String) -> String? { credentials[id]?.deviceID }
+
+    /// All non-revoked direct paired computers held by this phone.
+    public func pairedComputersInfo() -> [PairedComputerInfo] {
+        accounts.compactMap { account in
+            guard account.server == nil, !account.revoked, let cred = credentials[account.id], cred.signIn == nil else { return nil }
+            return PairedComputerInfo(
+                connectionId: account.id,
+                deviceId: cred.deviceID,
+                nodeId: account.nodeId,
+                name: account.name,
+                platform: account.platform,
+                status: account.status,
+                addedAt: account.addedAt,
+                canLink: account.canLink == true
+            )
+        }
+    }
+
+    /// Other paired direct computers on this phone (excluding `connectionId` and
+    /// any duplicate connection to the same `nodeId`), deduplicated by `nodeId`.
+    public func otherPairedComputers(excluding connectionId: String, nodeId: String?) -> [PairedComputerInfo] {
+        let candidates = pairedComputersInfo().filter { item in
+            if item.connectionId == connectionId { return false }
+            if let nodeId, !nodeId.isEmpty, item.nodeId == nodeId { return false }
+            return true
+        }
+        let folded = DeviceChanges.foldPairedByNodeId(candidates)
+        var result: [PairedComputerInfo] = Array(folded.values)
+        for item in candidates where item.nodeId == nil || item.nodeId?.isEmpty == true {
+            result.append(item)
+        }
+        return result.sorted { $0.addedAt < $1.addedAt }
+    }
+
+    /// Persists a computer's discovered `nodeId` and `platform` so offline devices keep their identity.
+    public func updateDeviceIdentity(_ id: String, nodeId: String?, platform: String?, name: String? = nil) async {
+        guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
+        var updated = accounts[index]
+        var changed = false
+        if let nodeId, !nodeId.isEmpty, updated.nodeId != nodeId {
+            updated.nodeId = nodeId
+            changed = true
+        }
+        if let platform, !platform.isEmpty, updated.platform != platform {
+            updated.platform = platform
+            changed = true
+        }
+        if let name, !name.isEmpty {
+            let friendly = AgentName.friendly(name)
+            if updated.name != friendly {
+                updated.name = friendly
+                changed = true
+            }
+        }
+        guard changed else { return }
+        accounts[index] = updated
+        onChange?()
+        try? await storage.update(updated)
+    }
+
+    /// Borrows the running engine's client if active, otherwise opens a short-lived
+    /// client that `release()` closes so idle tunnels never linger.
+    public func leaseDeviceClient(for id: String) async -> DeviceClientLease? {
+        guard !signedOut(id), credentials[id] != nil else { return nil }
+        if let engine = engines[id], await engine.running, engines[id] === engine {
+            return DeviceClientLease(client: engine.client, ownsClient: false)
+        }
+        guard let client = agentClient(for: id) else { return nil }
+        return DeviceClientLease(client: client, ownsClient: true)
+    }
+
+    /// Current `ThisPhoneInfo` with stable Keychain `phoneId`.
+    public func thisPhoneInfo() -> ThisPhoneInfo {
+        let id = (try? phoneIdentity.read()) ?? "p\(ClientID.make())"
+        return ThisPhoneInfo(phoneId: id, name: PhoneIdentity.sanitizedName(phoneName()), platform: "ios")
+    }
     /// What the connection's placeholder picture is picked by: its
     /// computer's address, the same on every phone paired with it.
     /// A Happy Cloud server is picked by its handle's name, as desktop's
@@ -265,6 +360,10 @@ public final class AgentConnections {
         }
         keepStartup()
         onChange?(); startConnections()
+        if foreground, accounts.contains(where: { $0.server == nil && !$0.revoked }) {
+            let changes = deviceChanges
+            Task.detached(priority: .utility) { await changes.foreground() }
+        }
     }
 
     /// Only the engine of the open connection, in the foreground, takes
@@ -282,7 +381,20 @@ public final class AgentConnections {
         // Initial identity precedes persistence. Discovery starts with the
         // regular authenticated refresh after the account has been stored.
         let transport = MeteredAgentTransport(base: makeTransport(value), metrics: meter(id))
-        do { account = try await AgentIdentity.refresh(account, transport: transport, token: value.deviceToken) }
+        var discoveredNodes: MeshNodeListResponse?
+        do {
+            account = try await AgentIdentity.refresh(account, transport: transport, token: value.deviceToken)
+            if account.canLink == true {
+                let client = AgentClient(transport: transport, token: value.deviceToken)
+                if let nodes = try? await client.meshNodes() {
+                    discoveredNodes = nodes
+                    if let selfNode = nodes.nodes.first(where: \.isSelf) {
+                        if let nodeId = selfNode.nodeId, !nodeId.isEmpty { account.nodeId = nodeId }
+                        if let platform = selfNode.record?.platform, !platform.isEmpty { account.platform = platform }
+                    }
+                }
+            }
+        }
         catch PairingError.revoked { await transport.close(); throw PairingError.revoked }
         catch { }
         await transport.close()
@@ -298,6 +410,12 @@ public final class AgentConnections {
         accounts.removeAll { $0.id == id }; accounts.append(account); activeID = id
         for (otherID, engine) in engines where otherID != id { await engine.pause() }
         onChange?(); startConnections()
+        if let discoveredNodes {
+            let reports = meshReports
+            Task.detached(priority: .utility) { await reports.update(connectionId: id, response: discoveredNodes) }
+        }
+        let changes = deviceChanges
+        Task.detached(priority: .utility) { await changes.afterPairing() }
         return account
     }
 
@@ -389,6 +507,11 @@ public final class AgentConnections {
         if activeID == id { activeID = nil }
         keepStartup()
         onChange?()
+        let reports = meshReports, changes = deviceChanges
+        Task.detached(priority: .utility) {
+            await reports.remove(connectionId: id)
+            await changes.connectionChanged()
+        }
     }
 
     /// A removed cloud server's session is revoked at Happy Cloud's API,
@@ -432,6 +555,11 @@ public final class AgentConnections {
         if activeID == id { activeID = nil }
         keepStartup()
         onChange?()
+        let reports = meshReports, changes = deviceChanges
+        Task.detached(priority: .utility) {
+            await reports.remove(connectionId: id)
+            await changes.connectionChanged()
+        }
         return Teardown(id: id, job: job, engine: engine)
     }
 
@@ -486,7 +614,13 @@ public final class AgentConnections {
         // Back: every pairing's check starts at once, the open one's first,
         // and the open engine is resumed before any other is paused. None
         // of them waits on the open engine's wake, nor it on them.
-        if active { startConnections() }
+        if active {
+            startConnections()
+            if accounts.contains(where: { $0.server == nil && !$0.revoked }) {
+                let changes = deviceChanges
+                Task.detached(priority: .utility) { await changes.foreground() }
+            }
+        }
         let open = active ? activeID.flatMap { id in engines[id].map { (id, $0) } } : nil
         if case let (id, engine)? = open {
             // Connecting until its engine's bootstrap says otherwise, as its own check said.
@@ -630,9 +764,58 @@ public final class AgentConnections {
         accounts[index] = account
         if account.revoked { keepStartup() }
         onChange?()
+        if account.server == nil && !account.revoked && previous.status != .connected && account.status == .connected {
+            let changes = deviceChanges
+            Task.detached(priority: .utility) { await changes.connectionChanged() }
+        }
         // Status is transient. Persist identity and permanent revocation only.
-        if previous.name != account.name || previous.avatar != account.avatar || previous.avatarETag != account.avatarETag || previous.thumbhash != account.thumbhash || previous.revoked != account.revoked {
+        if previous.name != account.name || previous.avatar != account.avatar || previous.avatarETag != account.avatarETag || previous.thumbhash != account.thumbhash || previous.revoked != account.revoked || previous.nodeId != account.nodeId || previous.platform != account.platform {
             try? await storage.update(account)
+        }
+    }
+}
+
+/// Bridges `AgentConnections` (MainActor) to `DeviceChanges` (background actor).
+public final class AgentConnectionsDeviceHost: DeviceChangesHost, @unchecked Sendable {
+    private weak var connections: AgentConnections?
+
+    public init(connections: AgentConnections) {
+        self.connections = connections
+    }
+
+    public func thisPhone() async -> ThisPhoneInfo {
+        await MainActor.run {
+            connections?.thisPhoneInfo() ?? ThisPhoneInfo(phoneId: "local-phone", name: "iPhone")
+        }
+    }
+
+    public func pairedComputers() async -> [PairedComputerInfo] {
+        await MainActor.run {
+            connections?.pairedComputersInfo() ?? []
+        }
+    }
+
+    public func leaseClient(forConnectionId id: String) async -> DeviceClientLease? {
+        await MainActor.run { connections }?.leaseDeviceClient(for: id)
+    }
+
+    public func didDiscoverIdentity(connectionId: String, nodeId: String, platform: String?, name: String?) async {
+        await MainActor.run { connections }?.updateDeviceIdentity(connectionId, nodeId: nodeId, platform: platform, name: name)
+    }
+
+    public func didReadNodes(connectionId: String, response: MeshNodeListResponse) async {
+        guard let reports = await MainActor.run(body: { connections?.meshReports }) else { return }
+        await reports.update(connectionId: connectionId, response: response)
+    }
+
+    public func didRevokeSelf(connectionId: String) async {
+        await MainActor.run {
+            guard let connections else { return }
+            if let onSelfRevoked = connections.onSelfRevoked {
+                Task { await onSelfRevoked(connectionId) }
+            } else {
+                Task { try? await connections.remove(connectionId) }
+            }
         }
     }
 }

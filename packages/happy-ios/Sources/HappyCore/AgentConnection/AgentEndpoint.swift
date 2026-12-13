@@ -112,8 +112,12 @@ actor AgentEndpointTransport: AgentTransport {
     }
 
     func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory) async throws -> HTTP1Response {
+        try await request(method: method, path: path, credential: credential, body: body, headers: headers, category: category, timeout: nil)
+    }
+
+    func request(method: String, path: String, credential: String, body: Data?, headers: [String: String], category: RequestCategory, timeout: Duration?) async throws -> HTTP1Response {
         let (base, snapshot) = try await current()
-        let response = try await base.request(method: method, path: path, credential: credential, body: body, headers: headers, category: category)
+        let response = try await base.request(method: method, path: path, credential: credential, body: body, headers: headers, category: category, timeout: timeout)
         if method == "GET", path == "/v0/bootstrap/desktop", response.status == 200, credential == snapshot.credentials.deviceToken {
             // Home's bootstrap carries the same `config`: the open account's
             // way kept current by its engine, which reads no `/v0/config`.

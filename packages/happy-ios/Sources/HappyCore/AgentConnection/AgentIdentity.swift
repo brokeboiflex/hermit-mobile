@@ -10,13 +10,21 @@ enum AgentIdentity {
         }
         let health = try await transport.request("/v0/health", credential: token)
         try check(health)
-        struct Health: Decodable { struct Version: Decodable { let `protocol`: Int }; let ready: Bool; let version: Version; let instanceId: String? }
+        struct Health: Decodable {
+            struct Version: Decodable { let `protocol`: Int }
+            struct Capabilities: Decodable { let meshPairing: Bool? }
+            let ready: Bool
+            let version: Version
+            let instanceId: String?
+            let capabilities: Capabilities?
+        }
         let state = try JSONDecoder().decode(Health.self, from: health.body)
         guard state.version.protocol >= 27 else { throw PairingError.updateRequired }
         guard state.ready else { throw PairingError.unavailable }
         let response = try await transport.request("/v0/config", credential: token)
         var updated = account
         updated.instanceId = state.instanceId.flatMap { HappyLink.isInstanceID($0) ? $0 : nil }
+        updated.canLink = state.capabilities?.meshPairing == true
         // A member with no profile yet is connected, and asked their name;
         // the server's own name and picture are read once they have one.
         if response.status == 403, Self.profileRequired(response) {
@@ -49,6 +57,9 @@ enum AgentIdentity {
         if let health = computer.health {
             guard (health["version"]?["protocol"]?.numberValue ?? 0) >= 27 else { throw PairingError.updateRequired }
             updated.instanceId = health["instanceId"]?.stringValue.flatMap { HappyLink.isInstanceID($0) ? $0 : nil }
+            if let meshPairing = health["capabilities"]?["meshPairing"]?.boolValue {
+                updated.canLink = meshPairing
+            }
         }
         var readsAvatar = false
         if let node = computer.node {

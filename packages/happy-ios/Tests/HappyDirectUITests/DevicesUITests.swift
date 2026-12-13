@@ -198,6 +198,226 @@ final class DevicesUITests: XCTestCase {
         capture("11-devices-linked-online-again")
     }
 
+    /// Waits for a `.step-answer` file written by `phone-proof.mjs`.
+    private func waitStepAnswer(timeout: TimeInterval = 40) -> String? {
+        guard let shots = Self.shots else { return "ok" }
+        let path = "\(shots)/.step-answer"
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let text = try? String(contentsOfFile: path, encoding: .utf8) {
+                try? FileManager.default.removeItem(atPath: path)
+                return text
+            }
+            pause(0.2)
+        }
+        return nil
+    }
+
+    private func setAppearance(_ mode: String) {
+        if let shots = Self.shots { try? FileManager.default.removeItem(atPath: "\(shots)/.step-answer") }
+        print("HERMIT_STEP appearance \(mode)")
+        _ = waitStepAnswer(timeout: 10)
+        pause(0.8)
+    }
+
+    private func assertRealLink(_ expected: String) {
+        if let shots = Self.shots { try? FileManager.default.removeItem(atPath: "\(shots)/.step-answer") }
+        print("HERMIT_STEP check-link \(expected)")
+        let answer = waitStepAnswer(timeout: 45)
+        XCTAssertEqual(answer, "ok:\(expected)", "real daemon link mismatch: \(answer ?? "timeout")")
+    }
+
+    /// End-to-end device linking and Device Map proof against real Happy Agents
+    /// (`studio`, `workshop`, and `laptop`):
+    ///   1. Pairing a second computer (`laptop`) asks the post-pairing question ("Phone only" / "Phone and my other computers").
+    ///   2. Settings › Devices draws the map (both ways for studio↔workshop, unlinked for laptop).
+    ///   3. Linking studio & laptop both ways from the map.
+    ///   4. Changing studio & laptop to one way from the map.
+    ///   5. Queueing a pending change while laptop is stopped, then restarting laptop so the change finishes automatically.
+    ///   6. Unlinking studio & laptop from the map.
+    func testDeviceLinkingAndMap() {
+        app.launch()
+        home()
+
+        // 1. Pair second computer ("laptop") while already paired with "studio".
+        setAppearance("light")
+        print("HERMIT_STEP pair-c")
+        let match = app.buttons["Emoji match"]
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(120)
+        while Date() < deadline, !match.exists {
+            for alert in [app.alerts.firstMatch, springboard.alerts.firstMatch] where alert.buttons["Open"].exists {
+                alert.buttons["Open"].tap()
+            }
+            _ = match.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(match.exists, "second computer pairing never showed emoji")
+        match.tap()
+
+        // Post-pairing question must appear after confirming.
+        let prompt = element("device-link-prompt")
+        XCTAssertTrue(prompt.waitForExistence(timeout: 90), "post-pairing link question never appeared")
+        XCTAssertTrue(element("device-link-phone-only").exists)
+        XCTAssertTrue(element("device-link-all-computers").exists)
+        pause(0.8)
+        capture("12-post-pairing-question-light")
+        setAppearance("dark")
+        capture("12-post-pairing-question-dark")
+        setAppearance("light")
+
+        // Pick "Phone only" so laptop starts unlinked from studio.
+        element("device-link-phone-only").tap()
+        XCTAssertTrue(anyRow.waitForExistence(timeout: 30))
+
+        // Open Settings and select Studio Mac so Studio's live event stream stays
+        // up while Laptop Mac stops and restarts.
+        element("account-switcher").tap()
+        let settings = element("row:space:Settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        pause(0.4)
+        settings.tap()
+        let nameLabel = element("settings-name")
+        XCTAssertTrue(nameLabel.waitForExistence(timeout: 10))
+        if !nameLabel.label.contains("Studio Mac") {
+            let studioRow = app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "settings:account:", "Studio Mac")
+            ).firstMatch
+            XCTAssertTrue(studioRow.waitForExistence(timeout: 10), "Studio Mac row missing in Settings")
+            studioRow.tap()
+        }
+        XCTAssertTrue(waitFor(nameLabel, saying: "Studio Mac", 10), "failed to select Studio Mac in Settings (got: \(nameLabel.label))")
+        let devices = element("settings:devices")
+        XCTAssertTrue(devices.waitForExistence(timeout: 20))
+        devices.tap()
+
+        let map = element("device-map")
+        XCTAssertTrue(map.waitForExistence(timeout: 15))
+        let studioTile = element("device-map-tile:computer:studio")
+        let laptopTile = element("device-map-tile:computer:laptop")
+        XCTAssertTrue(studioTile.waitForExistence(timeout: 20), "studio tile missing on map")
+        XCTAssertTrue(laptopTile.waitForExistence(timeout: 20), "laptop tile missing on map")
+        XCTAssertFalse(element("device-map-arrow:laptop:studio").exists, "laptop should start unlinked from studio")
+        pause(1)
+        capture("13-map-unlinked-light")
+        setAppearance("dark")
+        capture("13-map-unlinked-dark")
+        setAppearance("light")
+
+        // 2. Link studio and laptop BOTH WAYS from the map.
+        studioTile.tap()
+        pause(0.4)
+        laptopTile.tap()
+        XCTAssertTrue(element("device-pair-sheet").waitForExistence(timeout: 10), "pair sheet did not open")
+        element("settings:pair-option-both").tap()
+        XCTAssertTrue(element("pair-sheet-trust").waitForExistence(timeout: 5), "full-trust sentence should show when adding control")
+        XCTAssertTrue(waitFor(element("pair-sheet-status"), saying: "Done now", 5))
+        pause(0.5)
+        capture("14-pair-sheet-both-light")
+        element("pair-sheet-apply").tap()
+
+        let pairArrow = element("device-map-arrow:laptop:studio")
+        XCTAssertTrue(pairArrow.waitForExistence(timeout: 45), "studio-laptop arrow never appeared after linking")
+        assertRealLink("both")
+        pause(1)
+        capture("15-map-both-ways-light")
+        setAppearance("dark")
+        capture("15-map-both-ways-dark")
+        setAppearance("light")
+
+        // 3. Change direction to ONE WAY (Only Studio Mac uses Laptop Mac).
+        pairArrow.tap()
+        XCTAssertTrue(element("device-pair-sheet").waitForExistence(timeout: 10))
+        let onlyStudio = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Only Studio Mac uses Laptop Mac")).firstMatch
+        XCTAssertTrue(onlyStudio.waitForExistence(timeout: 5))
+        onlyStudio.tap()
+        XCTAssertTrue(waitFor(element("pair-sheet-status"), saying: "Done now", 5))
+        element("pair-sheet-apply").tap()
+        assertRealLink("studio-to-laptop")
+        pause(1)
+        capture("16-map-one-way-light")
+        setAppearance("dark")
+        capture("16-map-one-way-dark")
+        setAppearance("light")
+
+        // 4. Stop laptop -> change to Only Laptop Mac uses Studio Mac (needs laptop to change)
+        //    -> pending dashed arrow -> restart laptop -> finishes automatically.
+        print("HERMIT_STEP stop-c")
+        XCTAssertTrue(waitFor(laptopTile, saying: "Seen", 45) || waitFor(laptopTile, saying: "Offline", 5), "laptop never went offline on map")
+        pairArrow.tap()
+        XCTAssertTrue(element("device-pair-sheet").waitForExistence(timeout: 10))
+        let onlyLaptop = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Only Laptop Mac uses Studio Mac")).firstMatch
+        XCTAssertTrue(onlyLaptop.waitForExistence(timeout: 5))
+        onlyLaptop.tap()
+        XCTAssertTrue(waitFor(element("pair-sheet-status"), saying: "Waits for", 10), "expected Waits for offline computer")
+        pause(0.5)
+        capture("17-pair-sheet-waits-light")
+        element("pair-sheet-apply").tap()
+
+        let pendingBanner = element("device-map-pending-banner")
+        XCTAssertTrue(pendingBanner.waitForExistence(timeout: 15), "pending banner never appeared")
+        pause(1)
+        capture("18-map-pending-light")
+        setAppearance("dark")
+        capture("18-map-pending-dark")
+        setAppearance("light")
+
+        // Restart laptop -> pending change finishes automatically without tapping anything.
+        print("HERMIT_STEP start-c")
+        assertRealLink("laptop-to-studio")
+        let clearedDeadline = Date().addingTimeInterval(45)
+        while Date() < clearedDeadline, pendingBanner.exists { pause(0.4) }
+        XCTAssertFalse(pendingBanner.exists, "pending banner should clear once laptop restarted")
+        pause(1)
+        capture("19-map-pending-finished-light")
+
+        // 5. Unlink studio and laptop from the map.
+        pairArrow.tap()
+        XCTAssertTrue(element("device-pair-sheet").waitForExistence(timeout: 10))
+        element("settings:pair-option-none").tap()
+        XCTAssertTrue(waitFor(element("pair-sheet-status"), saying: "Done now", 5))
+        element("pair-sheet-apply").tap()
+        assertRealLink("none")
+        let unlinkDeadline = Date().addingTimeInterval(30)
+        while Date() < unlinkDeadline, pairArrow.exists { pause(0.4) }
+        XCTAssertFalse(pairArrow.exists, "arrow should disappear after unlinking")
+        pause(1)
+        capture("20-map-after-unlink-light")
+        setAppearance("dark")
+        capture("20-map-after-unlink-dark")
+        setAppearance("light")
+    }
+
+    /// Captures simulator screenshots of every required map state from the design
+    /// doc ("States the map must draw") in both light and dark appearance for visual review.
+    func testDeviceMapStatesGallery() {
+        let fixtures = [
+            "loading",
+            "onlyThisDevice",
+            "cantLink",
+            "unreachable",
+            "unavailable",
+            "bothWays",
+            "oneWay",
+            "notLinkedStrip",
+            "pending",
+            "outOfReach",
+            "failed",
+            "multiDevice",
+        ]
+        for name in fixtures {
+            app.launchEnvironment["HAPPY_DEVICE_MAP_FIXTURE"] = name
+            setAppearance("light")
+            app.launch()
+            XCTAssertTrue(element("devices-fixture:\(name)").waitForExistence(timeout: 15), "fixture \(name) failed to load")
+            pause(0.5)
+            capture("state-\(name)-light")
+            setAppearance("dark")
+            capture("state-\(name)-dark")
+            app.terminate()
+        }
+        setAppearance("light")
+    }
+
     private func waitFor(_ element: XCUIElement, saying words: String, _ seconds: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {

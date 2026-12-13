@@ -100,6 +100,7 @@ public final class AccountController {
         accountCredentialStore: AccountCredentialStore? = nil,
         agentConnectionCredentialStore: any AgentConnectionCredentialStore = InMemoryAgentConnectionCredentialStore(),
         agentConnectionsShared: (any KeychainBackend)? = nil,
+        phoneIdBackend: (any KeychainBackend)? = nil,
         agentTransport: @escaping @Sendable (AgentConnectionCredentials) -> any AgentTransport = { AgentHTTPTransport(address: $0.address, port: $0.port, publicUrl: $0.publicUrl, tailcatAvailable: $0.tailcatAvailable != false) },
         rnServerImport: @escaping @Sendable () -> ImportedAccountServer = { RNServerConfigImporter.readFromDocuments() },
         localSettingsFactory: ((String) -> KeyValueStore)? = nil,
@@ -121,11 +122,15 @@ public final class AccountController {
         self.appState = appState
         self.deliveryActivity = deliveryActivity
         pushQueue = PushUnregisterQueue(store: pushUnregisterStore, transport: transport, clientID: clientID)
-        self.agentConnections = AgentConnections(credentials: agentConnectionCredentialStore, directory: storeDirectory, makeTransport: agentTransport, shared: agentConnectionsShared)
+        self.agentConnections = AgentConnections(credentials: agentConnectionCredentialStore, directory: storeDirectory, makeTransport: agentTransport, shared: agentConnectionsShared, phoneIdBackend: phoneIdBackend)
         self.agentConnections.onChange = { [weak self] in
             guard let self else { return }
             self.notifyAccounts()
             if case .agentConnection = self.state, let account = self.agentConnections.active { self.state = .agentConnection(account) }
+        }
+        self.agentConnections.onSelfRevoked = { [weak self] id in
+            guard let self else { return }
+            _ = try? self.beginSignOut(accountID: id)
         }
     }
 
@@ -1067,13 +1072,15 @@ public final class AccountController {
         scheduleProfilePersistence()
     }
 
-    public func addAgentConnection(_ credentials: AgentConnectionCredentials, name: String) async throws {
+    @discardableResult
+    public func addAgentConnection(_ credentials: AgentConnectionCredentials, name: String) async throws -> AgentConnection {
         guard !busy else { throw AccountSwitchError.operationInProgress }
         busy = true; defer { finishOperation() }
         _ = await prepareStorageDirectory()
         let account = try await agentConnections.add(credentials, name: name)
         isAddingAccount = false
         try await activateAgentConnection(account.id)
+        return account
     }
 
     /// Keeps a team server signed in to (`ServerSignInFlow`), or signs an

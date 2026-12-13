@@ -23,7 +23,7 @@ final class DevicesTranslationTests: XCTestCase {
         let sources = TranslationCatalog.devicesSources
         let english = sources["en"] ?? [:]
         XCTAssertEqual(Set(sources.keys), Set(AppLanguage.supported.map(\.code)))
-        XCTAssertEqual(english.count, 45)
+        XCTAssertEqual(english.count, 100)
         for language in AppLanguage.supported.map(\.code) {
             let words = sources[language] ?? [:]
             let catalog = TranslationCatalog.catalog(for: language)
@@ -35,7 +35,7 @@ final class DevicesTranslationTests: XCTestCase {
                 if Self.parameters(text).isEmpty { XCTAssertEqual(catalog(key), text, "\(language) \(key)") }
             }
             if language != "en" {
-                for key in ["title", "linkedComputers", "noLinkedNote", "asleep", "wakeSentFrom", "reasonNoConnection", "processor"] {
+                for key in ["title", "linkedComputers", "noLinkedNote", "asleep", "wakeSentFrom", "reasonNoConnection", "processor", "bothWays", "linkPhoneOnly", "linkPhoneAndComputers", "fullTrustNote", "unlinkAll", "removePhone"] {
                     XCTAssertNotEqual(words["native.devices.\(key)"], english["native.devices.\(key)"], "\(language) \(key) is English")
                 }
             }

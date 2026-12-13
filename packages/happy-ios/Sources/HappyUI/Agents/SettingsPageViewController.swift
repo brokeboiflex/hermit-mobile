@@ -112,11 +112,37 @@ class SettingsPageViewController: UIViewController {
         return nil
     }
 
+    /// Optional header view laid out above the cards inside `scroll`.
+    var pageHeaderView: UIView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let pageHeaderView, isViewLoaded {
+                scroll.addSubview(pageHeaderView)
+                view.setNeedsLayout()
+            }
+        }
+    }
+    /// Optional footer view laid out below the cards inside `scroll`.
+    var pageFooterView: UIView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let pageFooterView, isViewLoaded {
+                scroll.addSubview(pageFooterView)
+                view.setNeedsLayout()
+            }
+        }
+    }
+
+    func pageHeaderHeight(forWidth width: CGFloat) -> CGFloat { 0 }
+    func pageFooterHeight(forWidth width: CGFloat) -> CGFloat { 0 }
+
     /// The page's rows, card by card.
     func makeRows() -> [[SettingsRow]] { rowsFor?() ?? [] }
 
     func reload() {
         guard isViewLoaded else { return }
+        if let pageHeaderView, pageHeaderView.superview !== scroll { scroll.addSubview(pageHeaderView) }
+        if let pageFooterView, pageFooterView.superview !== scroll { scroll.addSubview(pageFooterView) }
         rows = makeRows().filter { !$0.isEmpty }.map { card in
             card.map { row in
                 var row = row
@@ -135,9 +161,30 @@ class SettingsPageViewController: UIViewController {
         super.viewDidLayoutSubviews()
         scroll.frame = view.bounds
         let width = scroll.readableColumn(width: view.bounds.width)
+        let cardWidth = max(0, width - 2 * SettingsLayout.Metrics.side)
+        let headerH = pageHeaderView != nil ? pageHeaderHeight(forWidth: cardWidth) : 0
+        let footerH = pageFooterView != nil ? pageFooterHeight(forWidth: cardWidth) : 0
         let specs = SettingsCardView.specs(rows, width: width, traits: traitCollection)
-        let layout = SettingsLayout(width: width, nameHeight: 0, subtitleHeight: 0, cards: specs, footers: SettingsCardView.footers(rows, width: width), headers: SettingsCardView.headers(rows), searching: true)
+        let layout = SettingsLayout(
+            width: width,
+            nameHeight: 0,
+            subtitleHeight: 0,
+            cards: specs,
+            footers: SettingsCardView.footers(rows, width: width),
+            headers: SettingsCardView.headers(rows),
+            searching: true,
+            pageHeaderHeight: headerH,
+            pageFooterHeight: footerH
+        )
         settingsLayout = layout
+        if let pageHeaderView {
+            pageHeaderView.isHidden = headerH <= 0
+            pageHeaderView.frame = layout.pageHeader
+        }
+        if let pageFooterView {
+            pageFooterView.isHidden = footerH <= 0
+            pageFooterView.frame = layout.pageFooter
+        }
         for (index, card) in cards.enumerated() where layout.cards.indices.contains(index) {
             card.frame = layout.cards[index].frame
             card.show(rows[index], layout: layout.cards[index])
