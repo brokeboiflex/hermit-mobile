@@ -39,7 +39,9 @@ class QrCodeTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val url = AccountLink.linkUrl(AccountLink.generateKeyPair().publicKey)
+    // Deterministic key: ~0.4% of random payloads contain a coincidental 1:1:3:1:1 pattern between the top and bottom
+    // finder rows, causing ZXing's FinderPatternFinder to exit early before reaching the real bottom-left finder.
+    private val url = AccountLink.linkUrl(AccountLink.generateKeyPair { ByteArray(it) { i -> (i + 1).toByte() } }.publicKey)
 
     @Test
     fun theMatrixDecodesToTheLink() {
