@@ -16,6 +16,10 @@ public struct HomeSnapshot: Equatable, Sendable {
     /// search finds and counts as theirs (`SidebarRows.sectioned`).
     public var sectionedRows: [Row] = []
     public var settings: [String: JSONValue] = [:]
+    /// The computer keeps the person's settings: its home's read carries
+    /// `userSettings`. An older agent leaves them out and refuses their
+    /// routes (API.md, "User settings"), so it has none to share.
+    public var keepsUserSettings = false
     /// The person signed in as a team user; nil outside a team.
     public var userId: String?
     /// The person's own picture's ThumbHash, for the faces that are theirs.
@@ -684,7 +688,7 @@ public actor SyncEngine {
                     }
                     if event["type"] == .string("user_settings.updated"), let value = event["payload"]?["setting"],
                        let setting = try? JSONDecoder().decode(UserSetting.self, from: JSONEncoder().encode(value)) {
-                        try await database().receiveSetting(setting.key, value: setting.value, version: setting.version)
+                        try await database().receiveSetting(setting.key, value: setting.value, version: setting.version, updatedAt: setting.updatedAt)
                         snapshot.settings = try await database().settings()
                         derive()
                     }
@@ -1083,10 +1087,18 @@ public actor SyncEngine {
 
     func keptConversation(_ key: String) async throws -> Data? { try await database().checkpointData(key) }
 
-    public func setSetting(_ key: String, value: JSONValue) async throws {
+    public func setSetting(_ key: String, value: JSONValue, updatedAt: Double? = nil) async throws {
         guard !stopped else { throw CancellationError() }
         let database = try database()
-        try await database.enqueueSetting(key, value: value)
+        if let updatedAt {
+            let stored = try await database.settingUpdatedAt(key) ?? 0
+            let saneStored = stored.isFinite ? min(ChatWallpaperChoice.maxSafeInteger, max(0, stored.rounded(.towardZero))) : 0
+            let saneUpdatedAt = updatedAt.isFinite ? max(0, updatedAt.rounded(.towardZero)) : 0
+            let writeUpdatedAt = min(ChatWallpaperChoice.maxSafeInteger, max(saneUpdatedAt, saneStored))
+            try await database.enqueueSetting(key, value: value, updatedAt: writeUpdatedAt)
+        } else {
+            try await database.enqueueSetting(key, value: value)
+        }
         snapshot.settings = try await database.settings()
         derive()
         if deliveryAllowed { beginDelivery(generation) }
@@ -1156,6 +1168,7 @@ public actor SyncEngine {
 
     private func derive(publishing: Bool = true) {
         snapshot.loaded = desktop != nil
+        snapshot.keepsUserSettings = desktop?.userSettings != nil
         snapshot.features = features
         if let desktop {
             snapshot.allRows = overlay.apply(SidebarRows.make(desktop, settings: snapshot.settings, users: users, feed: feedRow, plugins: plugins, pipelines: pipelines && features.available(AccountFeatures.pipelines)))

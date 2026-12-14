@@ -175,6 +175,7 @@ final class Session {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers.removeAll()
         warm.stop()
+        ChatWallpapers.shared.forget(accountID, engine: engine)
     }
 
     private init(accountID: String, engine: SyncEngine, account: AccountController) {
@@ -440,6 +441,8 @@ final class Session {
     func receive(home snapshot: HomeSnapshot) {
         if snapshot.live, !home.live { images.retryFailed(); reconnected() }
         home = snapshot
+        // This computer's copy of the chat wallpaper, for the phone's own.
+        ChatWallpapers.shared.receive(accountID, engine: engine, home: snapshot)
         madeProfile?.placeholderSeed = personSeed
         updateHeaderState()
         for watch in homeWatchers.values { watch(snapshot) }

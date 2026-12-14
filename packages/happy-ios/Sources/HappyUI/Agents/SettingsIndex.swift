@@ -22,6 +22,12 @@ enum SettingsIndex {
     static var shimmerInLowPower: Entry { Entry(id: "shimmer-in-low-power", title: Strings.LowPowerShimmer.title, glyph: "flash-outline", tile: .orange) }
     /// On Appearance, this phone's own: whether a run of tool calls is one line in a chat.
     static var groupToolCalls: Entry { Entry(id: "group-tool-calls", title: Strings.ToolSections.title, glyph: "layers-outline", tile: .indigo) }
+    /// On Appearance, this phone's own: the wallpaper behind every chat,
+    /// chosen on its own page (`ChatWallpaperViewController`).
+    static var chatWallpaper: Entry { Entry(id: "chat-wallpaper", title: Strings.ChatWallpaper.picker, glyph: "image-outline", tile: .teal) }
+    /// On Appearance, this phone's own: whether that wallpaper follows the
+    /// person's computers, newest choice winning (`ChatWallpapers`).
+    static var syncWallpaper: Entry { Entry(id: "sync-wallpaper", title: Strings.ChatWallpaper.title, glyph: "repeat", tile: .blue) }
     static var connection: Entry { Entry(id: "connection", title: Strings.Connection.title, glyph: "pulse-outline", tile: .teal) }
     static var computes: Entry { Entry(id: "computes", title: Strings.Compute.title, glyph: "server-outline", tile: .blue) }
     /// The computer and the ones linked with it, where its health says it
@@ -87,7 +93,7 @@ enum SettingsIndex {
     /// is Data and Storage's. Disconnect is left
     /// out: a search doesn't offer to take the computer away.
     static var computer: [Entry] {
-        [appearance, hideProjects, shimmerInLowPower, groupToolCalls, profile, changeAgentName, changeAgentAvatar, agentVoice, dataStorage, connection, supportBoba, agents, usage, dictationOpensTask, multilingualDictation, privacySettings, analytics, connectAgent, addAccount] + aboutRows
+        [appearance, chatWallpaper, syncWallpaper, hideProjects, shimmerInLowPower, groupToolCalls, profile, changeAgentName, changeAgentAvatar, agentVoice, dataStorage, connection, supportBoba, agents, usage, dictationOpensTask, multilingualDictation, privacySettings, analytics, connectAgent, addAccount] + aboutRows
     }
 
     /// Cloud has no project settings; paired and self-hosted agents keep them.

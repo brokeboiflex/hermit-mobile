@@ -206,6 +206,9 @@ public struct DesktopSnapshot: Codable, Equatable, Sendable {
 
 public enum DesktopSettingKeys {
     public static let projectsVisibility = "happy-desktop.projectsVisibility"
+    /// The chat wallpaper the person's devices share, newest choice
+    /// winning (`ChatWallpaperChoice`, `ChatWallpaperSync`).
+    public static let chatWallpaper = "happy-desktop.appearance.chatWallpaper"
 
     public static func projectsHidden(_ values: [String: JSONValue]) -> Bool {
         values[projectsVisibility]?["projectsHidden"] == .bool(true)

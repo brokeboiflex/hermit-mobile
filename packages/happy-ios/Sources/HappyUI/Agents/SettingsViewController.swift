@@ -126,6 +126,8 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
     /// The person's own profile on the computer shown, for its row.
     private var profileWatch: (id: String, watch: Watch)?
     private var profileName = ""
+    /// The phone's chat wallpaper, which Appearance names and switches.
+    private var wallpaperWatch: Watch?
     private var profilePhoto: UIImage?
     private var appeared = false
     /// The profile's picture over its name; on a connection's page, the
@@ -195,6 +197,8 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.view.setNeedsLayout() }
         observation = context.account.observeAccounts { [weak self] _ in self?.reload() }
         offersObservation = Offers.shared.observe { [weak self] in self?.rebuild() }
+        // Chosen on its page, taken from a computer or switched: Appearance says so.
+        wallpaperWatch = ChatWallpapers.shared.watch { [weak self] in self?.rebuild() }
         // A switch made here builds the new home in its account's language:
         // this page, kept over it, speaks it too. Only its own window's
         // switch: a page anywhere else (another window, or one let go of but
@@ -738,8 +742,21 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
         navigationController?.pushViewController(controller, animated: true)
     }
 
-    /// A computer's look on this phone: the theme, whether home shows
-    /// projects (desktop's account setting, which home follows; there is
+    /// Appearance's Chat Wallpaper: its page over Appearance, or from Settings' search.
+    private func openChatWallpaper() {
+        guard let navigation = navigationController, navigation.transitionCoordinator == nil else { return }
+        if let page, navigation.topViewController === page {
+            navigation.pushViewController(ChatWallpaperViewController(), animated: true)
+        } else if isTop {
+            if query != nil { endSearch() }
+            navigation.pushViewController(ChatWallpaperViewController(), animated: true)
+        }
+    }
+
+    /// A computer's look on this phone: the theme, the chat wallpaper and
+    /// whether it follows the person's computers (`ChatWallpapers`, the
+    /// phone's own, one for every computer), whether home shows projects
+    /// (desktop's account setting, which home follows; there is
     /// deliberately no renderer or layout choice here), whether a shimmer
     /// runs in Low Power Mode and whether a chat groups its tool calls (the
     /// phone's own, for every profile).
@@ -752,6 +769,11 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
             themes.map { theme in
                 Row(id: "theme-\(theme)", title: Self.themeName(theme), value: theme == current ? "✓" : nil, accessory: .none, action: { [weak self] in self?.setTheme(theme) })
             },
+            [Row(SettingsIndex.chatWallpaper, value: Strings.ChatWallpaper.name(ChatWallpapers.shared.activeWallpaper), action: { [weak self] in
+                self?.openChatWallpaper()
+            }), Row(SettingsIndex.syncWallpaper, accessory: .toggle, isOn: ChatWallpapers.shared.syncs, toggled: { on in
+                ChatWallpapers.shared.syncs = on
+            })].withFooter(Strings.ChatWallpaper.description),
             HappyCloud.isCloud(context.account.agentConnections.server(for: id)) ? [] : [Row(SettingsIndex.hideProjects, accessory: .toggle, isOn: projectsHidden, toggled: { [weak self] on in
                 guard let self, shown?.id == id, !HappyCloud.isCloud(context.account.agentConnections.server(for: id)),
                       let engine = context.account.agentConnections.syncEngine(for: id) else { return }

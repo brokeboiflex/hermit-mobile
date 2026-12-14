@@ -197,6 +197,36 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   `MarkdownLayout`, drawn by `MarkdownPiece`), wherever the app draws
   Markdown: desktop's message quote, a bar 2 wide and the quoted blocks
   10 past it in the secondary colour. happy-app reads them as text.
+- **One chat wallpaper, newest choice winning.** Every agent's chat
+  paints the phone's own choice (`ChatWallpapers`): one for every
+  computer, kept in `Application Support/Happy/ChatWallpaper` (a picture
+  chosen here also at up to 2048 px). Settings › Appearance › Chat
+  Wallpaper (`ChatWallpaperViewController`) picks None, a pattern or the
+  person's picture (PHPicker), sync on or off. Sync wallpaper
+  (`ChatWallpaperSyncing`, the phone's, on by default) makes the phone one
+  of the person's devices as desktop's `chatWallpaperSync.ts` has them:
+  the user setting `happy-desktop.appearance.chatWallpaper`
+  (`ChatWallpaperChoice`: `{ wallpaper, image?, chosenAt }`) is taken from
+  any computer holding a newer one and written to every computer holding
+  an older one or none, once its settings were read since it connected
+  (`ChatWallpaperSync`). `chosenAt` is a safe integer in `[0, 2^53 - 1)`
+  and custom `image` is validated against `^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$`
+  at ≤ 60 000 chars; anything else is unrecognized. Local picks stamp
+  `min(2^53 - 2, max(now, highest + 1))` against local, pending photo,
+  unrecognized ceiling, and ready computers; `chosenAt: 0` means never
+  chosen and is never pushed or persisted (any `chosenAt > 0` beats it).
+  Unrecognized remote values are kept distinct from empty, shown as None
+  across disconnects and computer switches, and overwritten only on an
+  explicit new local pick. Sends are serialized per computer, once a
+  `chosenAt` is sent it is never re-sent automatically, and writes send
+  `min(2^53 - 1, max(chosenAt, storedUpdatedAt))`. A picture goes out as desktop shrinks
+  one (≤ 60 000 characters of JPEG data URL); one taken from a computer is
+  kept and passed on as it came. Off, nothing is taken or sent, and the
+  chats keep what they show. Patterns are desktop's tiles byte for byte
+  (`Resources/ChatWallpapers`), 480 square from the top-left corner; a
+  picture covers the screen under the surface at 82%
+  (`ChatWallpaperLayout`, `ChatWallpaperView`). It holds still under the
+  transcript and the composer.
 - **A pairing's failure says what failed** (`PairingFailure`,
   `Strings.PairingFailures`): for a code with an HTTPS address, a
   certificate the phone doesn't trust, a name it can't find and a port

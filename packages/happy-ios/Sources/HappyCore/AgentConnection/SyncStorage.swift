@@ -55,6 +55,9 @@ public actor SyncStorage {
             // One pending action per slot (docs/offline-first.md).
             try db.execute(sql: "CREATE TABLE intent (slot TEXT PRIMARY KEY NOT NULL, id TEXT NOT NULL UNIQUE, value BLOB NOT NULL)")
         }
+        migrator.registerMigration("direct-v4-setting-updated-at") { db in
+            try db.execute(sql: "ALTER TABLE setting ADD COLUMN updatedAt DOUBLE")
+        }
         try migrator.migrate(database)
     }
 
@@ -119,7 +122,7 @@ public actor SyncStorage {
             if let settings {
                 try db.execute(sql: "DELETE FROM setting")
                 for setting in settings {
-                    try Self.saveSetting(setting.key, data: JSONEncoder().encode(setting.value), version: setting.version, db: db)
+                    try Self.saveSetting(setting.key, data: JSONEncoder().encode(setting.value), version: setting.version, updatedAt: setting.updatedAt, db: db)
                 }
             }
             try db.execute(sql: """
@@ -163,16 +166,24 @@ public actor SyncStorage {
         settingRevision += 1
         let data = try JSONEncoder().encode(authoritative?.value ?? pending.value)
         try database.write { db in
-            try Self.saveSetting(pending.key, data: data, version: authoritative?.version, db: db)
+            try Self.saveSetting(pending.key, data: data, version: authoritative?.version, updatedAt: authoritative?.updatedAt ?? pending.updatedAt, db: db)
             try db.execute(sql: "DELETE FROM pendingSetting WHERE key = ? AND mutationID = ?", arguments: [pending.key, pending.mutationID])
         }
     }
 
-    public func receiveSetting(_ key: String, value: JSONValue, version: String? = nil) throws {
+    public func receiveSetting(_ key: String, value: JSONValue, version: String? = nil, updatedAt: Double? = nil) throws {
         try checkOpen()
         settingRevision += 1
         let data = try JSONEncoder().encode(value)
-        try database.write { try Self.saveSetting(key, data: data, version: version, db: $0) }
+        try database.write { try Self.saveSetting(key, data: data, version: version, updatedAt: updatedAt, db: $0) }
+    }
+
+    /// The confirmed `updatedAt` the computer last reported for `key`, if any.
+    public func settingUpdatedAt(_ key: String) throws -> Double? {
+        try checkOpen()
+        return try database.read { db in
+            try Double.fetchOne(db, sql: "SELECT updatedAt FROM setting WHERE key = ?", arguments: [key])
+        }
     }
 
     /// Local pending values overlay the remote copy until acknowledged.
@@ -189,12 +200,12 @@ public actor SyncStorage {
         }
     }
 
-    private static func saveSetting(_ key: String, data: Data, version: String?, db: Database) throws {
+    private static func saveSetting(_ key: String, data: Data, version: String?, updatedAt: Double? = nil, db: Database) throws {
         try db.execute(sql: """
-            INSERT INTO setting(key, value, version) VALUES (?, ?, ?)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value, version = excluded.version
+            INSERT INTO setting(key, value, version, updatedAt) VALUES (?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, version = excluded.version, updatedAt = excluded.updatedAt
             WHERE setting.version IS NULL OR excluded.version > setting.version
-            """, arguments: [key, data, version])
+            """, arguments: [key, data, version, updatedAt])
     }
 
     public func enqueueMessage(_ message: QueuedMessage) throws {

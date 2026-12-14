@@ -69,6 +69,10 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
     /// screen, each drawn from its plan. A preview reads it too, from the
     /// start of the newest message.
     private let ultra = AgentChatUltraList()
+    /// The phone's chat wallpaper (`ChatWallpapers`) under the transcript
+    /// and the composer, holding still as the transcript scrolls.
+    private let wallpaper = ChatWallpaperView()
+    private var wallpaperWatch: Watch?
     private lazy var transcriptHeaderScrim = HeaderScrimView()
     private let introView = IntroView()
     /// New work's Task or Bot and name, until its first message shows.
@@ -317,6 +321,8 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         ultra.host = self
         ultra.onReachedOldest = { [weak self] in self?.loadOlder() }
         ultra.onRowShown = { [weak self] id in self?.reportFailure(id) }
+        view.addSubview(wallpaper)
+        wallpaperWatch = ChatWallpapers.shared.watch { [weak self] in self?.showWallpaper() }
         view.addSubview(ultra)
         if !previewing {
             // The header's own edge: the ground at the top, easing out
@@ -613,6 +619,7 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
             watch?.invalidate()
             modelsWatch?.invalidate()
             headerWatch?.invalidate()
+            wallpaperWatch?.invalidate()
             proposals.stop()
             // The list lets go of its rows, and of this screen with them.
             ultra.deactivate()
@@ -988,6 +995,20 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         rowName = (row.label, row.titled)
         applyTitle()
     }
+    /// The phone's chat wallpaper, whichever device chose it. A change
+    /// while the chat is on screen dissolves in.
+    private func showWallpaper() {
+        let next = ChatWallpapers.shared.shown
+        guard next != wallpaper.shown else { return }
+        guard view.window != nil else {
+            wallpaper.shown = next
+            return
+        }
+        UIView.transition(with: wallpaper, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+            self.wallpaper.shown = next
+        }
+    }
+
     /// Each failure card on screen in the conversation the person is
     /// looking at: the rows the transcript reports visible, as one comes on
     /// and as the screen comes to the front.
@@ -1606,6 +1627,7 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         // The transcript starts under the navigation bar and scrolls under
         // it; its foot is the composer's edge.
         if ultra.frame != view.bounds { ultra.frame = view.bounds }
+        if wallpaper.frame != view.bounds { wallpaper.frame = view.bounds }
         // A reply streaming at the foot is followed to its end while the
         // reader stays at the foot (`ChatFollow.unlimited`): upstream's two
         // lines left a conversation with messages in it showing the reply's
@@ -1675,6 +1697,7 @@ final class ChatViewController: UIViewController, ComposeHosting, KeyboardPushed
         previewPill.frame = layout.pill
         previewTitle.frame = layout.title.offsetBy(dx: -layout.pill.minX, dy: -layout.pill.minY)
         ultra.frame = view.bounds
+        wallpaper.frame = view.bounds
         ultra.setViewport(frame: view.bounds, insets: UIEdgeInsets(top: layout.listTop, left: 0, bottom: layout.listBottom, right: 0))
         layoutTranscript()
         previewFade.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: layout.fadeOpaque)
