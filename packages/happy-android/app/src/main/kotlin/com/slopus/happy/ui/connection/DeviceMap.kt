@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +113,7 @@ object DeviceMapTags {
 
     fun tile(id: DeviceId): String = "deviceMap.tile.${id.stableKey}"
     fun outsideLink(id: DeviceId): String = "deviceMap.outsideLink.${id.stableKey}"
+    fun outsideTile(id: DeviceId): String = "deviceMap.outsideTile.${id.stableKey}"
 }
 
 /**
@@ -264,6 +266,10 @@ fun DeviceMap(
                                                     current == tile.id -> {
                                                         selectedId = null
                                                         onOpenTileSettings(tile)
+                                                    }
+                                                    current.isPhone && tile.id.isPhone -> {
+                                                        // Phone–phone pairs have no control relationship; move selection instead.
+                                                        selectedId = tile.id
                                                     }
                                                     else -> {
                                                         selectedId = null
@@ -722,22 +728,33 @@ private fun NotLinkedStrip(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(tileIcon(tile.kind), size = 20.dp, color = colors.textSecondary)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tile.name,
-                            style = happyTextStyle(fontSize = 15, lineHeight = 20, weight = FontWeight.Medium),
-                            color = colors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = tileStatusLine(tile, nowMillis),
-                            style = happyTextStyle(fontSize = 12, lineHeight = 16),
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onTapTile(tile) }
+                            .padding(vertical = 4.dp)
+                            .testTag(DeviceMapTags.outsideTile(tile.id)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(tileIcon(tile.kind), size = 20.dp, color = colors.textSecondary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tile.name,
+                                style = happyTextStyle(fontSize = 15, lineHeight = 20, weight = FontWeight.Medium),
+                                color = colors.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = tileStatusLine(tile, nowMillis),
+                                style = happyTextStyle(fontSize = 12, lineHeight = 16),
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     TextButton(
                         onClick = { onTapLink(tile) },

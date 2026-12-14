@@ -358,4 +358,82 @@ class DeviceMapScreenTest {
             }
         }
     }
+
+    @Test
+    fun blocksPhonePhonePairSheetAndOpensTileSettingsFromNotLinkedStrip() {
+        val paired = listOf(
+            PairedComputerInfo("c1", "d1", "mac", "MacBook Pro", "darwin", connected = true),
+        )
+        val macNode = MeshNode(
+            nodeId = "mac",
+            isSelf = true,
+            online = true,
+            record = record(
+                name = "MacBook Pro",
+                phones = listOf(
+                    MeshLinksPhone(
+                        deviceId = "d-ipad",
+                        phoneId = "p-ipad",
+                        name = "Studio iPad",
+                        platform = "ios",
+                        computers = listOf(MeshLinksPhoneComputer("win", "d-win", "Windows PC", "win32")),
+                    ),
+                ),
+            ),
+        )
+        val graph = DeviceGraph.merge(
+            phone,
+            paired,
+            mapOf("c1" to MeshNodeListResponse("01a27146-0001-7000-8000-000000000001", listOf(macNode))),
+            emptyList(),
+        )
+        rule.setHappyContent {
+            AgentDevicesScreen(
+                snapshot = DeviceMapSnapshot(
+                    loadState = DevicesLoadState.Ready(listOf(macNode)),
+                    graph = graph,
+                ),
+            )
+        }
+
+        // Tapping two phones in turn must NOT open the computer pair sheet.
+        rule.node(DeviceMapTags.tile(DeviceId.Phone("p-me"))).performClick()
+        rule.node(DeviceMapTags.tile(DeviceId.Phone("p-ipad"))).performClick()
+        rule.node(DevicesTags.PAIR_SHEET).assertDoesNotExist()
+
+        // Tapping an outside-the-flow device row in NotLinkedStrip opens its tile settings sheet.
+        rule.node(DeviceMapTags.outsideTile(DeviceId.Computer("win"))).performClick()
+        rule.node(DevicesTags.TILE_SHEET).assertExists()
+    }
+
+    @Test
+    fun pendingComputerPairSheetAppliesLinkChange() {
+        val paired = listOf(
+            PairedComputerInfo("c1", "d1", "mac", "MacBook Pro", "darwin", connected = true),
+            PairedComputerInfo("cFresh", "dFresh", nodeId = null, "Fresh Mac", "darwin", connected = true),
+        )
+        val macNode = MeshNode(nodeId = "mac", isSelf = true, online = true, record = record("MacBook Pro"))
+        val graph = DeviceGraph.merge(
+            phone,
+            paired,
+            mapOf("c1" to MeshNodeListResponse("01a27146-0001-7000-8000-000000000001", listOf(macNode))),
+            emptyList(),
+        )
+        var requested: Triple<String, String, LinkWant>? = null
+        rule.setHappyContent {
+            AgentDevicesScreen(
+                snapshot = DeviceMapSnapshot(
+                    loadState = DevicesLoadState.Ready(listOf(macNode)),
+                    graph = graph,
+                ),
+                initialPairSheet = DeviceId.PendingComputer("cFresh") to DeviceId.Computer("mac"),
+                onRequestChange = { a, b, want -> requested = Triple(a, b, want) },
+            )
+        }
+
+        rule.node(DevicesTags.PAIR_SHEET).assertExists()
+        rule.node(DevicesTags.PAIR_OPT_BOTH).performClick()
+        rule.node(DevicesTags.PAIR_APPLY).assertIsEnabled().performClick()
+        assertEquals(Triple("pending:cFresh", "mac", LinkWant.Both), requested)
+    }
 }

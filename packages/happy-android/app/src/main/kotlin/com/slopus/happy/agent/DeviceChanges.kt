@@ -5,6 +5,7 @@ import com.slopus.happy.data.DiskThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,7 @@ interface DeviceChangesHost {
     suspend fun markRemovedLocally(connectionId: String)
     suspend fun updateKnownIdentity(connectionId: String, nodeId: String, platform: String?) {}
     suspend fun onReportReceived(connectionId: String, report: MeshNodeListResponse) {}
+    suspend fun onReportFailed(connectionId: String) {}
 }
 
 /**
@@ -82,11 +84,17 @@ class DeviceChanges(
         drainLocked()
     }
 
-    /** Cancels and removes a pending or failed pair change from the outbox. */
-    suspend fun cancel(a: String, b: String) = mutex.withLock {
+    /**
+     * Cancels a pending or failed pair change: removes it from the phone's outbox and,
+     * if any reachable computer still holds that pair in `record.links.pending`, sends
+     * `PUT /v0/mesh/links` with the current state to clear the daemon-held pending entry.
+     */
+    suspend fun cancel(a: String, b: String, current: LinkWant? = null) = mutex.withLock {
         ensureLoadedLocked()
         val pair = DevicePair(a, b)
+        val canonicalCurrent = current?.let { DevicePair.canonical(a, b, it).second }
         removeLocked(pair)
+        cancelDaemonPendingIfAny(pair, canonicalCurrent)
     }
 
     /**
@@ -148,8 +156,10 @@ class DeviceChanges(
         val client = host.client(connectionId)
             ?: throw AgentConnectionException(AgentConnectionException.Reason.Unavailable)
         client.revokeSelfDevice(paired.deviceId)
-        host.markRemovedLocally(connectionId)
-        sendPhoneReports()
+        withContext(NonCancellable) {
+            host.markRemovedLocally(connectionId)
+            sendPhoneReports()
+        }
     }
 
     /** Runs when the app comes to the foreground: refreshes phone reports and drains the outbox. */
@@ -254,15 +264,24 @@ class DeviceChanges(
         val nodesA = clientA?.let { fetchNodesQuietly(pairedA.connectionId, it) }
         val nodesB = clientB?.let { fetchNodesQuietly(pairedB.connectionId, it) }
 
+        val idA = nodesA?.nodes?.firstOrNull { it.isSelf }?.nodeId?.takeIf { it.isNotEmpty() }
+            ?: pairedA?.nodeId?.takeIf { it.isNotEmpty() }
+            ?: entry.a
+        val idB = nodesB?.nodes?.firstOrNull { it.isSelf }?.nodeId?.takeIf { it.isNotEmpty() }
+            ?: pairedB?.nodeId?.takeIf { it.isNotEmpty() }
+            ?: entry.b
+
         if (entry.want == LinkWant.None) {
-            executeUnlinkLocked(entry, paired, pairedA, clientA, nodesA, pairedB, clientB, nodesB)
+            executeUnlinkLocked(entry, idA, idB, paired, pairedA, clientA, nodesA, pairedB, clientB, nodesB)
         } else {
-            executeLinkOrDirectionLocked(entry, paired, pairedA, clientA, nodesA, pairedB, clientB, nodesB)
+            executeLinkOrDirectionLocked(entry, idA, idB, paired, pairedA, clientA, nodesA, pairedB, clientB, nodesB)
         }
     }
 
     private suspend fun executeLinkOrDirectionLocked(
         entry: PendingDeviceChange,
+        idA: String,
+        idB: String,
         paired: List<PairedComputerInfo>,
         pairedA: PairedComputerInfo?,
         clientA: AgentClient?,
@@ -271,40 +290,44 @@ class DeviceChanges(
         clientB: AgentClient?,
         nodesB: MeshNodeListResponse?,
     ) {
-        val alreadyLinkedOnA = nodesA?.nodes?.any { !it.isSelf && it.nodeId == entry.b } == true
-        val alreadyLinkedOnB = nodesB?.nodes?.any { !it.isSelf && it.nodeId == entry.a } == true
+        val alreadyLinkedOnA = nodesA?.nodes?.any { !it.isSelf && it.nodeId == idB } == true
+        val alreadyLinkedOnB = nodesB?.nodes?.any { !it.isSelf && it.nodeId == idA } == true
         val alreadyLinked = alreadyLinkedOnA || alreadyLinkedOnB
 
         // Case 1: Both ends are directly paired with this phone and not yet linked -> pair them directly.
-        if (!alreadyLinked && pairedA != null && clientA != null && pairedB != null && clientB != null) {
-            if (nodesA == null || nodesB == null) {
+        if (!alreadyLinked && pairedA != null && pairedB != null) {
+            if (clientA == null || clientB == null || nodesA == null || nodesB == null) {
                 val waiting = buildList {
-                    if (nodesA == null) add(entry.a)
-                    if (nodesB == null) add(entry.b)
+                    if (clientA == null || nodesA == null) add(idA)
+                    if (clientB == null || nodesB == null) add(idB)
                 }
                 upsertLocked(entry.copy(waitingFor = waiting, failure = null))
                 return
             }
 
-            val pairResult = pairComputers(clientA, clientB)
+            val pairResult = pairComputers(clientA, clientB, idA, idB)
             when (pairResult) {
                 is PairAttemptResult.Paired -> {
-                    // Refresh both reports now that they are paired.
-                    fetchNodesQuietly(pairedA.connectionId, clientA)
-                    fetchNodesQuietly(pairedB.connectionId, clientB)
+                    // Refresh both reports now that they are paired: a fresh daemon mints its nodeId here.
+                    val freshA = fetchNodesQuietly(pairedA.connectionId, clientA)
+                    val freshB = fetchNodesQuietly(pairedB.connectionId, clientB)
+                    val finalIdA = freshA?.nodes?.firstOrNull { it.isSelf }?.nodeId?.takeIf { it.isNotEmpty() } ?: idA
+                    val finalIdB = freshB?.nodes?.firstOrNull { it.isSelf }?.nodeId?.takeIf { it.isNotEmpty() } ?: idB
                     // Newly paired peers default to both ways; only call PUT /v0/mesh/links when restricting direction.
                     if (entry.want == LinkWant.Both) {
                         removeLocked(entry.pair)
+                        sendPhoneReports()
                     } else {
-                        val applied = applyDirectionViaPutLinks(entry, paired, pairedA, clientA, pairedB, clientB)
-                        if (applied) {
+                        val applied = applyDirectionViaPutLinks(entry, finalIdA, finalIdB, paired, pairedA, clientA, pairedB, clientB)
+                        if (applied == PutLinksOutcome.Done) {
                             removeLocked(entry.pair)
                         }
+                        sendPhoneReports()
                     }
                     return
                 }
                 is PairAttemptResult.Offline -> {
-                    val waiting = pairResult.waitingFor.ifEmpty { listOf(entry.a, entry.b) }
+                    val waiting = pairResult.waitingFor.ifEmpty { listOf(idA, idB) }
                     upsertLocked(entry.copy(waitingFor = waiting, failure = null))
                     return
                 }
@@ -316,14 +339,16 @@ class DeviceChanges(
         }
 
         // Case 2: Already linked, or one/both ends reached via another paired computer -> PUT /v0/mesh/links.
-        val done = applyDirectionViaPutLinks(entry, paired, pairedA, clientA, pairedB, clientB)
-        if (done) {
+        val outcome = applyDirectionViaPutLinks(entry, idA, idB, paired, pairedA, clientA, pairedB, clientB)
+        if (outcome == PutLinksOutcome.Done) {
             removeLocked(entry.pair)
         }
     }
 
     private suspend fun executeUnlinkLocked(
         entry: PendingDeviceChange,
+        idA: String,
+        idB: String,
         paired: List<PairedComputerInfo>,
         pairedA: PairedComputerInfo?,
         clientA: AgentClient?,
@@ -333,20 +358,19 @@ class DeviceChanges(
         nodesB: MeshNodeListResponse?,
     ) {
         // First try PUT /v0/mesh/links (handles both direct and two-hop unlinking, and remembers pending on the daemon).
-        val done = applyDirectionViaPutLinks(entry, paired, pairedA, clientA, pairedB, clientB)
-        if (done) {
+        val outcome = applyDirectionViaPutLinks(entry, idA, idB, paired, pairedA, clientA, pairedB, clientB)
+        if (outcome == PutLinksOutcome.Done) {
             removeLocked(entry.pair)
             return
         }
-        // If PUT /v0/mesh/links was unsupported (older daemon) and we didn't record a failure, try DELETE /v0/mesh/nodes/:id.
-        val current = pendingState.value.firstOrNull { it.pair == entry.pair }
-        if (current?.failure != null) return
+        // Only fall back to DELETE /v0/mesh/nodes/:id when PUT /v0/mesh/links is unsupported (older daemon).
+        if (outcome != PutLinksOutcome.Unsupported) return
 
-        var aDone = nodesA != null && nodesA.nodes.none { !it.isSelf && it.nodeId == entry.b }
-        var bDone = nodesB != null && nodesB.nodes.none { !it.isSelf && it.nodeId == entry.a }
+        var aDone = nodesA != null && nodesA.nodes.none { !it.isSelf && it.nodeId == idB }
+        var bDone = nodesB != null && nodesB.nodes.none { !it.isSelf && it.nodeId == idA }
         if (pairedA != null && clientA != null && nodesA != null && !aDone) {
             try {
-                val res = clientA.removeMeshNode(entry.b)
+                val res = clientA.removeMeshNode(idB)
                 if (res.removed) aDone = true
                 if (res.peerForgot) bDone = true
                 fetchNodesQuietly(pairedA.connectionId, clientA)
@@ -364,7 +388,7 @@ class DeviceChanges(
         }
         if (pairedB != null && clientB != null && nodesB != null && !bDone) {
             try {
-                val res = clientB.removeMeshNode(entry.a)
+                val res = clientB.removeMeshNode(idA)
                 if (res.removed) bDone = true
                 if (res.peerForgot) aDone = true
                 fetchNodesQuietly(pairedB.connectionId, clientB)
@@ -385,38 +409,44 @@ class DeviceChanges(
             removeLocked(entry.pair)
         } else {
             val waiting = buildList {
-                if (!aDone) add(entry.a)
-                if (!bDone) add(entry.b)
+                if (!aDone) add(idA)
+                if (!bDone) add(idB)
             }
             upsertLocked(entry.copy(waitingFor = waiting, failure = null))
         }
     }
 
+    private enum class PutLinksOutcome { Done, Waiting, Failed, Unsupported }
+
     /**
-     * Calls `PUT /v0/mesh/links` on whichever paired computers can reach `a` and `b`.
-     * Returns true when both ends are `Done`. Otherwise updates the outbox entry with
-     * either `waitingFor` (if pending/offline) or `failure` (if refused/failed).
+     * Calls `PUT /v0/mesh/links` on whichever paired computers can reach `idA` and `idB`.
+     * An offline end that this phone is directly paired with waits (`waitingFor`) rather than
+     * turning into a permanent `out_of_reach` failure when the other end cannot reach it.
      */
     private suspend fun applyDirectionViaPutLinks(
         entry: PendingDeviceChange,
+        idA: String,
+        idB: String,
         paired: List<PairedComputerInfo>,
         pairedA: PairedComputerInfo?,
         clientA: AgentClient?,
         pairedB: PairedComputerInfo?,
         clientB: AgentClient?,
-    ): Boolean {
+    ): PutLinksOutcome {
         var statusA: MeshLinkEndStatus? = null
         var statusB: MeshLinkEndStatus? = null
         var lastFailure: MeshLinkFailure? = null
         var anyAttempted = false
         var anyUnsupported = false
+        var aOffline = pairedA != null && clientA == null
+        var bOffline = pairedB != null && clientB == null
 
-        suspend fun ask(connectionId: String, client: AgentClient) {
+        suspend fun ask(connectionId: String, client: AgentClient, endRole: Char?) {
             anyAttempted = true
             try {
                 val res = client.updateMeshLinks(
-                    a = entry.a,
-                    b = entry.b,
+                    a = idA,
+                    b = idB,
                     want = entry.want,
                     idempotencyKey = entry.idempotencyKey,
                 )
@@ -439,56 +469,65 @@ class DeviceChanges(
                     else -> lastFailure = MeshLinkFailure(e.effectiveReason)
                 }
             } catch (_: AgentConnectionException) {
-                // Offline or unreachable over transport — leave status null so we wait for reconnect.
+                if (endRole == 'a') aOffline = true
+                if (endRole == 'b') bOffline = true
+                host.onReportFailed(connectionId)
             } catch (_: Exception) {
-                // Transient transport error — wait for reconnect.
+                if (endRole == 'a') aOffline = true
+                if (endRole == 'b') bOffline = true
+                host.onReportFailed(connectionId)
             }
         }
 
         if (clientA != null && pairedA != null) {
-            ask(pairedA.connectionId, clientA)
+            ask(pairedA.connectionId, clientA, 'a')
         }
         if ((statusA != MeshLinkEndStatus.Done || statusB != MeshLinkEndStatus.Done) && clientB != null && pairedB != null) {
-            ask(pairedB.connectionId, clientB)
+            ask(pairedB.connectionId, clientB, 'b')
         }
         // Two-hop fallback: if neither A nor B was directly paired, try other paired computers.
-        if (clientA == null && clientB == null) {
+        if (pairedA == null && pairedB == null) {
             for (other in paired) {
                 val otherClient = host.client(other.connectionId) ?: continue
-                ask(other.connectionId, otherClient)
+                ask(other.connectionId, otherClient, null)
                 if (statusA == MeshLinkEndStatus.Done && statusB == MeshLinkEndStatus.Done) break
             }
         }
 
         if (statusA == MeshLinkEndStatus.Done && statusB == MeshLinkEndStatus.Done) {
-            return true
+            return PutLinksOutcome.Done
         }
         if (lastFailure != null) {
             upsertLocked(entry.copy(failure = lastFailure))
-            return false
+            return PutLinksOutcome.Failed
         }
         if (anyUnsupported && statusA == null && statusB == null) {
-            // Let unlink fallback handle older daemons; for link changes surface generic failure.
+            // Let unlink fallback handle older daemons; for link changes surface failure.
             if (entry.want != LinkWant.None) {
                 upsertLocked(entry.copy(failure = MeshLinkFailure("out_of_reach")))
+                return PutLinksOutcome.Failed
             }
-            return false
+            return PutLinksOutcome.Unsupported
         }
-        if (statusA == MeshLinkEndStatus.OutOfReach || statusB == MeshLinkEndStatus.OutOfReach) {
+        // An end the phone is directly paired with is NEVER permanently out_of_reach just because
+        // the other end couldn't reach it while it was offline — it waits to come back online.
+        val aOutOfReach = statusA == MeshLinkEndStatus.OutOfReach && pairedA == null
+        val bOutOfReach = statusB == MeshLinkEndStatus.OutOfReach && pairedB == null
+        if (aOutOfReach || bOutOfReach) {
             upsertLocked(entry.copy(failure = MeshLinkFailure("out_of_reach")))
-            return false
+            return PutLinksOutcome.Failed
         }
 
         val waiting = buildList {
-            if (statusA != MeshLinkEndStatus.Done) add(entry.a)
-            if (statusB != MeshLinkEndStatus.Done) add(entry.b)
-        }
+            if (statusA != MeshLinkEndStatus.Done || aOffline) add(idA)
+            if (statusB != MeshLinkEndStatus.Done || bOffline) add(idB)
+        }.distinct()
         if (!anyAttempted) {
-            upsertLocked(entry.copy(waitingFor = listOf(entry.a, entry.b), failure = null))
+            upsertLocked(entry.copy(waitingFor = listOf(idA, idB), failure = null))
         } else {
             upsertLocked(entry.copy(waitingFor = waiting, failure = null))
         }
-        return false
+        return PutLinksOutcome.Waiting
     }
 
     private fun mergeEndStatus(current: MeshLinkEndStatus?, next: MeshLinkEndStatus): MeshLinkEndStatus = when {
@@ -511,19 +550,29 @@ class DeviceChanges(
      * `POST /v0/mesh/pairing/accept` (60 s deadline), cancels the invitation on any
      * failure, and tries the reverse direction on address/reachability errors.
      */
-    private suspend fun pairComputers(inviter: AgentClient, accepter: AgentClient): PairAttemptResult {
-        val first = tryOneDirection(inviter, accepter)
+    private suspend fun pairComputers(
+        inviter: AgentClient,
+        accepter: AgentClient,
+        inviterId: String,
+        accepterId: String,
+    ): PairAttemptResult {
+        val first = tryOneDirection(inviter, accepter, inviterId, accepterId)
         if (first is PairAttemptResult.Paired || first is PairAttemptResult.Offline) return first
         val reason = (first as PairAttemptResult.Failed).failure.reason
         if (reason in REVERSE_RETRY_REASONS) {
-            val second = tryOneDirection(accepter, inviter)
+            val second = tryOneDirection(accepter, inviter, accepterId, inviterId)
             if (second is PairAttemptResult.Paired || second is PairAttemptResult.Offline) return second
             return second
         }
         return first
     }
 
-    private suspend fun tryOneDirection(inviter: AgentClient, accepter: AgentClient): PairAttemptResult {
+    private suspend fun tryOneDirection(
+        inviter: AgentClient,
+        accepter: AgentClient,
+        inviterId: String,
+        accepterId: String,
+    ): PairAttemptResult {
         val created = try {
             inviter.createMeshInvitation()
         } catch (e: CancellationException) {
@@ -532,12 +581,12 @@ class DeviceChanges(
             return PairAttemptResult.Failed(MeshLinkFailure(e.effectiveReason))
         } catch (e: AgentConnectionException) {
             return if (e.reason == AgentConnectionException.Reason.Unavailable) {
-                PairAttemptResult.Offline(emptyList())
+                PairAttemptResult.Offline(listOf(inviterId))
             } else {
                 PairAttemptResult.Failed(MeshLinkFailure("refused"))
             }
         } catch (_: Exception) {
-            return PairAttemptResult.Offline(emptyList())
+            return PairAttemptResult.Offline(listOf(inviterId))
         }
 
         val invitationId = created.invitation.invitationId
@@ -557,12 +606,12 @@ class DeviceChanges(
             }
         } catch (e: AgentConnectionException) {
             if (e.reason == AgentConnectionException.Reason.Unavailable) {
-                PairAttemptResult.Offline(emptyList())
+                PairAttemptResult.Offline(listOf(accepterId))
             } else {
                 PairAttemptResult.Failed(MeshLinkFailure("refused"))
             }
         } catch (_: Exception) {
-            PairAttemptResult.Offline(emptyList())
+            PairAttemptResult.Offline(listOf(accepterId))
         } finally {
             if (!accepted) {
                 cancelQuietly(inviter, invitationId)
@@ -571,12 +620,70 @@ class DeviceChanges(
     }
 
     private suspend fun cancelQuietly(inviter: AgentClient, invitationId: String) {
-        try {
-            inviter.cancelMeshInvitation(invitationId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Invitation may already have expired or been consumed.
+        withContext(NonCancellable) {
+            try {
+                inviter.cancelMeshInvitation(invitationId)
+            } catch (_: Exception) {
+                // Invitation may already have expired or been consumed.
+            }
+        }
+    }
+
+    private suspend fun cancelDaemonPendingIfAny(pair: DevicePair, current: LinkWant?) {
+        val paired = resolveKnownIdentities(host.pairedComputers())
+        val orderedTargets = buildList {
+            bestPairedFor(pair.a, paired)?.let(::add)
+            bestPairedFor(pair.b, paired)?.let(::add)
+            addAll(paired)
+        }.distinctBy { it.connectionId }
+
+        for (target in orderedTargets) {
+            val client = host.client(target.connectionId) ?: continue
+            val nodes = fetchNodesQuietly(target.connectionId, client) ?: continue
+            val selfPending = nodes.nodes.firstOrNull { it.isSelf }?.record?.links?.pending.orEmpty()
+            val hasPair = selfPending.any { DevicePair(it.a, it.b) == pair }
+            if (!hasPair) continue
+            val restoreWant = current ?: inferCurrentWantFromNodes(nodes, pair)
+            try {
+                client.updateMeshLinks(
+                    a = pair.a,
+                    b = pair.b,
+                    want = restoreWant,
+                    idempotencyKey = AgentClient.newId(),
+                )
+                fetchNodesQuietly(target.connectionId, client)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Best-effort cancellation on reachable daemons.
+            }
+        }
+    }
+
+    private fun inferCurrentWantFromNodes(report: MeshNodeListResponse, pair: DevicePair): LinkWant {
+        var aControlsB = false
+        var bControlsA = false
+        val selfNode = report.nodes.firstOrNull { it.isSelf }
+        val selfId = selfNode?.nodeId
+        for (node in report.nodes) {
+            val nid = node.nodeId ?: continue
+            if (!node.isSelf && selfId != null) {
+                if (selfId == pair.a && nid == pair.b) {
+                    bControlsA = node.peerControlsThis ?: true
+                } else if (selfId == pair.b && nid == pair.a) {
+                    aControlsB = node.peerControlsThis ?: true
+                }
+            }
+            for (peer in node.record?.links?.peers.orEmpty()) {
+                if (nid == pair.a && peer.nodeId == pair.b) bControlsA = peer.peerControlsThis
+                if (nid == pair.b && peer.nodeId == pair.a) aControlsB = peer.peerControlsThis
+            }
+        }
+        return when {
+            aControlsB && bControlsA -> LinkWant.Both
+            aControlsB -> LinkWant.AControlsB
+            bControlsA -> LinkWant.BControlsA
+            else -> LinkWant.None
         }
     }
 
@@ -615,12 +722,17 @@ class DeviceChanges(
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        host.onReportFailed(connectionId)
         null
     }
 
-    private fun bestPairedFor(nodeId: String, paired: List<PairedComputerInfo>): PairedComputerInfo? =
-        paired.filter { it.nodeId == nodeId }
+    private fun bestPairedFor(id: String, paired: List<PairedComputerInfo>): PairedComputerInfo? {
+        val byNode = paired.filter { !it.nodeId.isNullOrEmpty() && it.nodeId == id }
             .maxWithOrNull(compareBy<PairedComputerInfo> { it.connected }.thenBy { it.addedAt })
+        if (byNode != null) return byNode
+        val connId = id.removePrefix(DeviceId.PENDING_PREFIX)
+        return paired.firstOrNull { it.connectionId == connId }
+    }
 
     // --- Atomic outbox persistence (always on Dispatchers.IO) ---
 

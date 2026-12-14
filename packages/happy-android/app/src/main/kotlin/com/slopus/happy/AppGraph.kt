@@ -81,6 +81,7 @@ import com.slopus.happy.connection.CloudAccount
 import com.slopus.happy.connection.HappyCloud
 import com.slopus.happy.connection.TailcatTransport
 import com.slopus.happy.connection.agentTransport
+import com.slopus.happy.connection.changes
 import com.slopus.happy.connection.networkPath
 import com.slopus.happy.connection.defaultNetwork
 import com.slopus.happy.sync.AccountSync
@@ -111,6 +112,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -324,7 +326,7 @@ class AppGraph(
 
     val store = HappyStore(database(openAccountId()))
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
      * Stops everything the graph runs. It ends with its application, which
@@ -587,15 +589,22 @@ class AppGraph(
             start = start,
             onPaired = { deviceChanges.afterPairing() },
             onLinkWithOthers = { added, others ->
-                // Learn the new computer's nodeId and send phone reports before queuing pair links.
+                // Send phone reports, then queue pair links using minted nodeIds or pending:<connectionId>
+                // so brand-new daemons (whose nodeId is null until first pairing) still link cleanly.
                 deviceChanges.sendPhoneReports()
                 val paired = deviceChangesHost.pairedComputers()
-                val newNodeId = paired.firstOrNull { it.connectionId == added.id }?.nodeId
-                val otherIds = others.mapNotNull { o -> paired.firstOrNull { it.connectionId == o.id }?.nodeId }
-                if (!newNodeId.isNullOrEmpty() && otherIds.isNotEmpty()) {
-                    deviceChanges.linkWithOtherComputers(newNodeId, otherIds)
+                val newId = paired.firstOrNull { it.connectionId == added.id }?.nodeId?.takeIf { it.isNotEmpty() }
+                    ?: "${com.slopus.happy.agent.DeviceId.PENDING_PREFIX}${added.id}"
+                val otherIds = others.map { o ->
+                    paired.firstOrNull { it.connectionId == o.id }?.nodeId?.takeIf { it.isNotEmpty() }
+                        ?: "${com.slopus.happy.agent.DeviceId.PENDING_PREFIX}${o.id}"
+                }.distinct().filter { it != newId }
+                if (otherIds.isNotEmpty()) {
+                    deviceChanges.linkWithOtherComputers(newId, otherIds)
                 }
-                newNodeId
+                val refreshed = deviceChangesHost.pairedComputers()
+                refreshed.firstOrNull { it.connectionId == added.id }?.nodeId?.takeIf { it.isNotEmpty() }
+                    ?: newId
             },
         ).also { it.start(code) }
     }
@@ -809,13 +818,20 @@ class AppGraph(
                 .mapNotNull { conn ->
                     val creds = agentConnections.credentials(conn.id) ?: return@mapNotNull null
                     val session = agentSessions.session(conn.id)
+                    val meshReachable = meshReports.isReachable(conn.id)
+                    val connected = when {
+                        openAgentId.value == conn.id && session != null ->
+                            session.status.value == com.slopus.happy.agent.AgentLinkStatus.Connected
+                        meshReachable != null -> meshReachable
+                        else -> session?.status?.value == com.slopus.happy.agent.AgentLinkStatus.Connected
+                    }
                     com.slopus.happy.agent.PairedComputerInfo(
                         connectionId = conn.id,
                         deviceId = creds.deviceId,
                         nodeId = conn.nodeId,
                         name = conn.name,
                         platform = conn.platform,
-                        connected = session?.status?.value == com.slopus.happy.agent.AgentLinkStatus.Connected,
+                        connected = connected,
                         addedAt = conn.addedAt,
                         canLink = session?.meshPairingAvailable?.value ?: true,
                     )
@@ -838,6 +854,10 @@ class AppGraph(
 
         override suspend fun onReportReceived(connectionId: String, report: com.slopus.happy.agent.MeshNodeListResponse) {
             meshReports.record(connectionId, report)
+        }
+
+        override suspend fun onReportFailed(connectionId: String) {
+            meshReports.markUnreachable(connectionId)
         }
     }
 
@@ -875,6 +895,27 @@ class AppGraph(
         scope.launch {
             agentConnections.accounts.collect {
                 if (foreground.value) deviceChanges.launchConnectionChanged(scope)
+            }
+        }
+        scope.launch {
+            appContext.defaultNetwork().changes().collect {
+                if (foreground.value) deviceChanges.launchConnectionChanged(scope)
+            }
+        }
+        scope.launch {
+            openAgentId.collectLatest { id ->
+                if (id == null) return@collectLatest
+                val session = agentSessions.session(id) ?: return@collectLatest
+                var wasConnected = session.status.value == com.slopus.happy.agent.AgentLinkStatus.Connected
+                session.status.collect { st ->
+                    val nowConnected = st == com.slopus.happy.agent.AgentLinkStatus.Connected
+                    if (nowConnected && !wasConnected && foreground.value) {
+                        deviceChanges.launchConnectionChanged(scope)
+                    } else if (!nowConnected && wasConnected) {
+                        meshReports.markUnreachable(id)
+                    }
+                    wasConnected = nowConnected
+                }
             }
         }
     }

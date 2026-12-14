@@ -9,8 +9,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -122,13 +124,16 @@ class DevicesFixturesActivity : ComponentActivity() {
                             onLinkAllComputers = ::finish,
                         )
                     }
-                    "live" -> LiveDevicesHarness(
+                    "live", "live_ask_link" -> LiveDevicesHarness(
                         agentA = intent.getStringExtra("devices.agentA").orEmpty(),
                         tokenA = intent.getStringExtra("devices.tokenA").orEmpty(),
                         deviceIdA = intent.getStringExtra("devices.deviceIdA") ?: "dev-a",
                         agentB = intent.getStringExtra("devices.agentB"),
                         tokenB = intent.getStringExtra("devices.tokenB"),
                         deviceIdB = intent.getStringExtra("devices.deviceIdB") ?: "dev-b",
+                        nameA = intent.getStringExtra("devices.nameA") ?: "Agent A",
+                        nameB = intent.getStringExtra("devices.nameB") ?: "Agent B",
+                        startWithAskLink = scene == "live_ask_link",
                         outboxFile = outboxFile,
                         onBack = ::finish,
                     )
@@ -382,6 +387,9 @@ private fun LiveDevicesHarness(
     agentB: String?,
     tokenB: String?,
     deviceIdB: String,
+    nameA: String,
+    nameB: String,
+    startWithAskLink: Boolean,
     outboxFile: File,
     onBack: () -> Unit,
 ) {
@@ -410,10 +418,12 @@ private fun LiveDevicesHarness(
             override suspend fun thisPhone() = phone
             override suspend fun pairedComputers(): List<PairedComputerInfo> = buildList {
                 if ("connA" !in removed) {
-                    add(PairedComputerInfo("connA", deviceIdA, nodeIds["connA"], nodeIds["connA"] ?: "Agent A", platforms["connA"] ?: "darwin", connected = onlineFlags["connA"] != false))
+                    val reachable = reportsStore.isReachable("connA") ?: (onlineFlags["connA"] != false)
+                    add(PairedComputerInfo("connA", deviceIdA, nodeIds["connA"], nodeIds["connA"] ?: nameA, platforms["connA"] ?: "darwin", connected = reachable))
                 }
                 if ("connB" in clients && "connB" !in removed) {
-                    add(PairedComputerInfo("connB", deviceIdB, nodeIds["connB"], nodeIds["connB"] ?: "Agent B", platforms["connB"] ?: "darwin", connected = onlineFlags["connB"] != false))
+                    val reachable = reportsStore.isReachable("connB") ?: (onlineFlags["connB"] != false)
+                    add(PairedComputerInfo("connB", deviceIdB, nodeIds["connB"], nodeIds["connB"] ?: nameB, platforms["connB"] ?: "darwin", connected = reachable))
                 }
             }
             override suspend fun client(connectionId: String) = if (connectionId in removed) null else clients[connectionId]
@@ -424,6 +434,9 @@ private fun LiveDevicesHarness(
             }
             override suspend fun onReportReceived(connectionId: String, report: MeshNodeListResponse) {
                 reportsStore.record(connectionId, report)
+            }
+            override suspend fun onReportFailed(connectionId: String) {
+                reportsStore.markUnreachable(connectionId)
             }
         }
     }
@@ -442,6 +455,9 @@ private fun LiveDevicesHarness(
         )
     }
     DisposableEffect(monitor) { onDispose { monitor.close() } }
+
+    var showAskLink by remember(startWithAskLink) { mutableStateOf(startWithAskLink) }
+    var linkingAsk by remember { mutableStateOf(false) }
 
     // Mirror AppGraph.setForeground(true): drain outbox and refresh on every resume/foreground.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -485,10 +501,46 @@ private fun LiveDevicesHarness(
         }
     }
 
+    if (showAskLink) {
+        val added = AgentConnection(id = "connA", name = nameA, addedAt = 2000)
+        val others = listOf(AgentConnection(id = "connB", name = nameB, addedAt = 1000))
+        PairingScreen(
+            state = PairingState.AskLink(added, others, linking = linkingAsk),
+            onConfirm = {},
+            onReject = {},
+            onBack = onBack,
+            onDone = { showAskLink = false },
+            onLinkPhoneOnly = { showAskLink = false },
+            onLinkAllComputers = {
+                if (!linkingAsk) {
+                    linkingAsk = true
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            // Mirrors AppGraph.onLinkWithOthers: uses pending:<connectionId> when nodeId is null.
+                            changes.sendPhoneReports()
+                            val paired = host.pairedComputers()
+                            val newId = paired.firstOrNull { it.connectionId == "connA" }?.nodeId?.takeIf { it.isNotEmpty() }
+                                ?: "${DeviceId.PENDING_PREFIX}connA"
+                            val otherId = paired.firstOrNull { it.connectionId == "connB" }?.nodeId?.takeIf { it.isNotEmpty() }
+                                ?: "${DeviceId.PENDING_PREFIX}connB"
+                            changes.linkWithOtherComputers(newId, listOf(otherId))
+                            monitor.refresh()
+                        }
+                        withContext(Dispatchers.Main) {
+                            linkingAsk = false
+                            showAskLink = false
+                        }
+                    }
+                }
+            },
+        )
+        return
+    }
+
     val snapshot by monitor.snapshot.collectAsStateWithLifecycle()
     AgentDevicesScreen(
         snapshot = snapshot,
-        connectedFallbackName = "Agent A",
+        connectedFallbackName = nameA,
         onBack = onBack,
         onRefresh = { scope.launch { monitor.refresh() } },
         onWake = { id -> scope.launch { monitor.wake(id) } },

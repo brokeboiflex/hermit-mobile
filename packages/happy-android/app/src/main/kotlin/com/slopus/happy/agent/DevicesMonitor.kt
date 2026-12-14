@@ -5,8 +5,10 @@ import com.slopus.happy.data.DiskThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,29 +78,41 @@ data class DeviceMapSnapshot(
 class MeshReportsStore(private val orderFile: File? = null) {
     private val lock = Mutex()
     private val reportsState = MutableStateFlow<Map<String, MeshNodeListResponse>>(emptyMap())
+    private val reachabilityState = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val orderState = MutableStateFlow<List<DeviceId>>(emptyList())
     private var orderLoaded = false
 
     val reports: StateFlow<Map<String, MeshNodeListResponse>> = reportsState.asStateFlow()
+    val reachability: StateFlow<Map<String, Boolean>> = reachabilityState.asStateFlow()
     val seenOrder: StateFlow<List<DeviceId>> = orderState.asStateFlow()
+
+    /** Latest mesh-read reachability for [connectionId], or null if not yet probed. */
+    fun isReachable(connectionId: String): Boolean? = reachabilityState.value[connectionId]
 
     suspend fun loadOrderIfNeeded() {
         lock.withLock { ensureLoadedLocked() }
     }
 
-    /** Records a newer report for [connectionId] (keeping the greater `version`). */
+    /** Records a live report for [connectionId] (keeping the greater `version`) and marks it reachable. */
     suspend fun record(connectionId: String, report: MeshNodeListResponse) {
         lock.withLock {
             ensureLoadedLocked()
+            reachabilityState.update { it + (connectionId to true) }
             val existing = reportsState.value[connectionId]
             if (existing != null && report.version < existing.version) return@withLock
             reportsState.value = reportsState.value + (connectionId to report)
         }
     }
 
-    /** Removes stored reports when a paired connection is removed. */
+    /** Marks [connectionId] unreachable after a failed live mesh read while preserving its last report. */
+    fun markUnreachable(connectionId: String) {
+        reachabilityState.update { it + (connectionId to false) }
+    }
+
+    /** Removes stored reports and reachability when a paired connection is removed. */
     fun remove(connectionId: String) {
         reportsState.update { it - connectionId }
+        reachabilityState.update { it - connectionId }
     }
 
     /** Appends any newly-seen [DeviceId]s to [seenOrder] and persists atomically on IO. */
@@ -162,17 +176,21 @@ class DeviceMapMonitor(
     private val reportsStore: MeshReportsStore,
     private val fallbackPhone: ThisPhoneInfo,
     parentScope: CoroutineScope,
+    private val mutationScope: CoroutineScope = parentScope,
 ) {
-    private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]) + Dispatchers.IO)
     private val stateLock = Mutex()
+    private val rebuildLock = Mutex()
     private val snapshotState = MutableStateFlow(DeviceMapSnapshot())
 
     val snapshot: StateFlow<DeviceMapSnapshot> = snapshotState.asStateFlow()
+    val isActive: Boolean get() = scope.isActive
 
     private var loadState: DevicesLoadState = DevicesLoadState.Loading
     private var wakes: Map<String, DeviceWake> = emptyMap()
     private var canLink: Boolean = true
     private var activeVersion: String = ""
+    private var lastActiveOfflineIds: Set<String> = emptySet()
 
     init {
         scope.launch {
@@ -186,14 +204,17 @@ class DeviceMapMonitor(
                 if (event.type == MeshWire.EVENT_MESH_UPDATED || event.type == AgentEvent.HELLO) {
                     refresh()
                     if (event.type == AgentEvent.HELLO) {
-                        changes?.connectionChanged()
+                        changes?.launchConnectionChanged(mutationScope)
                     }
                 }
             }
         }
-        // Re-merge graph whenever any paired computer's report or the phone outbox changes.
+        // Re-merge graph whenever any paired computer's report, reachability, or the phone outbox changes.
         scope.launch {
             reportsStore.reports.collect { rebuildGraph() }
+        }
+        scope.launch {
+            reportsStore.reachability.collect { rebuildGraph() }
         }
         if (changes != null) {
             scope.launch {
@@ -215,6 +236,7 @@ class DeviceMapMonitor(
                 return
             }
         } catch (_: Exception) {
+            reportsStore.markUnreachable(activeConnectionId)
             setLoadState(DevicesLoadState.Failed)
             return
         }
@@ -238,6 +260,7 @@ class DeviceMapMonitor(
             }
             return
         } catch (_: Exception) {
+            reportsStore.markUnreachable(activeConnectionId)
             setLoadState(DevicesLoadState.Failed)
             return
         }
@@ -248,7 +271,12 @@ class DeviceMapMonitor(
             host?.updateKnownIdentity(activeConnectionId, selfNode!!.nodeId!!, selfNode.record?.platform)
         }
 
+        val nowOffline = response.nodes.filter { !it.isSelf && !it.online }.mapNotNull { it.nodeId }.toSet()
+        val nowOnline = response.nodes.filter { !it.isSelf && it.online }.mapNotNull { it.nodeId }.toSet()
+        val cameBack: Boolean
         stateLock.withLock {
+            cameBack = lastActiveOfflineIds.any { it in nowOnline }
+            lastActiveOfflineIds = nowOffline
             if (response.version >= activeVersion) {
                 activeVersion = response.version
                 canLink = pairingSupported
@@ -260,10 +288,18 @@ class DeviceMapMonitor(
                 }
             }
         }
+        val waitingReady = changes?.pending?.value.orEmpty().any { entry ->
+            entry.failure == null && entry.waitingFor.any { it in nowOnline }
+        }
+        if ((cameBack || waitingReady) && changes != null) {
+            changes.launchConnectionChanged(mutationScope)
+        }
         rebuildGraph()
 
         // Also refresh other paired computers in the background so two-computer graphs merge immediately.
-        scope.launch { refreshOtherPairedComputers() }
+        if (scope.isActive) {
+            scope.launch { refreshOtherPairedComputers() }
+        }
     }
 
     private suspend fun refreshOtherPairedComputers() {
@@ -281,7 +317,8 @@ class DeviceMapMonitor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Offline peer keeps its last stored report.
+                // Offline peer keeps its last stored report but is marked unreachable so stale data never overrides live reads.
+                reportsStore.markUnreachable(other.connectionId)
             }
         }
     }
@@ -344,8 +381,9 @@ class DeviceMapMonitor(
     }
 
     suspend fun cancelChange(a: String, b: String) {
-        changes?.cancel(a, b)
-        rebuildGraph()
+        val current = snapshotState.value.graph?.computerLinkState(a, b)?.current
+        changes?.cancel(a, b, current = current)
+        refresh()
     }
 
     suspend fun unlinkFromEverything(nodeId: String) {
@@ -370,7 +408,7 @@ class DeviceMapMonitor(
         publish()
     }
 
-    private suspend fun rebuildGraph() {
+    private suspend fun rebuildGraph() = rebuildLock.withLock {
         val thisPhone = runCatching { host?.thisPhone() }.getOrNull() ?: fallbackPhone
         val paired = runCatching { host?.pairedComputers() }.getOrNull().orEmpty()
         val reports = reportsStore.reports.value

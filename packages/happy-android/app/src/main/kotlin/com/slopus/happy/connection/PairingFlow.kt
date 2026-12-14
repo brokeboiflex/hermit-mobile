@@ -117,7 +117,7 @@ class PairingFlow(
             if (onPaired != null) {
                 scope.launch { runCatching { onPaired.invoke(added) } }
             }
-            val others = accounts.accounts.value.filter { it.id != added.id && !it.revoked && it.server == null }
+            val others = otherComputersFor(added, accounts.accounts.value)
             mutableState.value = if (others.isNotEmpty() && onLinkWithOthers != null) {
                 PairingState.AskLink(added, others)
             } else {
@@ -211,4 +211,36 @@ class PairingFlow(
         mutableState.value = PairingState.Failed(name, reason.message, reason)
         transport?.close()
     }
+}
+
+/**
+ * Returns other paired direct computers that can be linked with [added]:
+ * excludes re-pairings of the same installation (matching non-null `instanceId` or `nodeId`)
+ * and de-duplicates remaining installations so each computer is listed once.
+ */
+internal fun otherComputersFor(
+    added: AgentConnection,
+    all: List<AgentConnection>,
+): List<AgentConnection> {
+    val addedInstance = added.instanceId?.takeIf { it.isNotEmpty() }
+    val addedNode = added.nodeId?.takeIf { it.isNotEmpty() }
+    val candidates = all.filter { other ->
+        other.id != added.id &&
+            !other.revoked &&
+            other.server == null &&
+            (addedInstance == null || other.instanceId != addedInstance) &&
+            (addedNode == null || other.nodeId != addedNode)
+    }
+    val seenNodes = HashSet<String>()
+    val seenInstances = HashSet<String>()
+    val deduped = mutableListOf<AgentConnection>()
+    for (item in candidates.sortedByDescending { it.addedAt }) {
+        val nid = item.nodeId?.takeIf { it.isNotEmpty() }
+        val iid = item.instanceId?.takeIf { it.isNotEmpty() }
+        if ((nid != null && nid in seenNodes) || (iid != null && iid in seenInstances)) continue
+        if (nid != null) seenNodes += nid
+        if (iid != null) seenInstances += iid
+        deduped += item
+    }
+    return deduped
 }

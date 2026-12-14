@@ -182,4 +182,79 @@ class DeviceGraphTest {
             graph.devices.map { it.id },
         )
     }
+
+    @Test
+    fun pendingComputerChangePlanAndOutboxNormalization() {
+        val paired = listOf(
+            PairedComputerInfo("c1", "d1", "mac", "MacBook", "darwin", connected = true),
+            PairedComputerInfo("cFresh", "dFresh", nodeId = null, "Fresh Mac", "darwin", connected = true),
+        )
+        val pendingChange = PendingDeviceChange.canonical("pending:cFresh", "mac", LinkWant.Both, waitingFor = listOf("pending:cFresh"))
+        val graph = DeviceGraph.merge(phone, paired, emptyMap(), localPending = listOf(pendingChange))
+
+        // PendingComputer is in flow and does not fabricate a duplicate DeviceId.Computer("pending:cFresh").
+        assertEquals(1, graph.devices.count { it.name == "Fresh Mac" || it.id.stableKey.contains("cFresh") })
+        val freshId = DeviceId.PendingComputer("cFresh")
+        assertTrue(graph.device(freshId)?.inReach == true)
+        assertEquals(
+            PairChangePlan.Now,
+            graph.changePlan(freshId, DeviceId.Computer("mac"), LinkWant.Both),
+        )
+        assertTrue(graph.addsComputerControlArrow(freshId, DeviceId.Computer("mac"), LinkWant.Both))
+
+        // Once the fresh daemon mints its nodeId, pending:cFresh normalizes onto the real nodeId.
+        val mintedPaired = listOf(
+            PairedComputerInfo("c1", "d1", "mac", "MacBook", "darwin", connected = true),
+            PairedComputerInfo("cFresh", "dFresh", nodeId = "fresh-real", "Fresh Mac", "darwin", connected = true),
+        )
+        val mintedGraph = DeviceGraph.merge(phone, mintedPaired, emptyMap(), localPending = listOf(pendingChange))
+        assertEquals(DevicePair("fresh-real", "mac"), mintedGraph.pending.single().pair)
+        assertEquals(listOf("fresh-real"), mintedGraph.pending.single().waitingFor)
+    }
+
+    @Test
+    fun staleReportFromOfflineComputerDoesNotOverrideLiveReporter() {
+        val paired = listOf(
+            PairedComputerInfo("cA", "dA", "alpha", "Alpha", "darwin", connected = true),
+            PairedComputerInfo("cB", "dB", "beta", "Beta", "darwin", connected = false),
+            PairedComputerInfo("cC", "dC", "gamma", "Gamma", "linux", connected = false),
+        )
+        val reportA = MeshNodeListResponse(
+            version = "01a27146-0002-7000-8000-000000000002",
+            nodes = listOf(
+                MeshNode("alpha", isSelf = true, online = true, record = record("Alpha")),
+                MeshNode("beta", isSelf = false, online = false, record = record("Beta"), peerControlsThis = true),
+            ),
+        )
+        // Stale cached reports from offline Beta (claiming self online) and offline Gamma (claiming Beta online).
+        val staleReportB = MeshNodeListResponse(
+            version = "01a27146-0001-7000-8000-000000000001",
+            nodes = listOf(MeshNode("beta", isSelf = true, online = true, record = record("Beta"))),
+        )
+        val staleReportC = MeshNodeListResponse(
+            version = "01a27146-0001-7000-8000-000000000001",
+            nodes = listOf(
+                MeshNode("gamma", isSelf = true, online = true, record = record("Gamma")),
+                MeshNode("beta", isSelf = false, online = true, record = record("Beta"), peerControlsThis = true),
+            ),
+        )
+
+        val graph = DeviceGraph.merge(
+            phone,
+            paired,
+            mapOf("cA" to reportA, "cB" to staleReportB, "cC" to staleReportC),
+            emptyList(),
+        )
+        assertTrue(graph.computer("alpha")?.online == true)
+        assertFalse("Offline Beta's stale self report and offline Gamma's stale peer report must not override live Alpha", graph.computer("beta")?.online == true)
+        assertFalse(graph.computer("gamma")?.online == true)
+        assertEquals(PairChangePlan.RevokesSelf(online = false, computerName = "Beta"), graph.changePlan(DeviceId.Phone("p-me"), DeviceId.Computer("beta"), LinkWant.None))
+
+        // When Beta is reachable via mesh reads (even if not the open account), it shows online and self-revoke is enabled.
+        val pairedOnline = paired.map { if (it.connectionId == "cB") it.copy(connected = true) else it }
+        val reportAOnline = reportA.copy(nodes = reportA.nodes.map { if (it.nodeId == "beta") it.copy(online = true) else it })
+        val onlineGraph = DeviceGraph.merge(phone, pairedOnline, mapOf("cA" to reportAOnline, "cB" to staleReportB), emptyList())
+        assertTrue(onlineGraph.computer("beta")?.online == true)
+        assertEquals(PairChangePlan.RevokesSelf(online = true, computerName = "Beta"), onlineGraph.changePlan(DeviceId.Phone("p-me"), DeviceId.Computer("beta"), LinkWant.None))
+    }
 }

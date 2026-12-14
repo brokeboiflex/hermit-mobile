@@ -39,15 +39,31 @@ sealed interface DeviceId : Comparable<DeviceId> {
     val phoneId: String? get() = (this as? Phone)?.id
     val isPhone: Boolean get() = this is Phone || this is UnidentifiedPhone
 
+    /** Pair key understood by [DeviceChanges] / [DevicePair] for any computer (minted or pending). */
+    val computerPairKey: String?
+        get() = when (this) {
+            is Computer -> id
+            is PendingComputer -> "$PENDING_PREFIX$connectionId"
+            is Phone, is UnidentifiedPhone -> null
+        }
+
     val stableKey: String
         get() = when (this) {
             is Phone -> "phone:$id"
             is UnidentifiedPhone -> "phone-device:$computerNodeId:$deviceId"
             is Computer -> "computer:$id"
-            is PendingComputer -> "pending:$connectionId"
+            is PendingComputer -> "$PENDING_PREFIX$connectionId"
         }
 
     override fun compareTo(other: DeviceId): Int = stableKey.compareTo(other.stableKey)
+
+    companion object {
+        const val PENDING_PREFIX = "pending:"
+
+        fun computerFromPairKey(key: String): DeviceId =
+            if (key.startsWith(PENDING_PREFIX)) PendingComputer(key.removePrefix(PENDING_PREFIX))
+            else Computer(key)
+    }
 }
 
 /** Canonical unordered pair of computer node IDs (`a <= b`). */
@@ -182,13 +198,13 @@ data class DeviceArrow(val kind: Kind) {
     val from: DeviceId
         get() = when (kind) {
             is Kind.PhoneToComputer -> kind.phoneId
-            is Kind.ComputerPair -> DeviceId.Computer(kind.a)
+            is Kind.ComputerPair -> DeviceId.computerFromPairKey(kind.a)
         }
 
     val to: DeviceId
         get() = when (kind) {
             is Kind.PhoneToComputer -> kind.computerId
-            is Kind.ComputerPair -> DeviceId.Computer(kind.b)
+            is Kind.ComputerPair -> DeviceId.computerFromPairKey(kind.b)
         }
 
     /** True when this arrow should be drawn as a line on the map (either active control or pending change). */
@@ -269,7 +285,8 @@ data class DeviceGraph(
     val failedChanges: List<PendingDeviceChange> get() = pending.filter { it.failure != null }
 
     fun device(id: DeviceId): DeviceTile? = devices.firstOrNull { it.id == id }
-    fun computer(nodeId: String): DeviceTile? = device(DeviceId.Computer(nodeId))
+    fun computer(nodeId: String): DeviceTile? =
+        device(DeviceId.computerFromPairKey(nodeId)) ?: device(DeviceId.Computer(nodeId))
 
     /** Current arrow state between two computers `(first, second)` in that orientation. */
     fun computerLinkState(first: String, second: String): ComputerLinkState {
@@ -314,9 +331,9 @@ data class DeviceGraph(
             )
         }
 
-        // Computer–computer pair
-        val aId = (first as? DeviceId.Computer)?.id ?: return PairChangePlan.AlreadyCurrent
-        val bId = (second as? DeviceId.Computer)?.id ?: return PairChangePlan.AlreadyCurrent
+        // Computer–computer pair (accepts both minted nodeIds and PendingComputer keys).
+        val aId = first.computerPairKey ?: return PairChangePlan.AlreadyCurrent
+        val bId = second.computerPairKey ?: return PairChangePlan.AlreadyCurrent
         if (aId == bId) return PairChangePlan.AlreadyCurrent
 
         val state = computerLinkState(aId, bId)
@@ -384,8 +401,8 @@ data class DeviceGraph(
 
     /** True if changing `(first, second)` to `want` grants a new computer-to-computer control arrow. */
     fun addsComputerControlArrow(first: DeviceId, second: DeviceId, want: LinkWant): Boolean {
-        val aId = (first as? DeviceId.Computer)?.id ?: return false
-        val bId = (second as? DeviceId.Computer)?.id ?: return false
+        val aId = first.computerPairKey ?: return false
+        val bId = second.computerPairKey ?: return false
         if (aId == bId) return false
         val current = computerLinkState(aId, bId).current
         val curAB = current == LinkWant.Both || current == LinkWant.AControlsB
@@ -399,9 +416,10 @@ data class DeviceGraph(
         val names = mutableListOf<String>()
         for (nodeId in nodeIds) {
             computer(nodeId)?.name?.let { if (it !in names) names += it }
+            val compDeviceId = DeviceId.computerFromPairKey(nodeId)
             for (arrow in arrows) {
                 val edge = arrow.kind as? DeviceArrow.Kind.PhoneToComputer ?: continue
-                if (edge.computerId == DeviceId.Computer(nodeId)) {
+                if (edge.computerId == compDeviceId) {
                     device(edge.phoneId)?.name?.let { if (it !in names) names += it }
                 }
             }
@@ -420,7 +438,10 @@ data class DeviceGraph(
             val nodeId: String,
             var name: String? = null,
             var platform: String? = null,
-            var online: Boolean = false,
+            var selfSawOnline: Boolean = false,
+            var peerSawOnline: Boolean = false,
+            var peerSawOffline: Boolean = false,
+            var pairedConnected: Boolean? = null,
             var since: Long? = null,
             var wakeable: Boolean = false,
             var wakeConnectionId: String? = null,
@@ -523,10 +544,10 @@ data class DeviceGraph(
                 val facts = touchComputer(nodeId)
                 facts.pairedConnectionId = item.info.connectionId
                 facts.pairedDeviceId = item.info.deviceId
+                facts.pairedConnected = item.info.connected
                 facts.canLink = item.info.canLink
                 if (facts.name == null) facts.name = item.info.name
                 if (facts.platform == null) facts.platform = item.info.platform
-                if (item.info.connected) facts.online = true
             }
 
             // Authoritative directional control map: `control[target][controller] = peerControlsThis`
@@ -561,6 +582,7 @@ data class DeviceGraph(
             // Process every report.
             for ((reporterNodeId, report) in reportBySelfNodeId) {
                 val reporterConnectionId = pairedByNodeId[reporterNodeId]?.info?.connectionId
+                val reporterConnected = pairedByNodeId[reporterNodeId]?.info?.connected ?: true
                 for (node in report.nodes) {
                     val nodeId = node.nodeId?.takeIf { it.isNotEmpty() } ?: continue
                     val facts = touchComputer(nodeId)
@@ -574,8 +596,12 @@ data class DeviceGraph(
                     } else if (facts.meshNode == null) {
                         facts.meshNode = node
                     }
-                    val selfReporterDisconnected = node.isSelf && pairedByNodeId[reporterNodeId]?.info?.connected == false
-                    if (node.online && !selfReporterDisconnected) facts.online = true
+                    if (node.isSelf) {
+                        if (node.online && reporterConnected) facts.selfSawOnline = true
+                    } else if (reporterConnected) {
+                        if (node.online) facts.peerSawOnline = true
+                        else facts.peerSawOffline = true
+                    }
                     node.since?.let { since ->
                         facts.since = facts.since?.let { maxOf(it, since) } ?: since
                     }
@@ -646,15 +672,43 @@ data class DeviceGraph(
                 }
             }
 
-            // Include any computers named in the phone's local pending outbox.
-            for (item in localPending) {
-                touchComputer(item.a)
-                touchComputer(item.b)
+            // Resolve any `pending:<connectionId>` keys in local outbox entries once a real `nodeId` is known.
+            val resolvedNodeByConnId = rawResolved.mapNotNull { item ->
+                val nid = item.nodeId?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                item.info.connectionId to nid
+            }.toMap()
+            fun resolveEndpoint(key: String): String =
+                if (key.startsWith(DeviceId.PENDING_PREFIX)) {
+                    resolvedNodeByConnId[key.removePrefix(DeviceId.PENDING_PREFIX)] ?: key
+                } else {
+                    key
+                }
+
+            val normalizedLocalPending = localPending.mapNotNull { item ->
+                val ra = resolveEndpoint(item.a)
+                val rb = resolveEndpoint(item.b)
+                if (ra == rb) return@mapNotNull null
+                PendingDeviceChange.canonical(
+                    a = ra,
+                    b = rb,
+                    want = item.want,
+                    waitingFor = item.waitingFor.map(::resolveEndpoint).distinct(),
+                    idempotencyKey = item.idempotencyKey,
+                    createdAt = item.createdAt,
+                    failure = item.failure,
+                    fromPhoneOutbox = item.fromPhoneOutbox,
+                )
+            }
+
+            // Include any keyed computers named in the phone's local pending outbox.
+            for (item in normalizedLocalPending) {
+                if (!item.a.startsWith(DeviceId.PENDING_PREFIX)) touchComputer(item.a)
+                if (!item.b.startsWith(DeviceId.PENDING_PREFIX)) touchComputer(item.b)
             }
 
             // 3. Build merged pending map (phone outbox overrides daemon pending for the same pair).
             val mergedPendingByPair = LinkedHashMap(daemonPending)
-            for (item in localPending) {
+            for (item in normalizedLocalPending) {
                 mergedPendingByPair[item.pair] = item
             }
 
@@ -724,18 +778,22 @@ data class DeviceGraph(
                 queue.addLast(nodeId)
             }
             for (item in unkeyedPaired) {
-                inFlowComputers += DeviceId.PendingComputer(item.info.connectionId)
+                val pendingId = DeviceId.PendingComputer(item.info.connectionId)
+                inFlowComputers += pendingId
+                queue.addLast("${DeviceId.PENDING_PREFIX}${item.info.connectionId}")
             }
             while (queue.isNotEmpty()) {
                 val current = queue.removeFirst()
                 for (arrow in arrows) {
                     val cp = arrow.kind as? DeviceArrow.Kind.ComputerPair ?: continue
                     if (cp.current == LinkWant.None && cp.pending == null) continue
-                    if (cp.a == current && DeviceId.Computer(cp.b) !in inFlowComputers) {
-                        inFlowComputers += DeviceId.Computer(cp.b)
+                    val idB = DeviceId.computerFromPairKey(cp.b)
+                    val idA = DeviceId.computerFromPairKey(cp.a)
+                    if (cp.a == current && idB !in inFlowComputers) {
+                        inFlowComputers += idB
                         queue.addLast(cp.b)
-                    } else if (cp.b == current && DeviceId.Computer(cp.a) !in inFlowComputers) {
-                        inFlowComputers += DeviceId.Computer(cp.a)
+                    } else if (cp.b == current && idA !in inFlowComputers) {
+                        inFlowComputers += idA
                         queue.addLast(cp.a)
                     }
                 }
@@ -775,7 +833,12 @@ data class DeviceGraph(
 
             for ((nodeId, facts) in computers) {
                 val id = DeviceId.Computer(nodeId)
-                val isOnline = facts.online
+                val isOnline = when {
+                    facts.peerSawOnline -> true
+                    facts.peerSawOffline -> false
+                    facts.pairedConnected != null -> (facts.pairedConnected == true) || facts.selfSawOnline
+                    else -> facts.selfSawOnline
+                }
                 tilesById[id] = DeviceTile(
                     id = id,
                     kind = DeviceTile.Kind.Computer(DeviceKind.fromPlatform(facts.platform.orEmpty())),

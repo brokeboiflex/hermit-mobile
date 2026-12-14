@@ -74,8 +74,10 @@ import com.slopus.happy.ui.settings.SettingsTiles
 import com.slopus.happy.ui.tablet.BackOrSidebarToggle
 import com.slopus.happy.ui.theme.HappyTheme
 import com.slopus.happy.ui.theme.happyTextStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 /** Settings › Devices route: Device Map, connected computer, linked computers with Wake. */
@@ -135,6 +137,7 @@ internal fun AgentDevices(
                 reportsStore = graph.meshReports,
                 fallbackPhone = ThisPhoneInfo("local-phone", android.os.Build.MODEL.orEmpty().ifBlank { "Android" }, "android"),
                 parentScope = scope,
+                mutationScope = graph.scope,
             )
         }
     }
@@ -158,21 +161,52 @@ internal fun AgentDevices(
     AgentDevicesScreen(
         snapshot = snapshot,
         connectedFallbackName = account?.name.orEmpty(),
-        highlightedDeviceId = highlightNodeId?.let { DeviceId.Computer(it) },
+        highlightedDeviceId = highlightNodeId?.let { DeviceId.computerFromPairKey(it) },
         canAddComputer = add != null,
         nowMillis = { clockTick },
         onBack = { nav.popBackStack() },
         onAddComputer = { add?.scan() },
         onRefresh = { scope.launch { monitor?.refresh() } },
         onWake = { nodeId -> scope.launch { monitor?.wake(nodeId) } },
-        onRequestChange = { a, b, want -> scope.launch { monitor?.requestChange(a, b, want) } },
-        onRetryChange = { a, b -> scope.launch { monitor?.retryChange(a, b) } },
-        onCancelChange = { a, b -> scope.launch { monitor?.cancelChange(a, b) } },
-        onUnlinkAll = { nodeId -> scope.launch { monitor?.unlinkFromEverything(nodeId) } },
+        // Mutations outlive navigation so leaving the Devices screen never cancels in-flight pairing or leaks invitations.
+        onRequestChange = { a, b, want ->
+            graph.scope.launch {
+                graph.deviceChanges.request(a, b, want)
+                if (monitor?.isActive == true) runCatching { monitor.refresh() }
+            }
+        },
+        onRetryChange = { a, b ->
+            graph.scope.launch {
+                graph.deviceChanges.retry(a, b)
+                if (monitor?.isActive == true) runCatching { monitor.refresh() }
+            }
+        },
+        onCancelChange = { a, b ->
+            val current = monitor?.snapshot?.value?.graph?.computerLinkState(a, b)?.current
+            graph.scope.launch {
+                graph.deviceChanges.cancel(a, b, current = current)
+                if (monitor?.isActive == true) runCatching { monitor.refresh() }
+            }
+        },
+        onUnlinkAll = { nodeId ->
+            val currentGraph = monitor?.snapshot?.value?.graph
+            if (currentGraph != null) {
+                graph.scope.launch {
+                    graph.deviceChanges.unlinkFromEverything(nodeId, currentGraph)
+                    if (monitor.isActive) runCatching { monitor.refresh() }
+                }
+            }
+        },
         onRevokeSelf = { connId ->
-            scope.launch {
-                runCatching { monitor?.revokeSelf(connId) }
-                    .onFailure { errorAlert = context.getString(R.string.devices_fail_generic) }
+            graph.scope.launch {
+                runCatching {
+                    graph.deviceChanges.revokeSelf(connId)
+                    graph.meshReports.remove(connId)
+                }.onFailure {
+                    withContext(Dispatchers.Main) {
+                        errorAlert = context.getString(R.string.devices_fail_generic)
+                    }
+                }
             }
         },
     )
@@ -270,7 +304,11 @@ fun AgentDevicesScreen(
                     state = mapState,
                     highlightedDeviceId = highlightedDeviceId,
                     nowMillis = nowMillis,
-                    onSelectPair = { a, b -> pairSheetIds = a to b },
+                    onSelectPair = { a, b ->
+                        if (!(a.isPhone && b.isPhone)) {
+                            pairSheetIds = a to b
+                        }
+                    },
                     onOpenTileSettings = { tile -> tileSheetId = tile.id },
                     onTapAddComputer = onAddComputer,
                     onTapRetry = onRefresh,
@@ -645,6 +683,11 @@ internal fun DevicePairSheet(
     onRevokeSelf: (connectionId: String) -> Unit,
     onOpenScanner: () -> Unit,
 ) {
+    // Phone–phone pairs have no control relationship; refuse to open the pair sheet.
+    if (firstRaw.id.isPhone && secondRaw.id.isPhone) {
+        LaunchedEffect(firstRaw.id, secondRaw.id) { onDismiss() }
+        return
+    }
     val colors = HappyTheme.colors
     // Keep phone first for phone–computer pairs so options read naturally.
     val (first, second) = remember(firstRaw.id, secondRaw.id) {
@@ -654,12 +697,14 @@ internal fun DevicePairSheet(
     val isPhoneComputer = first.id.isPhone != second.id.isPhone
 
     val initialSelected = remember(first.id, second.id, graph) {
+        val firstKey = first.id.computerPairKey
+        val secondKey = second.id.computerPairKey
         when {
             isPhoneComputer -> if (graph.isPhoneLinked(first.id, second.id)) LinkWant.AControlsB else LinkWant.None
-            first.id is DeviceId.Computer && second.id is DeviceId.Computer -> {
-                val state = graph.computerLinkState(first.id.id, second.id.id)
+            firstKey != null && secondKey != null -> {
+                val state = graph.computerLinkState(firstKey, secondKey)
                 val pending = state.pending
-                if (pending != null) pending.pair.orient(pending.want, first.id.id, second.id.id)
+                if (pending != null) pending.pair.orient(pending.want, firstKey, secondKey)
                 else state.current
             }
             else -> LinkWant.None
@@ -820,13 +865,13 @@ internal fun DevicePairSheet(
                             if (connId != null) confirmRevoke = connId to plan.computerName
                         }
                         PairChangePlan.CancelsPending -> {
-                            val a = (first.id as? DeviceId.Computer)?.id
-                            val b = (second.id as? DeviceId.Computer)?.id
+                            val a = first.id.computerPairKey
+                            val b = second.id.computerPairKey
                             if (a != null && b != null) onCancelPending(a, b)
                         }
                         PairChangePlan.Now, is PairChangePlan.Waits -> {
-                            val a = (first.id as? DeviceId.Computer)?.id
-                            val b = (second.id as? DeviceId.Computer)?.id
+                            val a = first.id.computerPairKey
+                            val b = second.id.computerPairKey
                             if (a != null && b != null) onChangeComputerPair(a, b, selected)
                         }
                     }
@@ -1004,11 +1049,11 @@ internal fun DeviceTileSettingsSheet(
                 }
             }
 
-            // Computer actions card
-            val nodeId = (tile.id as? DeviceId.Computer)?.id
-            if (nodeId != null) {
-                val showWake = !tile.online && tile.wakeable
-                val showUnlink = tile.hasRemovableLinks
+            // Computer actions card (supports both minted Computer and PendingComputer for self-revoke).
+            if (!tile.id.isPhone) {
+                val nodeId = (tile.id as? DeviceId.Computer)?.id
+                val showWake = nodeId != null && !tile.online && tile.wakeable
+                val showUnlink = nodeId != null && tile.hasRemovableLinks
                 val pairedConnId = tile.pairedConnectionId
                 val showRemove = pairedConnId != null
                 if (showWake || showUnlink || showRemove) {
@@ -1016,7 +1061,7 @@ internal fun DeviceTileSettingsSheet(
                         stringResource(R.string.devices_waits_for_online, tile.name)
                     } else null
                     ItemGroup(footer = removeFooter) {
-                        if (showWake) {
+                        if (showWake && nodeId != null) {
                             Item(
                                 title = stringResource(R.string.devices_wake),
                                 icon = { SettingsTile(Ionicon.FlashOutline, SettingsTiles.orange) },
@@ -1025,7 +1070,7 @@ internal fun DeviceTileSettingsSheet(
                                 modifier = Modifier.testTag(DevicesTags.TILE_WAKE),
                             )
                         }
-                        if (showUnlink) {
+                        if (showUnlink && nodeId != null) {
                             Item(
                                 title = stringResource(R.string.devices_unlink_all),
                                 destructive = true,

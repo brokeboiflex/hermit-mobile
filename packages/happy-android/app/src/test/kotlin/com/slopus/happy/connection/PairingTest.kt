@@ -137,4 +137,33 @@ class PairingTest {
         } catch (_: CancellationException) {
         }
     }
+
+    @Test
+    fun rePairingSameComputerExcludesMatchingInstanceOrNodeAndDeduplicatesOthers() {
+        val existingMac = AgentConnection(
+            id = "conn-1",
+            name = "MacBook Pro",
+            addedAt = 100L,
+            instanceId = "inst-mac",
+            nodeId = "node-mac",
+        )
+        val rePairedMac = AgentConnection(
+            id = "conn-2",
+            name = "MacBook Pro",
+            addedAt = 200L,
+            instanceId = "inst-mac",
+            nodeId = null,
+        )
+        // Re-pairing the only computer produces no "others" -> skips the post-pairing question.
+        assertTrue(otherComputersFor(rePairedMac, listOf(existingMac, rePairedMac)).isEmpty())
+
+        // Duplicate entries for another computer collapse into one entry (keeping newest).
+        val miniOld = AgentConnection(id = "conn-3", name = "Mac mini", addedAt = 50L, instanceId = "inst-mini", nodeId = null)
+        val miniNew = AgentConnection(id = "conn-4", name = "Mac mini", addedAt = 150L, instanceId = "inst-mini", nodeId = "node-mini")
+        val linux = AgentConnection(id = "conn-5", name = "Linux Rig", addedAt = 120L, instanceId = "inst-linux", nodeId = "node-linux")
+        val rePairedByNode = AgentConnection(id = "conn-6", name = "MacBook Pro", addedAt = 300L, instanceId = null, nodeId = "node-mac")
+
+        val others = otherComputersFor(rePairedByNode, listOf(existingMac, miniOld, miniNew, linux, rePairedByNode))
+        assertEquals(listOf("conn-4", "conn-5"), others.map { it.id })
+    }
 }
