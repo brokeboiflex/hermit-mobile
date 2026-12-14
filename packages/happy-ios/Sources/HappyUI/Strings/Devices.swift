@@ -134,6 +134,28 @@ extension Strings {
             word("pairStatePending", ["state": .text(state)], "Pending · \(state)")
         }
 
+        static func arrowSummary(_ arrow: DeviceArrow, fromName: String, toName: String) -> String {
+            switch arrow.kind {
+            case .phoneToComputer:
+                return linked
+            case .computerPair:
+                let dirText: String
+                switch arrow.drawnDirection {
+                case .both: dirText = bothWays
+                case .aControlsB: dirText = onlyUses(fromName, toName)
+                case .bControlsA: dirText = onlyUses(toName, fromName)
+                case .none: dirText = notLinked
+                }
+                if let failure = arrow.failure {
+                    return "\(dirText) · \(linkFailureReason(failure.reason))"
+                }
+                if arrow.isPending {
+                    return pairStatePending(dirText)
+                }
+                return dirText
+            }
+        }
+
         static var doneNow: String { word("doneNow", "Done now") }
         static var currentSetting: String { word("currentSetting", "Current setting") }
         static var cancelsPending: String { word("cancelsPending", "Cancels pending change") }

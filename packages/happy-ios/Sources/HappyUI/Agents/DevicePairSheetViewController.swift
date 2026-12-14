@@ -39,7 +39,7 @@ final class DevicePairSheetViewController: SettingsPageViewController {
         if self.first.id.isPhone != self.second.id.isPhone {
             let linked = graph.isPhoneLinked(self.first.id, to: self.second.id)
             selected = linked ? .aControlsB : .none
-        } else if case .computer(let aId) = self.first.id, case .computer(let bId) = self.second.id {
+        } else if let aId = self.first.id.computerKey, let bId = self.second.id.computerKey {
             let state = graph.computerLinkState(between: aId, and: bId)
             if let pending = state.pending {
                 selected = pending.pair.orient(pending.want, first: aId, second: bId)
@@ -205,13 +205,13 @@ final class DevicePairSheetViewController: SettingsPageViewController {
             })
             present(alert, animated: true)
         case .cancelsPending:
-            guard case .computer(let aId) = first.id, case .computer(let bId) = second.id else { return }
+            guard let aId = first.id.computerKey, let bId = second.id.computerKey else { return }
             let action = onAction
             dismiss(animated: true) {
                 action(.cancelPending(a: aId, b: bId))
             }
         case .now, .waits:
-            guard case .computer(let aId) = first.id, case .computer(let bId) = second.id else { return }
+            guard let aId = first.id.computerKey, let bId = second.id.computerKey else { return }
             let want = selected
             let action = onAction
             dismiss(animated: true) {

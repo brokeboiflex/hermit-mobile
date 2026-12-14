@@ -91,23 +91,25 @@ final class DeviceTileSheetViewController: SettingsPageViewController {
         }
         cards.append(info)
 
-        // Card 2: actions for computers
-        if case .computer(let nodeId) = tile.id {
+        // Card 2: actions for computers (including fresh unkeyed daemons)
+        if !tile.id.isPhone {
             var actions: [SettingsRow] = []
-            if !tile.online && tile.wakeable {
-                var wake = SettingsRow(id: "tile-action-wake", title: Text.wake, icon: ("flash-outline", .action), accessory: .none)
-                wake.action = { [weak self] in
-                    guard let self else { return }
-                    let callback = self.onAction
-                    self.dismiss(animated: true) { callback(.wake(nodeId: nodeId)) }
+            if case .computer(let nodeId) = tile.id {
+                if !tile.online && tile.wakeable {
+                    var wake = SettingsRow(id: "tile-action-wake", title: Text.wake, icon: ("flash-outline", .action), accessory: .none)
+                    wake.action = { [weak self] in
+                        guard let self else { return }
+                        let callback = self.onAction
+                        self.dismiss(animated: true) { callback(.wake(nodeId: nodeId)) }
+                    }
+                    actions.append(wake)
                 }
-                actions.append(wake)
-            }
-            if tile.hasRemovableLinks {
-                var unlink = SettingsRow(id: "tile-action-unlink-all", title: Text.unlinkAll, accessory: .none)
-                unlink.destructive = true
-                unlink.action = { [weak self] in self?.confirmUnlinkAll(nodeId: nodeId) }
-                actions.append(unlink)
+                if tile.hasRemovableLinks {
+                    var unlink = SettingsRow(id: "tile-action-unlink-all", title: Text.unlinkAll, accessory: .none)
+                    unlink.destructive = true
+                    unlink.action = { [weak self] in self?.confirmUnlinkAll(nodeId: nodeId) }
+                    actions.append(unlink)
+                }
             }
             if let connectionId = tile.pairedConnectionId {
                 var remove = SettingsRow(id: "tile-action-remove-phone", title: Text.removePhone, accessory: .none)

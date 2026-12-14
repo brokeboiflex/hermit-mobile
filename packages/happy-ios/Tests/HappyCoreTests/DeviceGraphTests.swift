@@ -185,21 +185,127 @@ final class DeviceGraphTests: XCTestCase {
         XCTAssertEqual(graph.computersInFlow.map(\.id), [.computer("b"), .computer("a"), .computer("c")])
     }
 
-    func testLivePeerOfflineOverridesStaleCachedSelfReport() {
-        let paired = [
+    func testComputerPhoneSeesOnlineStaysOnlineAndOfflineCachedReportsAreDiscounted() async {
+        // 1. Phone sees Laptop online (connected + self online): peer reporting Laptop offline must NOT mark it offline.
+        let pairedOnline = [
             PairedComputerInfo(connectionId: "c-a", deviceId: "d-a", nodeId: "a", name: "Studio", platform: "darwin", status: .connected),
             PairedComputerInfo(connectionId: "c-b", deviceId: "d-b", nodeId: "b", name: "Laptop", platform: "darwin", status: .connected),
         ]
-        // Studio's live report says Laptop is offline; Laptop's older cached report still has `self: true, online: true`.
         let reportA = MeshNodeListResponse(version: "v2", nodes: [
             MeshNode(nodeId: "a", isSelf: true, online: true, since: 100, record: record(name: "Studio"), recordedAt: 100, wakeable: false),
-            MeshNode(nodeId: "b", isSelf: false, online: false, since: 90, record: record(name: "Laptop"), recordedAt: 90, wakeable: false),
+            MeshNode(
+                nodeId: "b", isSelf: false, online: false, since: 90,
+                record: record(name: "Laptop", links: MeshLinks(
+                    peers: [MeshLinksPeer(nodeId: "a", name: "Studio", platform: "darwin", peerControlsThis: false)],
+                    phones: [],
+                    pending: []
+                )),
+                recordedAt: 200, wakeable: false, source: "pairing", removable: true, peerControlsThis: true
+            ),
         ])
-        let staleReportB = MeshNodeListResponse(version: "v1", nodes: [
-            MeshNode(nodeId: "b", isSelf: true, online: true, since: 80, record: record(name: "Laptop"), recordedAt: 80, wakeable: false),
+        let liveReportB = MeshNodeListResponse(version: "v1", nodes: [
+            MeshNode(
+                nodeId: "b", isSelf: true, online: true, since: 80,
+                record: record(name: "Laptop", links: MeshLinks(
+                    peers: [MeshLinksPeer(nodeId: "a", name: "Studio", platform: "darwin", peerControlsThis: true)],
+                    phones: [],
+                    pending: []
+                )),
+                recordedAt: 80, wakeable: false
+            ),
         ])
-        let graph = DeviceGraph.merge(thisPhone: thisPhone, paired: paired, reports: ["c-a": reportA, "c-b": staleReportB], localPending: [])
-        XCTAssertEqual(graph.computer("a")?.online, true)
-        XCTAssertEqual(graph.computer("b")?.online, false, "live peer reporting offline must override stale cached self report")
+        let onlineGraph = DeviceGraph.merge(thisPhone: thisPhone, paired: pairedOnline, reports: ["c-a": reportA, "c-b": liveReportB], localPending: [])
+        XCTAssertEqual(onlineGraph.computer("a")?.online, true)
+        XCTAssertEqual(onlineGraph.computer("b")?.online, true, "computer the phone itself sees online stays online")
+
+        // 2. When B is offline (retrying), B's stale cached self-report must NOT beat A's live peer-cached report,
+        //    and B must show offline.
+        let pairedBOffline = [
+            PairedComputerInfo(connectionId: "c-a", deviceId: "d-a", nodeId: "a", name: "Studio", platform: "darwin", status: .connected),
+            PairedComputerInfo(connectionId: "c-b", deviceId: "d-b", nodeId: "b", name: "Laptop", platform: "darwin", status: .retrying),
+        ]
+        let offlineGraph = DeviceGraph.merge(thisPhone: thisPhone, paired: pairedBOffline, reports: ["c-a": reportA, "c-b": liveReportB], localPending: [])
+        XCTAssertEqual(offlineGraph.computer("b")?.online, false, "offline B with stale cached report must show offline")
+        // A's live report carries B's newer record (`peerControlsThis: false` -> A does NOT control B, B controls A).
+        XCTAssertEqual(offlineGraph.computerLinkState(between: "a", and: "b").current, .bControlsA,
+                       "live report must outrank offline computer's stale cached links")
+
+        // 3. Two live peer-cached reports tie-break by larger `recordedAt`.
+        let pairedTwoLive = [
+            PairedComputerInfo(connectionId: "c-a", deviceId: "d-a", nodeId: "a", name: "Studio", platform: "darwin", status: .connected),
+            PairedComputerInfo(connectionId: "c-c", deviceId: "d-c", nodeId: "c", name: "Mini", platform: "darwin", status: .connected),
+        ]
+        let peerOld = MeshNodeListResponse(version: "v1", nodes: [
+            MeshNode(nodeId: "a", isSelf: true, online: true, since: 100, record: record(name: "Studio"), recordedAt: 100, wakeable: false),
+            MeshNode(
+                nodeId: "b", isSelf: false, online: false, since: 50,
+                record: record(name: "Laptop", links: MeshLinks(
+                    peers: [MeshLinksPeer(nodeId: "a", name: "Studio", platform: "darwin", peerControlsThis: true)],
+                    phones: [],
+                    pending: []
+                )),
+                recordedAt: 100, wakeable: false, source: "pairing", removable: true, peerControlsThis: true
+            ),
+        ])
+        let peerNew = MeshNodeListResponse(version: "v1", nodes: [
+            MeshNode(nodeId: "c", isSelf: true, online: true, since: 100, record: record(name: "Mini"), recordedAt: 100, wakeable: false),
+            MeshNode(
+                nodeId: "b", isSelf: false, online: false, since: 50,
+                record: record(name: "Laptop", links: MeshLinks(
+                    peers: [MeshLinksPeer(nodeId: "a", name: "Studio", platform: "darwin", peerControlsThis: false)],
+                    phones: [],
+                    pending: []
+                )),
+                recordedAt: 300, wakeable: false, source: "pairing", removable: true, peerControlsThis: true
+            ),
+        ])
+        let tieBreakGraph = DeviceGraph.merge(thisPhone: thisPhone, paired: pairedTwoLive, reports: ["c-a": peerOld, "c-c": peerNew], localPending: [])
+        XCTAssertEqual(tieBreakGraph.computerLinkState(between: "a", and: "b").current, .bControlsA,
+                       "newer recordedAt must win equal-rank tie-break")
+
+        // 4. MeshReportsStore.update keeps newer version and ignores older snapshots; remove prunes deleted connections.
+        let store = MeshReportsStore(directory: nil)
+        await store.update(connectionId: "c-a", response: MeshNodeListResponse(version: "0199-v2", nodes: reportA.nodes))
+        await store.update(connectionId: "c-a", response: MeshNodeListResponse(version: "0199-v1", nodes: []))
+        let stored = await store.currentReports()
+        XCTAssertEqual(stored["c-a"]?.version, "0199-v2", "older version must never overwrite newer snapshot")
+        await store.remove(connectionId: "c-a")
+        let afterRemove = await store.currentReports()
+        XCTAssertNil(afterRemove["c-a"])
+    }
+
+    func testPendingComputerSupportsChangePlanTrustNoteAndMapsOutboxWithoutPhantomTile() {
+        let freshId = DeviceID.pendingComputer(connectionId: "c-fresh")
+        let studioId = DeviceID.computer("studio")
+        let paired = [
+            PairedComputerInfo(connectionId: "c-studio", deviceId: "d-studio", nodeId: "studio", name: "Studio Mac", platform: "darwin", status: .connected),
+            PairedComputerInfo(connectionId: "c-fresh", deviceId: "d-fresh", nodeId: nil, name: "Fresh Mac", platform: "darwin", status: .connected),
+        ]
+
+        // Before queueing a change: fresh daemon can be planned and triggers trust warning.
+        let initial = DeviceGraph.merge(thisPhone: thisPhone, paired: paired, reports: [:], localPending: [])
+        XCTAssertEqual(initial.changePlan(first: freshId, second: studioId, want: .both), .now)
+        XCTAssertTrue(initial.addsComputerControlArrow(first: freshId, second: studioId, want: .both))
+        XCTAssertTrue(initial.addsComputerControlArrow(first: freshId, second: studioId, want: .aControlsB))
+        XCTAssertFalse(initial.addsComputerControlArrow(first: freshId, second: studioId, want: .none))
+
+        // With an outbox entry keyed "pending:c-fresh": must map to `.pendingComputer("c-fresh")` with NO phantom tile!
+        let outbox = [PendingDeviceChange(a: "pending:c-fresh", b: "studio", want: .aControlsB, waitingFor: ["studio"], fromPhoneOutbox: true)]
+        let withPending = DeviceGraph.merge(thisPhone: thisPhone, paired: paired, reports: [:], localPending: outbox)
+        XCTAssertNil(withPending.device(.computer("pending:c-fresh")), "must never materialize phantom .computer(\"pending:...\") tile")
+        XCTAssertEqual(withPending.computersInFlow.map(\.id).sorted(), [studioId, freshId].sorted())
+        XCTAssertEqual(withPending.changePlan(first: freshId, second: studioId, want: .none), .cancelsPending)
+        let pendingArrow = withPending.arrows.first { $0.from == freshId && $0.to == studioId }
+        XCTAssertNotNil(pendingArrow, "pending arrow must attach directly to the .pendingComputer tile")
+
+        // Once the fresh daemon mints its real `nodeId = "laptop"`, the outbox entry migrates to `.computer("laptop")`.
+        let pairedMinted = [
+            PairedComputerInfo(connectionId: "c-studio", deviceId: "d-studio", nodeId: "studio", name: "Studio Mac", platform: "darwin", status: .connected),
+            PairedComputerInfo(connectionId: "c-fresh", deviceId: "d-fresh", nodeId: "laptop", name: "Fresh Mac", platform: "darwin", status: .connected),
+        ]
+        let afterMint = DeviceGraph.merge(thisPhone: thisPhone, paired: pairedMinted, reports: [:], localPending: outbox)
+        XCTAssertNil(afterMint.device(freshId))
+        XCTAssertNil(afterMint.device(.computer("pending:c-fresh")))
+        XCTAssertEqual(afterMint.computerLinkState(between: "laptop", and: "studio").pending?.want, .aControlsB)
     }
 }

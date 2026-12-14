@@ -166,22 +166,62 @@ public actor DeviceChanges {
         await processOutbox()
     }
 
-    /// Retries a failed change for `(a, b)`, reusing its original `idempotencyKey`.
+    /// Retries a failed change for `(a, b)` with a fresh `idempotencyKey`.
     public func retry(a: String, b: String) async {
         loadIfNeeded()
         let pair = DevicePair(a, b)
         guard let index = outbox.firstIndex(where: { $0.pair == pair }) else { return }
         outbox[index].failure = nil
+        outbox[index].idempotencyKey = ClientID.make()
         persistAndNotify()
         await processOutbox()
     }
 
-    /// Cancels a pending or failed change in the phone's outbox.
-    public func cancel(a: String, b: String) async {
+    /// Cancels a pending or failed change in both the phone's outbox and any
+    /// computer daemon holding a pending change for `(a, b)`.
+    public func cancel(a: String, b: String, current: LinkWant? = nil) async {
         loadIfNeeded()
         let pair = DevicePair(a, b)
-        guard outbox.contains(where: { $0.pair == pair }) else { return }
-        outbox.removeAll { $0.pair == pair }
+        let canonicalCurrent = current.map { DevicePair.canonical(a, b, want: $0).want }
+        if outbox.contains(where: { $0.pair == pair }) {
+            outbox.removeAll { $0.pair == pair }
+            persistAndNotify()
+        }
+        await cancelDaemonPendingIfAny(pair: pair, current: canonicalCurrent)
+    }
+
+    /// Migrates any outbox entries keyed by `"pending:<connectionId>"` to the
+    /// daemon's newly minted `nodeId`, keeping canonical `(a, b, want)` ordering.
+    public func migratePendingIdentity(connectionId: String, nodeId: String) {
+        guard !connectionId.isEmpty, !nodeId.isEmpty else { return }
+        loadIfNeeded()
+        let pendingKey = "pending:\(connectionId)"
+        var changed = false
+        var migrated: [PendingDeviceChange] = []
+        for var entry in outbox {
+            let newA = entry.a == pendingKey ? nodeId : entry.a
+            let newB = entry.b == pendingKey ? nodeId : entry.b
+            let newWaiting = entry.waitingFor.map { $0 == pendingKey ? nodeId : $0 }
+            if newA != entry.a || newB != entry.b || newWaiting != entry.waitingFor {
+                changed = true
+                if newA == newB { continue }
+                let canonical = DevicePair.canonical(newA, newB, want: entry.want)
+                entry.a = canonical.pair.a
+                entry.b = canonical.pair.b
+                entry.want = canonical.want
+                entry.waitingFor = newWaiting
+            }
+            if let existingIdx = migrated.firstIndex(where: { $0.pair == entry.pair }) {
+                if entry.createdAt >= migrated[existingIdx].createdAt {
+                    migrated[existingIdx] = entry
+                }
+                changed = true
+            } else {
+                migrated.append(entry)
+            }
+        }
+        guard changed else { return }
+        outbox = migrated
         persistAndNotify()
     }
 
@@ -329,29 +369,44 @@ public actor DeviceChanges {
 
         repeat {
             needsAnotherPass = false
+            // Migrate any `"pending:<connectionId>"` outbox keys whose daemon now has a minted nodeId.
+            let pairedNow = await host.pairedComputers()
+            for item in pairedNow {
+                if let nodeId = item.nodeId, !nodeId.isEmpty {
+                    migratePendingIdentity(connectionId: item.connectionId, nodeId: nodeId)
+                }
+            }
             let candidates = outbox.filter { $0.failure == nil }
             for entry in candidates {
                 // Re-check it wasn't replaced or cancelled while an earlier entry ran.
-                guard let current = outbox.first(where: { $0.pair == entry.pair && $0.idempotencyKey == entry.idempotencyKey && $0.failure == nil }) else {
+                guard let current = outbox.first(where: { $0.idempotencyKey == entry.idempotencyKey && $0.failure == nil }) else {
                     continue
                 }
                 let outcome = await execute(current)
-                // Re-verify the entry wasn't replaced by a newer request while executing.
-                guard let index = outbox.firstIndex(where: { $0.pair == current.pair && $0.idempotencyKey == current.idempotencyKey }) else {
+                // Re-verify the entry wasn't replaced by a newer request while executing
+                // (match by `idempotencyKey` because `pair` may have migrated from `"pending:..."` to a minted `nodeId`).
+                guard let index = outbox.firstIndex(where: { $0.idempotencyKey == current.idempotencyKey }) else {
                     continue
                 }
                 switch outcome {
                 case .done:
                     outbox.remove(at: index)
                     persistAndNotify()
-                case .waiting(let waitingFor):
-                    if outbox[index].waitingFor != waitingFor || outbox[index].failure != nil {
+                case .waiting(let waitingFor, let freshKey):
+                    let needsKeyRotation = freshKey
+                    if outbox[index].waitingFor != waitingFor || outbox[index].failure != nil || needsKeyRotation {
                         outbox[index].waitingFor = waitingFor
                         outbox[index].failure = nil
+                        if needsKeyRotation {
+                            outbox[index].idempotencyKey = ClientID.make()
+                        }
                         persistAndNotify()
                     }
-                case .failed(let failure):
+                case .failed(let failure, let freshKey):
                     outbox[index].failure = failure
+                    if freshKey {
+                        outbox[index].idempotencyKey = ClientID.make()
+                    }
                     persistAndNotify()
                 }
             }
@@ -360,8 +415,8 @@ public actor DeviceChanges {
 
     private enum ExecutionOutcome {
         case done
-        case waiting([String])
-        case failed(MeshLinkFailure)
+        case waiting([String], freshKey: Bool = false)
+        case failed(MeshLinkFailure, freshKey: Bool = false)
     }
 
     private struct ResolvedClient {
@@ -423,8 +478,15 @@ public actor DeviceChanges {
 
         let idA = nodesA.nodes.first(where: \.isSelf)?.nodeId ?? endA.nodeId
         let idB = nodesB.nodes.first(where: \.isSelf)?.nodeId ?? endB.nodeId
-        let peerBOnA = nodesA.nodes.first { !$0.isSelf && $0.nodeId == idB }
-        let peerAOnB = nodesB.nodes.first { !$0.isSelf && $0.nodeId == idA }
+        if let realA = nodesA.nodes.first(where: \.isSelf)?.nodeId, !realA.isEmpty {
+            migratePendingIdentity(connectionId: endA.connectionId, nodeId: realA)
+        }
+        if let realB = nodesB.nodes.first(where: \.isSelf)?.nodeId, !realB.isEmpty {
+            migratePendingIdentity(connectionId: endB.connectionId, nodeId: realB)
+        }
+        let hasRealIds = !idA.hasPrefix("pending:") && !idB.hasPrefix("pending:")
+        let peerBOnA = hasRealIds ? nodesA.nodes.first { !$0.isSelf && $0.nodeId == idB } : nil
+        let peerAOnB = hasRealIds ? nodesB.nodes.first { !$0.isSelf && $0.nodeId == idA } : nil
         let linked = (peerBOnA != nil && peerAOnB != nil)
 
         let wantALetsB = (change.want == .both || change.want == .bControlsA)
@@ -435,7 +497,8 @@ public actor DeviceChanges {
             let curBLetsA = peerAOnB?.peerControlsThis ?? true
             if curALetsB == wantALetsB && curBLetsA == wantBLetsA {
                 // Already in desired state; clear any stale daemon-side pending if present.
-                await cancelDaemonPendingIfAny(pair: DevicePair(idA, idB), current: change.want)
+                let canonical = DevicePair.canonical(idA, idB, want: change.want)
+                await cancelDaemonPendingIfAny(pair: canonical.pair, current: canonical.want)
                 return .done
             }
         }
@@ -449,55 +512,97 @@ public actor DeviceChanges {
             case .linked:
                 justPaired = true
                 // A fresh daemon may have just minted its own nodeId during pairing.
-                if let freshA = await readNodes(endA), let selfA = freshA.nodes.first(where: \.isSelf)?.nodeId {
+                if let freshA = await readNodes(endA), let selfA = freshA.nodes.first(where: \.isSelf)?.nodeId, !selfA.isEmpty {
                     finalIdA = selfA
                     await host.didDiscoverIdentity(connectionId: endA.connectionId, nodeId: selfA, platform: freshA.nodes.first(where: \.isSelf)?.record?.platform, name: freshA.nodes.first(where: \.isSelf)?.record?.name)
+                    migratePendingIdentity(connectionId: endA.connectionId, nodeId: selfA)
                 }
-                if let freshB = await readNodes(endB), let selfB = freshB.nodes.first(where: \.isSelf)?.nodeId {
+                if let freshB = await readNodes(endB), let selfB = freshB.nodes.first(where: \.isSelf)?.nodeId, !selfB.isEmpty {
                     finalIdB = selfB
                     await host.didDiscoverIdentity(connectionId: endB.connectionId, nodeId: selfB, platform: freshB.nodes.first(where: \.isSelf)?.record?.platform, name: freshB.nodes.first(where: \.isSelf)?.record?.name)
+                    migratePendingIdentity(connectionId: endB.connectionId, nodeId: selfB)
                 }
             case .offline(let who):
                 return .waiting(who)
             case .failed(let failure):
-                return .failed(failure)
+                return .failed(failure, freshKey: true)
             }
         }
 
-        // Step 3: Apply control flags on each end that differs from `want`.
+        // Step 3: Apply control flags on each end that differs from `want`,
+        // applying any granting (enabling) end BEFORE any revoking end so a
+        // refused or unready grant never strips the other end's arrow first.
         // Newly paired peers default to `peerControlsThis = true` on both ends.
         var aNeedsUpdate = justPaired ? !wantALetsB : ((peerBOnA?.peerControlsThis ?? true) != wantALetsB)
         var bNeedsUpdate = justPaired ? !wantBLetsA : ((peerAOnB?.peerControlsThis ?? true) != wantBLetsA)
 
         var waiting: [String] = []
+        var gotNonPendingIncomplete = false
+        var selfOutOfReachOnGrant = false
+        var selfOutOfReachOnRevoke = false
+        var grantCompletedThisPass = false
 
-        if aNeedsUpdate {
-            let req = MeshLinksUpdateRequest(a: finalIdA, b: finalIdB, want: change.want, idempotencyKey: "\(change.idempotencyKey)-a")
+        let aIsGranting = aNeedsUpdate && wantALetsB
+        let bIsGranting = bNeedsUpdate && wantBLetsA
+        let runBFirst = bIsGranting && !aIsGranting
+        let order: [(isA: Bool, end: ResolvedClient, isGranting: Bool)] = runBFirst
+            ? [(false, endB, wantBLetsA), (true, endA, wantALetsB)]
+            : [(true, endA, wantALetsB), (false, endB, wantBLetsA)]
+
+        for (index, step) in order.enumerated() {
+            let needed = step.isA ? aNeedsUpdate : bNeedsUpdate
+            guard needed else { continue }
+            if index == 1 {
+                // If the first step was a granting end that did not finish, do not revoke the second end.
+                let firstStep = order[0]
+                let firstStillNeeded = firstStep.isA ? aNeedsUpdate : bNeedsUpdate
+                if firstStep.isGranting && firstStillNeeded && !step.isGranting {
+                    break
+                }
+            }
+            let suffix = step.isA ? "a" : "b"
+            let selfId = step.isA ? finalIdA : finalIdB
+            let otherId = step.isA ? finalIdB : finalIdA
+            let req = MeshLinksUpdateRequest(a: finalIdA, b: finalIdB, want: change.want, idempotencyKey: "\(change.idempotencyKey)-\(suffix)")
             do {
-                let res = try await endA.client.updateMeshLinks(req)
-                if let failed = res.failed { return .failed(failed) }
+                let res = try await step.end.client.updateMeshLinks(req)
+                if let failed = res.failed {
+                    _ = await readNodes(endA)
+                    _ = await readNodes(endB)
+                    if justPaired { await sendPhoneReports(force: false) }
+                    return .failed(failed, freshKey: true)
+                }
+                let selfWasNeeded = step.isA ? aNeedsUpdate : bNeedsUpdate
                 if res.a == .done { aNeedsUpdate = false }
                 if res.b == .done { bNeedsUpdate = false }
-                if res.a == .pending { waiting.append(finalIdA) }
+                let selfStatus = step.isA ? res.a : res.b
+                let otherStatus = step.isA ? res.b : res.a
+                if selfWasNeeded && selfStatus == .done && step.isGranting {
+                    grantCompletedThisPass = true
+                }
+                if selfStatus == .pending, !waiting.contains(selfId) {
+                    waiting.append(selfId)
+                }
+                if otherStatus == .pending, (step.isA ? bNeedsUpdate : aNeedsUpdate), !waiting.contains(otherId) {
+                    waiting.append(otherId)
+                }
+                if selfStatus == .outOfReach {
+                    // This end returned `outOfReach` for itself without failing:
+                    // never treat it as done, and rotate the idempotency key for any retry.
+                    gotNonPendingIncomplete = true
+                    if step.isGranting {
+                        selfOutOfReachOnGrant = true
+                    } else {
+                        selfOutOfReachOnRevoke = true
+                    }
+                }
             } catch let error as MeshPairingError {
-                return .failed(MeshLinkFailure(reason: error.reason ?? error.code ?? "failed", message: error.message ?? ""))
+                _ = await readNodes(endA)
+                _ = await readNodes(endB)
+                if justPaired { await sendPhoneReports(force: false) }
+                return .failed(MeshLinkFailure(reason: error.reason ?? error.code ?? "failed", message: error.message ?? ""), freshKey: true)
             } catch {
-                waiting.append(finalIdA)
-            }
-        }
-
-        if bNeedsUpdate {
-            let req = MeshLinksUpdateRequest(a: finalIdA, b: finalIdB, want: change.want, idempotencyKey: "\(change.idempotencyKey)-b")
-            do {
-                let res = try await endB.client.updateMeshLinks(req)
-                if let failed = res.failed { return .failed(failed) }
-                if res.b == .done { bNeedsUpdate = false }
-                if res.a == .pending, !waiting.contains(finalIdA), aNeedsUpdate { waiting.append(finalIdA) }
-                if res.b == .pending { waiting.append(finalIdB) }
-            } catch let error as MeshPairingError {
-                return .failed(MeshLinkFailure(reason: error.reason ?? error.code ?? "failed", message: error.message ?? ""))
-            } catch {
-                waiting.append(finalIdB)
+                if !waiting.contains(selfId) { waiting.append(selfId) }
             }
         }
 
@@ -508,10 +613,25 @@ public actor DeviceChanges {
             await sendPhoneReports(force: false)
         }
 
-        if !waiting.isEmpty {
-            return .waiting(waiting)
+        // Never return `.done` while either end still needs an update.
+        if !aNeedsUpdate && !bNeedsUpdate {
+            return .done
         }
-        return .done
+        var stillNeeding: [String] = []
+        if aNeedsUpdate { stillNeeding.append(finalIdA) }
+        if bNeedsUpdate { stillNeeding.append(finalIdB) }
+
+        if selfOutOfReachOnGrant {
+            return .failed(MeshLinkFailure(reason: "out_of_reach", message: ""), freshKey: true)
+        }
+        if selfOutOfReachOnRevoke {
+            if justPaired || grantCompletedThisPass {
+                // The enabling side just succeeded or the pair just connected; wait for records to sync and retry with a fresh key.
+                return .waiting(waiting.isEmpty ? stillNeeding : waiting, freshKey: true)
+            }
+            return .failed(MeshLinkFailure(reason: "out_of_reach", message: ""), freshKey: true)
+        }
+        return .waiting(waiting.isEmpty ? stillNeeding : waiting, freshKey: gotNonPendingIncomplete)
     }
 
     private func executeUnlinkBothEnds(_ change: PendingDeviceChange, endA: ResolvedClient, endB: ResolvedClient) async -> ExecutionOutcome {
@@ -585,14 +705,14 @@ public actor DeviceChanges {
         do {
             let res = try await end.client.updateMeshLinks(req)
             _ = await readNodes(end)
-            if let failed = res.failed { return .failed(failed) }
+            if let failed = res.failed { return .failed(failed, freshKey: true) }
             if res.a == .outOfReach || res.b == .outOfReach {
-                return .failed(MeshLinkFailure(reason: "out_of_reach", message: ""))
+                return .failed(MeshLinkFailure(reason: "out_of_reach", message: ""), freshKey: true)
             }
             // If either end is `.pending`, the daemon itself now owns it durably in `record.links.pending`.
             return .done
         } catch let error as MeshPairingError {
-            return .failed(MeshLinkFailure(reason: error.reason ?? error.code ?? "failed", message: error.message ?? ""))
+            return .failed(MeshLinkFailure(reason: error.reason ?? error.code ?? "failed", message: error.message ?? ""), freshKey: true)
         } catch {
             return .waiting([end.nodeId])
         }
@@ -652,19 +772,62 @@ public actor DeviceChanges {
         }
     }
 
-    private func cancelDaemonPendingIfAny(pair: DevicePair, current: LinkWant) async {
+    private func cancelDaemonPendingIfAny(pair: DevicePair, current: LinkWant?) async {
         let paired = await host.pairedComputers()
         let folded = Self.foldPairedByNodeId(paired)
-        for nodeId in [pair.a, pair.b] {
-            guard let end = await resolvedClient(for: nodeId, in: paired, folded: folded) else { continue }
+        var candidateKeys = [pair.a, pair.b]
+        for nodeId in folded.keys.sorted() where !candidateKeys.contains(nodeId) {
+            candidateKeys.append(nodeId)
+        }
+        var visitedConnections: Set<String> = []
+        for key in candidateKeys {
+            guard let end = await resolvedClient(for: key, in: paired, folded: folded) else { continue }
+            guard visitedConnections.insert(end.connectionId).inserted else {
+                await end.release()
+                continue
+            }
             if let nodes = await readNodes(end),
                let selfPending = nodes.nodes.first(where: \.isSelf)?.record?.links?.pending,
                selfPending.contains(where: { DevicePair($0.a, $0.b) == pair }) {
-                let req = MeshLinksUpdateRequest(a: pair.a, b: pair.b, want: current, idempotencyKey: ClientID.make())
+                let want = current ?? Self.inferCurrentWant(for: pair, from: nodes)
+                let req = MeshLinksUpdateRequest(a: pair.a, b: pair.b, want: want, idempotencyKey: ClientID.make())
                 _ = try? await end.client.updateMeshLinks(req)
                 _ = await readNodes(end)
             }
             await end.release()
+        }
+    }
+
+    /// Infers the current `LinkWant` for canonical `pair` (`pair.a <= pair.b`) from a node registry
+    /// when a caller cancels daemon-held pending work without passing an explicit `current` state.
+    private static func inferCurrentWant(for pair: DevicePair, from response: MeshNodeListResponse) -> LinkWant {
+        var aControlsB: Bool?
+        var bControlsA: Bool?
+        let selfNodeId = response.nodes.first(where: \.isSelf)?.nodeId
+        for node in response.nodes {
+            guard let nodeId = node.nodeId else { continue }
+            if !node.isSelf, let selfNodeId {
+                if selfNodeId == pair.a && nodeId == pair.b, let pc = node.peerControlsThis {
+                    bControlsA = pc
+                } else if selfNodeId == pair.b && nodeId == pair.a, let pc = node.peerControlsThis {
+                    aControlsB = pc
+                }
+            }
+            if let peers = node.record?.links?.peers {
+                for peer in peers {
+                    if nodeId == pair.a && peer.nodeId == pair.b && bControlsA == nil {
+                        bControlsA = peer.peerControlsThis
+                    } else if nodeId == pair.b && peer.nodeId == pair.a && aControlsB == nil {
+                        aControlsB = peer.peerControlsThis
+                    }
+                }
+            }
+        }
+        switch (aControlsB ?? false, bControlsA ?? false) {
+        case (true, true): return .both
+        case (true, false): return .aControlsB
+        case (false, true): return .bControlsA
+        case (false, false): return .none
         }
     }
 

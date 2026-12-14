@@ -5,34 +5,43 @@ import XCTest
 
 /// In-memory fake computer daemon supporting all device-linking routes.
 private actor FakeMeshDaemon: AgentTransport {
-    let nodeId: String
+    var nodeId: String?
+    let mintNodeIdOnPair: String?
     let name: String
     let platform: String
     var online: Bool = true
     var meshPairing: Bool = true
     var peers: [String: (peerControlsThis: Bool, thisControlsPeer: Bool, removable: Bool)] = [:]
+    var daemonPending: [MeshLinksPending] = []
     var failAcceptWith: (Int, String)?
     var failNextAcceptOnce: (Int, String)?
+    var returnOutOfReachLinksCount: Int = 0
+    var linkRequests: [MeshLinksUpdateRequest] = []
     var lastPhoneReport: MeshPhoneReportRequest?
     var phoneReportCount = 0
     var cancelledInvitations: [String] = []
     var revokedDeviceIds: [String] = []
     var routes: [String] = []
+    var sharedOrderLog: OrderLog?
 
     private var invCounter = 0
 
-    init(nodeId: String, name: String, platform: String = "darwin") {
+    init(nodeId: String?, name: String, platform: String = "darwin", mintNodeIdOnPair: String? = nil, orderLog: OrderLog? = nil) {
         self.nodeId = nodeId
+        self.mintNodeIdOnPair = mintNodeIdOnPair
         self.name = name
         self.platform = platform
+        self.sharedOrderLog = orderLog
     }
 
     func setOnline(_ value: Bool) { online = value }
     func setPeer(_ other: String, peerControlsThis: Bool, thisControlsPeer: Bool, removable: Bool = true) {
         peers[other] = (peerControlsThis, thisControlsPeer, removable)
     }
+    func setDaemonPending(_ pending: [MeshLinksPending]) { daemonPending = pending }
     func setFailAccept(_ failure: (Int, String)?) { failAcceptWith = failure }
     func setFailNextAcceptOnce(_ failure: (Int, String)?) { failNextAcceptOnce = failure }
+    func setReturnOutOfReachLinksCount(_ count: Int) { returnOutOfReachLinksCount = count }
 
     func request(method: String, path: String, credential: String, body: Data?, headers: [String: String]) async throws -> HTTP1Response {
         guard online else { throw URLError(.cannotConnectToHost) }
@@ -49,9 +58,13 @@ private actor FakeMeshDaemon: AgentTransport {
         case ("GET", "/v0/mesh/nodes"):
             return ok(makeNodesJSON())
         case ("POST", "/v0/mesh/pairing/invitations"):
+            if nodeId == nil, let minted = mintNodeIdOnPair {
+                nodeId = minted
+            }
+            let selfId = nodeId ?? "unknown"
             invCounter += 1
-            let invId = "inv-\(nodeId)-\(invCounter)"
-            return ok(#"{"invitation":{"invitationId":"\#(invId)","nodeId":"\#(nodeId)","name":"\#(name)","createdAt":1000,"expiresAt":601000,"addresses":["127.0.0.1:4100"],"loopbackOnly":true},"code":"secret-\#(nodeId)-\#(invCounter)"}"#)
+            let invId = "inv-\(selfId)-\(invCounter)"
+            return ok(#"{"invitation":{"invitationId":"\#(invId)","nodeId":"\#(selfId)","name":"\#(name)","createdAt":1000,"expiresAt":601000,"addresses":["127.0.0.1:4100"],"loopbackOnly":true},"code":"secret-\#(selfId)-\#(invCounter)"}"#)
         case ("DELETE", _) where path.hasPrefix("/v0/mesh/pairing/invitations/"):
             let invId = String(path.dropFirst("/v0/mesh/pairing/invitations/".count))
             cancelledInvitations.append(invId)
@@ -64,6 +77,9 @@ private actor FakeMeshDaemon: AgentTransport {
             if let fail = failAcceptWith {
                 return err(fail.0, fail.1)
             }
+            if nodeId == nil, let minted = mintNodeIdOnPair {
+                nodeId = minted
+            }
             // Extract target nodeId from our synthetic code "secret-<nodeId>-<n>".
             let req = try JSONDecoder().decode(AcceptBody.self, from: body ?? Data())
             let parts = req.code.split(separator: "-")
@@ -72,8 +88,16 @@ private actor FakeMeshDaemon: AgentTransport {
             return ok(#"{"nodeId":"\#(target)","name":"\#(target)","address":"127.0.0.1:4100","online":true}"#)
         case ("PUT", "/v0/mesh/links"):
             let req = try JSONDecoder().decode(MeshLinksUpdateRequest.self, from: body ?? Data())
-            let other = req.a == nodeId ? req.b : req.a
-            let isA = (req.a == nodeId)
+            linkRequests.append(req)
+            let selfId = nodeId ?? "unknown"
+            await sharedOrderLog?.record("\(selfId):\(req.want.rawValue)")
+            if returnOutOfReachLinksCount > 0 {
+                returnOutOfReachLinksCount -= 1
+                return ok(#"{"a":"outOfReach","b":"outOfReach","failed":null}"#)
+            }
+            daemonPending.removeAll { DevicePair($0.a, $0.b) == DevicePair(req.a, req.b) }
+            let other = req.a == selfId ? req.b : req.a
+            let isA = (req.a == selfId)
             let peerControlsThis: Bool
             let thisControlsPeer: Bool
             switch req.want {
@@ -87,8 +111,8 @@ private actor FakeMeshDaemon: AgentTransport {
             } else {
                 peers[other] = (peerControlsThis, thisControlsPeer, true)
             }
-            let aStatus = (req.a == nodeId) ? "done" : "outOfReach"
-            let bStatus = (req.b == nodeId) ? "done" : "outOfReach"
+            let aStatus = (req.a == selfId) ? "done" : "outOfReach"
+            let bStatus = (req.b == selfId) ? "done" : "outOfReach"
             return ok(#"{"a":"\#(aStatus)","b":"\#(bStatus)","failed":null}"#)
         case ("DELETE", _) where path.hasPrefix("/v0/mesh/nodes/"):
             let target = String(path.dropFirst("/v0/mesh/nodes/".count))
@@ -99,7 +123,8 @@ private actor FakeMeshDaemon: AgentTransport {
                 lastPhoneReport = report
                 phoneReportCount += 1
             }
-            return ok(#"{"deviceId":"dev-\#(nodeId)","phoneId":"p_test","name":"Test iPhone","platform":"ios","computers":[]}"#)
+            let selfId = nodeId ?? "unknown"
+            return ok(#"{"deviceId":"dev-\#(selfId)","phoneId":"p_test","name":"Test iPhone","platform":"ios","computers":[]}"#)
         case ("DELETE", _) where path.hasPrefix("/v0/mobile-connector/devices/"):
             let devId = String(path.dropFirst("/v0/mobile-connector/devices/".count))
             revokedDeviceIds.append(devId)
@@ -116,8 +141,14 @@ private actor FakeMeshDaemon: AgentTransport {
             let p = peers[key]!
             return #"{"nodeId":"\#(key)","name":"\#(key)","platform":"darwin","peerControlsThis":\#(p.peerControlsThis)}"#
         }.joined(separator: ",")
+        let pendingLinks = daemonPending.map { p -> String in
+            let waitJson = p.waitingFor.map { #""\#($0)""# }.joined(separator: ",")
+            return #"{"a":"\#(p.a)","b":"\#(p.b)","want":"\#(p.want.rawValue)","waitingFor":[\#(waitJson)]}"#
+        }.joined(separator: ",")
+        let selfNodeIdJson = nodeId.map { #""\#($0)""# } ?? "null"
+        let hostPrefix = nodeId ?? "fresh"
         var nodes = [
-            #"{"nodeId":"\#(nodeId)","self":true,"online":true,"since":1000,"recordedAt":1000,"wakeable":false,"record":{"name":"\#(name)","platform":"\#(platform)","arch":"arm64","hostname":"\#(nodeId).local","version":"2026.12.0","cpu":{"model":"M4","cores":10},"memoryBytes":1024,"gpus":[],"services":{},"interfaces":[],"tailscale":[],"links":{"peers":[\#(peerLinks)],"phones":[],"pending":[]}}}"#
+            #"{"nodeId":\#(selfNodeIdJson),"self":true,"online":true,"since":1000,"recordedAt":1000,"wakeable":false,"record":{"name":"\#(name)","platform":"\#(platform)","arch":"arm64","hostname":"\#(hostPrefix).local","version":"2026.12.0","cpu":{"model":"M4","cores":10},"memoryBytes":1024,"gpus":[],"services":{},"interfaces":[],"tailscale":[],"links":{"peers":[\#(peerLinks)],"phones":[],"pending":[\#(pendingLinks)]}}}"#
         ]
         for key in peers.keys.sorted() {
             let p = peers[key]!
@@ -131,18 +162,24 @@ private actor FakeMeshDaemon: AgentTransport {
     func close() async {}
 }
 
+private actor OrderLog {
+    private(set) var entries: [String] = []
+    func record(_ item: String) { entries.append(item) }
+}
+
 private actor FakeHost: DeviceChangesHost {
     var phone = ThisPhoneInfo(phoneId: "p_test", name: "Test iPhone", platform: "ios")
     var paired: [PairedComputerInfo] = []
     var daemons: [String: FakeMeshDaemon] = [:]
     var revoked: [String] = []
 
-    func register(connectionId: String, deviceId: String, daemon: FakeMeshDaemon, status: ConnectionStatus = .connected) {
+    func register(connectionId: String, deviceId: String, daemon: FakeMeshDaemon, status: ConnectionStatus = .connected) async {
         daemons[connectionId] = daemon
+        let nodeId = await daemon.nodeId
         paired.append(PairedComputerInfo(
             connectionId: connectionId,
             deviceId: deviceId,
-            nodeId: daemon.nodeId,
+            nodeId: nodeId,
             name: daemon.name,
             platform: daemon.platform,
             status: status
@@ -301,4 +338,248 @@ final class DeviceChangesTests: XCTestCase {
         let hostRevoked = await host.revoked
         XCTAssertEqual(hostRevoked, ["c-b"])
     }
+
+    func testGrantingEndRunsBeforeRevokingAndOutOfReachIsNeverDone() async throws {
+        let log = OrderLog()
+        let host = FakeHost()
+        let a = FakeMeshDaemon(nodeId: "studio", name: "Studio", orderLog: log)
+        let b = FakeMeshDaemon(nodeId: "workshop", name: "Workshop", orderLog: log)
+        // Currently B controls A (a lets b control a; b does NOT let a control b).
+        await a.setPeer("workshop", peerControlsThis: true, thisControlsPeer: false)
+        await b.setPeer("studio", peerControlsThis: false, thisControlsPeer: true)
+        // B refuses the enabling side once by returning outOfReach for both ends with failed: nil.
+        await b.setReturnOutOfReachLinksCount(1)
+        await host.register(connectionId: "c-a", deviceId: "d-a", daemon: a)
+        await host.register(connectionId: "c-b", deviceId: "d-b", daemon: b)
+
+        let changes = DeviceChanges(host: host, directory: tempDir())
+        // Flip B->A to A->B: B is granting (wantBLetsA = true), A is revoking (wantALetsB = false).
+        await changes.request(a: "studio", b: "workshop", want: .aControlsB, current: .bControlsA)
+
+        // Granting end B ran first; because B returned outOfReach, revoking end A was NOT touched.
+        let callsAfterFirst = await log.entries
+        XCTAssertEqual(callsAfterFirst, ["workshop:aControlsB"], "granting end must run before revoking end, and must not revoke when grant fails")
+        let aPeersFirst = await a.peers
+        XCTAssertEqual(aPeersFirst["workshop"]?.peerControlsThis, true, "A must keep B->A when B refused grant")
+
+        // Outbox must NOT clear as done; must record out_of_reach failure with a rotated key.
+        let outboxAfterFirst = await changes.currentOutbox()
+        XCTAssertEqual(outboxAfterFirst.count, 1)
+        XCTAssertEqual(outboxAfterFirst[0].failure?.reason, "out_of_reach")
+        let firstKey = await b.linkRequests.first?.idempotencyKey
+
+        // Retry now succeeds with a fresh idempotency key, applying B (grant) before A (revoke).
+        await changes.retry(a: "studio", b: "workshop")
+        let outboxAfterRetry = await changes.currentOutbox()
+        XCTAssertTrue(outboxAfterRetry.isEmpty, "retry should finish and clear outbox")
+        let allCalls = await log.entries
+        XCTAssertEqual(allCalls, ["workshop:aControlsB", "workshop:aControlsB", "studio:aControlsB"])
+        let secondKey = await b.linkRequests.last?.idempotencyKey
+        XCTAssertNotEqual(firstKey, secondKey, "new attempt after non-pending answer must use a fresh idempotency key")
+        let aPeersFinal = await a.peers
+        let bPeersFinal = await b.peers
+        XCTAssertEqual(aPeersFinal["workshop"]?.peerControlsThis, false)
+        XCTAssertEqual(bPeersFinal["studio"]?.peerControlsThis, true)
+    }
+
+    func testNewOneWayLinkBeforeRecordsExchangedStaysPendingWithFreshKey() async throws {
+        let host = FakeHost()
+        let a = FakeMeshDaemon(nodeId: "studio", name: "Studio")
+        let b = FakeMeshDaemon(nodeId: "workshop", name: "Workshop")
+        // First PUT /v0/mesh/links on A returns outOfReach (records not exchanged yet after pairing).
+        await a.setReturnOutOfReachLinksCount(1)
+        await host.register(connectionId: "c-a", deviceId: "d-a", daemon: a)
+        await host.register(connectionId: "c-b", deviceId: "d-b", daemon: b)
+
+        let changes = DeviceChanges(host: host, directory: tempDir())
+        await changes.request(a: "studio", b: "workshop", want: .aControlsB, current: .none)
+
+        // Must NOT drop outbox as done while A still needs peerControlsThis = false!
+        let pending = await changes.currentOutbox()
+        XCTAssertEqual(pending.count, 1, "must stay pending when revoking end returns outOfReach right after pairing")
+        XCTAssertNil(pending[0].failure)
+        XCTAssertEqual(pending[0].waitingFor, ["studio"])
+        let firstKey = await a.linkRequests.first?.idempotencyKey
+
+        // Next pass (e.g. after mesh.updated delivers exchanged records) uses a fresh key and completes.
+        await changes.connectionChanged()
+        let after = await changes.currentOutbox()
+        XCTAssertTrue(after.isEmpty)
+        let secondKey = await a.linkRequests.last?.idempotencyKey
+        XCTAssertNotEqual(firstKey, secondKey, "retry after outOfReach must use a fresh idempotency key")
+        let aPeersAfter = await a.peers
+        XCTAssertEqual(aPeersAfter["workshop"]?.peerControlsThis, false)
+    }
+
+    func testFreshDaemonPendingKeyMigratesToMintedNodeId() async throws {
+        let host = FakeHost()
+        let studio = FakeMeshDaemon(nodeId: "studio", name: "Studio")
+        let fresh = FakeMeshDaemon(nodeId: nil, name: "Fresh Mac", mintNodeIdOnPair: "laptop")
+        // Fresh returns outOfReach once after pairing (before records sync) so the outbox entry stays live after minting.
+        await fresh.setReturnOutOfReachLinksCount(1)
+        await host.register(connectionId: "c-studio", deviceId: "d-studio", daemon: studio)
+        await host.register(connectionId: "c-fresh", deviceId: "d-fresh", daemon: fresh)
+
+        let changes = DeviceChanges(host: host, directory: tempDir())
+        // Request one-way: Fresh Mac controls Studio Mac (pending:c-fresh -> studio).
+        // After pairing (both default to true), Fresh needs peerControlsThis = false.
+        await changes.request(a: "pending:c-fresh", b: "studio", want: .aControlsB, current: .none)
+
+        // Outbox entry must have migrated from "pending:c-fresh" to the newly minted "laptop"!
+        let pending = await changes.currentOutbox()
+        XCTAssertEqual(pending.count, 1)
+        guard let migrated = pending.first else { return XCTFail("expected migrated pending entry") }
+        XCTAssertEqual(migrated.a, "laptop")
+        XCTAssertEqual(migrated.b, "studio")
+        XCTAssertEqual(migrated.want, .aControlsB)
+
+        // Next pass completes cleanly.
+        await changes.connectionChanged()
+        let after = await changes.currentOutbox()
+        XCTAssertTrue(after.isEmpty)
+        let freshPeers = await fresh.peers
+        XCTAssertEqual(freshPeers["studio"]?.peerControlsThis, false)
+    }
+
+    func testCancelClearsDaemonHeldPendingWhenNotInLocalOutbox() async throws {
+        let host = FakeHost()
+        let a = FakeMeshDaemon(nodeId: "studio", name: "Studio")
+        let b = FakeMeshDaemon(nodeId: "workshop", name: "Workshop")
+        await a.setPeer("workshop", peerControlsThis: true, thisControlsPeer: true)
+        await a.setDaemonPending([MeshLinksPending(a: "studio", b: "workshop", want: .aControlsB, waitingFor: ["workshop"])])
+        await host.register(connectionId: "c-a", deviceId: "d-a", daemon: a)
+        await host.register(connectionId: "c-b", deviceId: "d-b", daemon: b)
+
+        let changes = DeviceChanges(host: host, directory: tempDir())
+        // Local outbox is empty; pending lives only on daemon A.
+        await changes.cancel(a: "studio", b: "workshop", current: .both)
+
+        let linkCalls = await a.linkRequests
+        XCTAssertEqual(linkCalls.count, 1, "cancel must send PUT /v0/mesh/links with current state to clear daemon pending")
+        XCTAssertEqual(linkCalls[0].want, .both)
+        let remainingDaemonPending = await a.daemonPending
+        XCTAssertTrue(remainingDaemonPending.isEmpty)
+    }
+
+    @MainActor
+    func testPostPairingPromptSuppressedOnRePairUnkeyedDuplicateCantLinkOrAlreadyLinked() async throws {
+        let makeTransport: @Sendable (AgentConnectionCredentials) -> any AgentTransport = { cred in
+            switch cred.port {
+            case 7001:
+                // Fresh daemon (nodeId: null, canLink: true)
+                return StaticHealthTransport(nodeId: nil, name: "Fresh Mac", meshPairing: true, peers: [])
+            case 7002:
+                // Keyed daemon Studio (canLink: true, already linked with workshop)
+                return StaticHealthTransport(nodeId: "studio", name: "Studio Mac", meshPairing: true, peers: ["workshop"])
+            case 7003:
+                // Keyed daemon Workshop (canLink: true, already linked with studio)
+                return StaticHealthTransport(nodeId: "workshop", name: "Workshop Mac", meshPairing: true, peers: ["studio"])
+            case 7004:
+                // Older daemon (canLink: false)
+                return StaticHealthTransport(nodeId: "old", name: "Old Mac", meshPairing: false, peers: [])
+            case 7005:
+                // Brand-new unlinked keyed daemon (canLink: true)
+                return StaticHealthTransport(nodeId: "laptop", name: "Laptop Mac", meshPairing: true, peers: [])
+            case 7006:
+                // Same nodeId as studio on a different port (re-pair over different interface)
+                return StaticHealthTransport(nodeId: "studio", name: "Studio Mac", meshPairing: true, peers: ["workshop"])
+            default:
+                return StaticHealthTransport(nodeId: nil, name: "Other", meshPairing: true, peers: [])
+            }
+        }
+
+        let connections = AgentConnections(
+            credentials: InMemoryAgentConnectionCredentialStore(),
+            directory: nil,
+            makeTransport: makeTransport,
+            phoneIdBackend: InMemoryKeychainBackend()
+        )
+
+        // 1. Pair fresh computer at :7001.
+        let credFresh1 = AgentConnectionCredentials(address: "127.0.0.1", port: 7001, deviceID: "dev-f1", deviceToken: "t1")
+        let fresh1 = try await connections.add(credFresh1, name: "Fresh Mac")
+        let offerAfterFirst = await connections.computersToOfferLinking(afterAdding: fresh1)
+        XCTAssertTrue(offerAfterFirst.isEmpty, "first computer has no others to link with")
+
+        // 2. Re-pair the SAME fresh computer at :7001 with new deviceID/token:
+        //    hasMatchingInstallation must be true AND computersToOfferLinking must suppress!
+        let credFresh2 = AgentConnectionCredentials(address: "127.0.0.1", port: 7001, deviceID: "dev-f2", deviceToken: "t2")
+        XCTAssertTrue(connections.hasMatchingInstallation(for: credFresh2), "re-pair of same endpoint must be detected")
+        let fresh2 = try await connections.add(credFresh2, name: "Fresh Mac")
+        let offerAfterFreshRepair = await connections.computersToOfferLinking(afterAdding: fresh2)
+        XCTAssertTrue(offerAfterFreshRepair.isEmpty, "re-pairing a single fresh computer must never offer to link with itself")
+
+        // Remove fresh duplicates to test keyed scenarios cleanly.
+        try await connections.remove(fresh1.id)
+        try await connections.remove(fresh2.id)
+
+        // 3. Pair Studio (:7002), then pair Old Mac (:7004, canLink == false) -> suppressed!
+        let credStudio = AgentConnectionCredentials(address: "127.0.0.1", port: 7002, deviceID: "dev-s", deviceToken: "ts")
+        let studioAdded = try await connections.add(credStudio, name: "Studio Mac")
+        XCTAssertEqual(studioAdded.canLink, true)
+        XCTAssertEqual(studioAdded.nodeId, "studio")
+        let credOld = AgentConnectionCredentials(address: "127.0.0.1", port: 7004, deviceID: "dev-o", deviceToken: "to")
+        let oldAdded = try await connections.add(credOld, name: "Old Mac")
+        XCTAssertEqual(oldAdded.canLink, false)
+        let offerOld = await connections.computersToOfferLinking(afterAdding: oldAdded)
+        XCTAssertTrue(offerOld.isEmpty, "canLink == false must suppress the post-pairing question")
+        try await connections.remove(oldAdded.id)
+
+        // 4. Pair Workshop (:7003), which is ALREADY linked with Studio -> suppressed!
+        let credWorkshop = AgentConnectionCredentials(address: "127.0.0.1", port: 7003, deviceID: "dev-w", deviceToken: "tw")
+        let workshopAdded = try await connections.add(credWorkshop, name: "Workshop Mac")
+        XCTAssertEqual(workshopAdded.canLink, true)
+        XCTAssertEqual(workshopAdded.nodeId, "workshop")
+        let offerAlreadyLinked = await connections.computersToOfferLinking(afterAdding: workshopAdded)
+        XCTAssertTrue(offerAlreadyLinked.isEmpty, "already linked with every other computer must suppress the question")
+
+        // 5. Re-pair Studio over a different port (:7006, same nodeId) -> suppressed!
+        let credStudioAlt = AgentConnectionCredentials(address: "127.0.0.1", port: 7006, deviceID: "dev-s2", deviceToken: "ts2")
+        let studioAlt = try await connections.add(credStudioAlt, name: "Studio Mac")
+        XCTAssertEqual(studioAlt.nodeId, "studio")
+        let offerStudioRepair = await connections.computersToOfferLinking(afterAdding: studioAlt)
+        XCTAssertTrue(offerStudioRepair.isEmpty, "same nodeId re-pair must suppress the question")
+        try await connections.remove(studioAlt.id)
+
+        // 6. Pair brand-new unlinked Laptop (:7005, canLink == true) -> offers Studio & Workshop!
+        let credLaptop = AgentConnectionCredentials(address: "127.0.0.1", port: 7005, deviceID: "dev-l", deviceToken: "tl")
+        XCTAssertFalse(connections.hasMatchingInstallation(for: credLaptop))
+        let laptopAdded = try await connections.add(credLaptop, name: "Laptop Mac")
+        XCTAssertEqual(laptopAdded.canLink, true)
+        let offerLaptop = await connections.computersToOfferLinking(afterAdding: laptopAdded)
+        XCTAssertEqual(Set(offerLaptop.compactMap { $0.nodeId }), ["studio", "workshop"])
+    }
+}
+
+private struct StaticHealthTransport: AgentTransport {
+    let nodeId: String?
+    let name: String
+    let meshPairing: Bool
+    let peers: [String]
+
+    func request(method: String, path: String, credential: String, body: Data?, headers: [String: String]) async throws -> HTTP1Response {
+        func ok(_ json: String) -> HTTP1Response { HTTP1Response(status: 200, body: Data(json.utf8)) }
+        switch (method, path) {
+        case ("GET", "/v0/health"):
+            return ok(#"{"ready":true,"version":{"protocol":27},"capabilities":{"mesh":true,"meshPairing":\#(meshPairing)}}"#)
+        case ("GET", "/v0/config"):
+            return ok(#"{"config":{"node":{"name":"\#(name)"}}}"#)
+        case ("GET", "/v0/mesh/nodes"):
+            let selfIdJson = nodeId.map { #""\#($0)""# } ?? "null"
+            let peerLinks = peers.map { #"{"nodeId":"\#($0)","name":"\#($0)","platform":"darwin","peerControlsThis":true}"# }.joined(separator: ",")
+            var nodes = [
+                #"{"nodeId":\#(selfIdJson),"self":true,"online":true,"since":1000,"recordedAt":1000,"wakeable":false,"record":{"name":"\#(name)","platform":"darwin","arch":"arm64","hostname":"test.local","version":"2026.12.0","cpu":{"model":"M4","cores":10},"memoryBytes":1024,"gpus":[],"services":{},"interfaces":[],"tailscale":[],"links":{"peers":[\#(peerLinks)],"phones":[],"pending":[]}}}"#
+            ]
+            for p in peers {
+                nodes.append(#"{"nodeId":"\#(p)","self":false,"online":true,"since":1000,"recordedAt":1000,"wakeable":false,"source":"pairing","removable":true,"peerControlsThis":true,"record":null}"#)
+            }
+            return ok(#"{"version":"v1","nodes":[\#(nodes.joined(separator: ","))]}"#)
+        default:
+            return HTTP1Response(status: 404, body: Data(#"{"error":"not_found"}"#.utf8))
+        }
+    }
+
+    func stream(path: String, credential: String, headers: [String: String]) async throws -> HTTP1Stream { throw URLError(.cannotConnectToHost) }
+    func reset() async {}
+    func close() async {}
 }

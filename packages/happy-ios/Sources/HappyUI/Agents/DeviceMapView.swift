@@ -39,12 +39,13 @@ final class DeviceMapView: UIView, UIGestureRecognizerDelegate {
     private let cardBackground = UIView()
     private let arrowsContainer = CALayer()
     private(set) var arrowLayers: [CAShapeLayer] = []
-    private var arrowHitButtons: [UIButton] = []
+    private(set) var arrowHitButtons: [UIButton] = []
     private var badgeViews: [UIView] = []
     private var placeholderViews: [UIView] = []
     private var tileViews: [DeviceID: DeviceTileView] = [:]
     private var knownTileIds: Set<DeviceID> = []
     private var hasLaidOutReady = false
+    var accessibilityTileViews: [UIControl] { Array(tileViews.values) + Array(stripTileViews.values) }
 
     private let messageLabel = StyledLabel(style: TextStyles.itemSubtitle, color: Palette.textSecondary, alignment: .center)
     private let ctaButton = RoundButton(title: Strings.Devices.addComputer, size: .normal, display: .filled)
@@ -438,16 +439,21 @@ final class DeviceMapView: UIView, UIGestureRecognizerDelegate {
                 badgeViews.append(badge)
             }
 
-            // Accessible tap target at arrow midpoint.
+            // Accessible tap target at arrow midpoint (announces pair, direction, and pending/failed state).
             if let fromTile = graph.devices.first(where: { $0.id.stableKey == geom.fromId }),
                let toTile = graph.devices.first(where: { $0.id.stableKey == geom.toId }) {
                 let hit = UIButton(type: .custom)
                 hit.frame = geom.hitFrame
                 hit.backgroundColor = .clear
-                let aKey = fromTile.id.nodeId ?? fromTile.id.stableKey
-                let bKey = toTile.id.nodeId ?? toTile.id.stableKey
+                let aKey = fromTile.id.computerKey ?? fromTile.id.stableKey
+                let bKey = toTile.id.computerKey ?? toTile.id.stableKey
+                let matchingArrow = graph.arrows.first { $0.from == fromTile.id && $0.to == toTile.id }
+                let summary = matchingArrow.map {
+                    Strings.Devices.arrowSummary($0, fromName: fromTile.name, toName: toTile.name)
+                } ?? Strings.Devices.linked
                 hit.accessibilityIdentifier = "device-map-arrow:\(aKey):\(bKey)"
-                hit.accessibilityLabel = "\(fromTile.name) – \(toTile.name)"
+                hit.accessibilityLabel = "\(fromTile.name) & \(toTile.name), \(summary)"
+                hit.accessibilityTraits = .button
                 hit.addAction(UIAction { [weak self] _ in
                     self?.selectedDeviceId = nil
                     self?.updateTileAppearances()
@@ -629,7 +635,10 @@ private final class DeviceTileView: UIControl {
     var onTap: (() -> Void)?
     var onTapLink: (() -> Void)?
     var isSelectedTile: Bool = false {
-        didSet { applyDynamicColors() }
+        didSet {
+            accessibilityTraits = isSelectedTile ? [.button, .selected] : .button
+            applyDynamicColors()
+        }
     }
 
     private let showsLinkButton: Bool
@@ -644,6 +653,8 @@ private final class DeviceTileView: UIControl {
     init(showsLinkButton: Bool) {
         self.showsLinkButton = showsLinkButton
         super.init(frame: .zero)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
         backgroundColor = UIColor(Palette.surfaceHigh)
         layer.cornerRadius = DeviceMapLayout.Metrics.tileCornerRadius
         layer.borderWidth = 1
@@ -673,6 +684,12 @@ private final class DeviceTileView: UIControl {
             button.addAction(UIAction { [weak self] _ in self?.onTapLink?() }, for: .touchUpInside)
             addSubview(button)
             linkButton = button
+            accessibilityCustomActions = [
+                UIAccessibilityCustomAction(name: Strings.Devices.linkAction) { [weak self] _ in
+                    self?.onTapLink?()
+                    return true
+                },
+            ]
         }
 
         addAction(UIAction { [weak self] _ in self?.onTap?() }, for: .touchUpInside)

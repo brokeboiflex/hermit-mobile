@@ -43,9 +43,9 @@ public actor MeshReportsStore {
     }
 
     public func update(connectionId: String, response: MeshNodeListResponse, force: Bool = false) {
-        if !force, let existing = reports[connectionId], response.version <= existing.version {
-            // Same or older version: keep existing unless nodes changed with a new daemon restart.
-            if existing == response { return }
+        if !force, let existing = reports[connectionId] {
+            if response.version < existing.version { return }
+            if response.version == existing.version && existing == response { return }
         }
         reports[connectionId] = response
         notify()
@@ -119,6 +119,7 @@ public actor DeviceMapMonitor {
     private var currentOutbox: [PendingDeviceChange] = []
     private var currentCanLink = true
     private var lastActiveOfflineIds: Set<String> = []
+    private var unreachableConnections: Set<String> = []
     private var continuation: AsyncStream<DeviceMapSnapshot>.Continuation?
     private var tasks: [Task<Void, Never>] = []
     private var generation = 0
@@ -231,7 +232,8 @@ public actor DeviceMapMonitor {
     }
 
     public func cancelChange(a: String, b: String) async {
-        await changes?.cancel(a: a, b: b)
+        let current = snapshot.graph?.computerLinkState(between: a, and: b).current
+        await changes?.cancel(a: a, b: b, current: current)
     }
 
     public func unlinkFromEverything(nodeId: String) async {
@@ -270,12 +272,29 @@ public actor DeviceMapMonitor {
                 )
             }
             let nowOffline = Set(nodes.compactMap { (!$0.isSelf && !$0.online) ? $0.nodeId : nil })
-            let nowOnline = Set(nodes.compactMap { (!$0.isSelf && $0.online) ? $0.nodeId : nil })
+            let nowOnline = Set(nodes.compactMap { $0.online ? $0.nodeId : nil })
+            let newlyOffline = nowOffline.subtracting(lastActiveOfflineIds)
             let cameBack = !lastActiveOfflineIds.intersection(nowOnline).isEmpty
             let waitingReady = !currentOutbox.isEmpty && currentOutbox.contains { entry in
                 entry.failure == nil && entry.waitingFor.contains(where: { nowOnline.contains($0) })
             }
             lastActiveOfflineIds = nowOffline
+            if !nowOnline.isEmpty, let host {
+                let paired = await host.pairedComputers()
+                for item in paired where item.connectionId != activeConnectionId {
+                    if let nid = item.nodeId, nowOnline.contains(nid) {
+                        unreachableConnections.remove(item.connectionId)
+                    }
+                }
+            }
+            if !newlyOffline.isEmpty {
+                let offlineSet = newlyOffline
+                let probeTask = Task<Void, Never> { [weak self] in
+                    guard let self else { return }
+                    await self.probePeerReachability(nodeIds: offlineSet, generation: gen)
+                }
+                tasks.append(probeTask)
+            }
             if cameBack || waitingReady, let changes {
                 Task.detached(priority: .utility) { await changes.connectionChanged() }
             }
@@ -285,10 +304,39 @@ public actor DeviceMapMonitor {
 
     private func takeReports(_ reports: [String: MeshNodeListResponse], generation gen: Int) async {
         guard gen == generation else { return }
-        for (key, value) in reports where key != activeConnectionId {
-            currentReports[key] = value
+        let activeReport = currentReports[activeConnectionId]
+        var next = reports
+        if let activeReport {
+            next[activeConnectionId] = activeReport
+        } else {
+            next.removeValue(forKey: activeConnectionId)
         }
+        currentReports = next
+        unreachableConnections = unreachableConnections.filter { next[$0] != nil }
         await recompute(generation: gen)
+    }
+
+    private func probePeerReachability(nodeIds: Set<String>, generation gen: Int) async {
+        guard let host else { return }
+        let paired = await host.pairedComputers()
+        var changed = false
+        for item in paired where item.connectionId != activeConnectionId {
+            guard gen == generation, !Task.isCancelled else { return }
+            guard let nid = item.nodeId, nodeIds.contains(nid) else { continue }
+            guard let lease = await host.leaseClient(forConnectionId: item.connectionId) else { continue }
+            let nodes = try? await lease.client.meshNodes()
+            await lease.release()
+            guard gen == generation, !Task.isCancelled else { return }
+            if let nodes {
+                if unreachableConnections.remove(item.connectionId) != nil { changed = true }
+                await reportsStore.update(connectionId: item.connectionId, response: nodes)
+            } else {
+                if unreachableConnections.insert(item.connectionId).inserted { changed = true }
+            }
+        }
+        if changed {
+            await recompute(generation: gen)
+        }
     }
 
     private func takeOutbox(_ outbox: [PendingDeviceChange], generation gen: Int) async {
@@ -307,12 +355,18 @@ public actor DeviceMapMonitor {
         }
         guard let host else { return }
         let paired = await host.pairedComputers()
+        var reachChanged = false
         for item in paired where item.connectionId != activeConnectionId {
             guard gen == generation, !Task.isCancelled else { return }
             guard let lease = await host.leaseClient(forConnectionId: item.connectionId) else { continue }
             let nodes = try? await lease.client.meshNodes()
             await lease.release()
-            guard let nodes else { continue }
+            guard gen == generation, !Task.isCancelled else { return }
+            guard let nodes else {
+                if unreachableConnections.insert(item.connectionId).inserted { reachChanged = true }
+                continue
+            }
+            if unreachableConnections.remove(item.connectionId) != nil { reachChanged = true }
             await reportsStore.update(connectionId: item.connectionId, response: nodes)
             if let selfNode = nodes.nodes.first(where: \.isSelf), let nodeId = selfNode.nodeId, !nodeId.isEmpty {
                 await host.didDiscoverIdentity(
@@ -322,6 +376,9 @@ public actor DeviceMapMonitor {
                     name: selfNode.record?.name
                 )
             }
+        }
+        if reachChanged {
+            await recompute(generation: gen)
         }
     }
 
@@ -353,9 +410,13 @@ public actor DeviceMapMonitor {
                     ),
                 ]
             } else {
-                // Propagate the active computer's capability flag.
-                for idx in paired.indices where paired[idx].connectionId == activeConnectionId {
-                    paired[idx].canLink = currentCanLink
+                // Propagate the active computer's capability flag and live probe reachability.
+                for idx in paired.indices {
+                    if paired[idx].connectionId == activeConnectionId {
+                        paired[idx].canLink = currentCanLink
+                    } else if unreachableConnections.contains(paired[idx].connectionId) {
+                        paired[idx].status = .retrying
+                    }
                 }
             }
             let existingOrder = await reportsStore.currentOrder()

@@ -133,8 +133,9 @@ final class AgentPairingViewController: UIViewController {
             expiry?.cancel()
             screen.primary.title = "Loading computer…"
             let window = view.window ?? navigationController?.viewIfLoaded?.window
+            let isRePair = context.account.agentConnections.hasMatchingInstallation(for: credentials)
             let added = try await context.account.addAgentConnection(credentials, name: link.name)
-            let others = context.account.agentConnections.otherPairedComputers(excluding: added.id, nodeId: added.nodeId)
+            let others = isRePair ? [] : await context.account.agentConnections.computersToOfferLinking(afterAdding: added)
             if !others.isEmpty {
                 NotificationCenter.default.post(
                     name: AppCoordinator.postPairingLinkPromptRequested,

@@ -63,10 +63,13 @@ const PORTS = {
     proxyC: Number(process.env.PROOF_PROXY_C_PORT ?? 28444),
     publicC: Number(process.env.PROOF_PUBLIC_C_PORT ?? 24883),
     peerC: Number(process.env.PROOF_PEER_C_PORT ?? 24881),
+    proxyD: Number(process.env.PROOF_PROXY_D_PORT ?? 28445),
+    publicD: Number(process.env.PROOF_PUBLIC_D_PORT ?? 24884),
     model: Number(process.env.PROOF_MODEL_PORT ?? 24890),
 };
 const ORIGIN = `https://localhost:${PORTS.proxy}`;
 const ORIGIN_C = `https://localhost:${PORTS.proxyC}`;
+const ORIGIN_D = `https://localhost:${PORTS.proxyD}`;
 const BUNDLE = 'bot.hermit.app.dev';
 /**
  * What the scripted model answers, after quoting what it was sent:
@@ -113,6 +116,10 @@ function serveProxy(listenPort = PORTS.proxy, targetPort = PORTS.public) {
 
 function serveProxyC() {
     serveProxy(PORTS.proxyC, PORTS.publicC);
+}
+
+function serveProxyD() {
+    serveProxy(PORTS.proxyD, PORTS.publicD);
 }
 
 /** The text of the newest user message in a gym request's context. */
@@ -289,7 +296,7 @@ async function up() {
         throw new Error('--agent must be a happy-agent checkout that has been built (pnpm install && pnpm build)');
     }
     if (Buffer.byteLength(join(agentFolder('a'), 'server.sock')) > 100) throw new Error(`${WORK} is too long for a unix socket; set PROOF_WORK to a shorter folder`);
-    for (const folder of ['ca', 'logs', 'pids', 'empty/claude', 'empty/codex', 'empty/grok', 'a/home/Happy/Config', 'b/home/Happy/Config', 'c/home/Happy/Config']) {
+    for (const folder of ['ca', 'logs', 'pids', 'empty/claude', 'empty/codex', 'empty/grok', 'a/home/Happy/Config', 'b/home/Happy/Config', 'c/home/Happy/Config', 'd/home/Happy/Config']) {
         mkdirSync(join(WORK, folder), { recursive: true });
     }
     writeFileSync(join(WORK, 'agent-path'), agent);
@@ -373,14 +380,32 @@ host = "127.0.0.1"
 port = ${PORTS.peerC}
 `);
 
+    // Agent "fresh" has NO [peer_messaging] block so it starts with nodeId = null
+    // until linked from the phone's Device Map.
+    writeFileSync(join(home('d'), 'Happy/Config/happy.toml'), `[defaults]
+permission_mode = "full_access"
+
+[node]
+name = "Fresh Mac"
+
+[api]
+public_url = "${ORIGIN_D}"
+public_port = ${PORTS.publicD}
+
+[providers]
+default_enable = false
+`);
+
     await down();
     // The lines `serveModel` and `serveProxy` print once they have bound their ports.
     const model = start('model', process.execPath, [SELF, '_model']);
     const proxy = start('proxy', process.execPath, [SELF, '_proxy']);
     const proxyC = start('proxy-c', process.execPath, [SELF, '_proxy_c']);
+    const proxyD = start('proxy-d', process.execPath, [SELF, '_proxy_d']);
     await listening('model', `scripted model 127.0.0.1:${PORTS.model}`, model);
     await listening('proxy', `tls proxy 127.0.0.1:${PORTS.proxy}`, proxy);
     await listening('proxy-c', `tls proxy 127.0.0.1:${PORTS.proxyC}`, proxyC);
+    await listening('proxy-d', `tls proxy 127.0.0.1:${PORTS.proxyD}`, proxyD);
     startAgent('a');
     await ready('a');
     // Only the scripted model's account is on: it is what a message runs on.
@@ -389,17 +414,19 @@ port = ${PORTS.peerC}
     await ready('b');
     startAgent('c');
     await ready('c');
+    startAgent('d');
+    await ready('d');
     for (let waited = 0; ; waited++) {
         const linked = (await api('a', 'GET', '/v0/mesh/nodes')).nodes.find((node) => node.nodeId === 'workshop');
         if (linked?.online && linked.record) break;
         if (waited > 60) throw new Error('the two agents never linked');
         await sleep(500);
     }
-    say(`studio is at ${ORIGIN} with workshop linked; laptop is at ${ORIGIN_C}; the CA is ${join(ca, 'ca.pem')}`);
+    say(`studio is at ${ORIGIN} with workshop linked; laptop is at ${ORIGIN_C}; fresh is at ${ORIGIN_D}; the CA is ${join(ca, 'ca.pem')}`);
 }
 
 async function down() {
-    for (const name of ['agent-c', 'agent-b', 'agent-a', 'proxy-c', 'proxy', 'model']) stop(name);
+    for (const name of ['agent-d', 'agent-c', 'agent-b', 'agent-a', 'proxy-d', 'proxy-c', 'proxy', 'model']) stop(name);
     await sleep(500);
     if (flag('clean')) rmSync(WORK, { recursive: true, force: true });
 }
@@ -436,6 +463,7 @@ async function run() {
     await ready('a', 5);
     await ready('b', 5);
     await ready('c', 5);
+    await ready('d', 5);
     const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
     // Booted without Simulator.app: nothing comes on screen.
     try {
@@ -453,17 +481,22 @@ async function run() {
         } catch {}
         simctl('keychain', udid, 'reset');
         simctl('install', udid, join(dd, 'Build/Products/Debug-iphonesimulator/Hermit.app'));
-        for (const which of ['a', 'c']) {
+        for (const which of ['a', 'c', 'd']) {
             for (const device of (await api(which, 'GET', '/v0/mobile-connector')).mobileConnector.devices) {
                 await api(which, 'DELETE', `/v0/mobile-connector/devices/${device.id}`);
             }
         }
-        // Reset any previous dynamic mesh link between studio and laptop.
+        // Reset any previous dynamic mesh links.
         try { await api('a', 'DELETE', '/v0/mesh/nodes/laptop'); } catch {}
         try { await api('c', 'DELETE', '/v0/mesh/nodes/studio'); } catch {}
+        try {
+            const dSelf = (await api('d', 'GET', '/v0/mesh/nodes')).nodes.find((n) => n.self)?.nodeId;
+            if (dSelf) await api('a', 'DELETE', `/v0/mesh/nodes/${dSelf}`);
+            await api('d', 'DELETE', '/v0/mesh/nodes/studio');
+        } catch {}
     }
     simctl('keychain', udid, 'add-root-cert', join(WORK, 'ca', 'ca.pem'));
-    const tests = (option('only') ?? 'testPairingHomeAndChat,testDevices,testDeviceLinkingAndMap').split(',');
+    const tests = (option('only') ?? 'testPairingHomeAndChat,testDevices,testDeviceLinkingAndMap,testFreshAgentLinkedFromMap').split(',');
     for (const test of tests) await runTest(test, { udid, dd, shots, simctl });
     say(`passed; screens in ${shots}`);
 }
@@ -890,7 +923,38 @@ async function runTest(test, { udid, dd, shots, simctl, xctestrun }, suite = 'De
     for await (const line of createInterface({ input: xcodebuild.stdout })) {
         writeFileSync(log, `${line}\n`);
         if (line.includes('HERMIT_STEP pair-c')) pair(udid, 'c').catch(fail);
+        else if (line.includes('HERMIT_STEP pair-d')) pair(udid, 'd').catch(fail);
         else if (line.includes('HERMIT_STEP pair')) pair(udid, 'a').catch(fail);
+        else if (line.includes('HERMIT_STEP check-fresh-link ')) {
+            const expected = line.split('HERMIT_STEP check-fresh-link ')[1].trim();
+            (async () => {
+                for (let waited = 0; waited < 60; waited++) {
+                    try {
+                        const aNodes = (await api('a', 'GET', '/v0/mesh/nodes')).nodes;
+                        const dNodes = (await api('d', 'GET', '/v0/mesh/nodes')).nodes;
+                        const dSelfId = dNodes.find((n) => n.self)?.nodeId ?? null;
+                        const dOnA = dSelfId ? aNodes.find((n) => !n.self && n.nodeId === dSelfId) : undefined;
+                        const aOnD = dNodes.find((n) => !n.self && n.nodeId === 'studio');
+                        const aLetsD = dOnA ? (dOnA.peerControlsThis ?? true) : false;
+                        const dLetsA = aOnD ? (aOnD.peerControlsThis ?? true) : false;
+                        const actual = !dOnA && !aOnD ? 'none'
+                            : (aLetsD && dLetsA) ? 'both'
+                            : dLetsA ? 'studio-to-fresh'
+                            : aLetsD ? 'fresh-to-studio'
+                            : 'none';
+                        if (actual === expected && (expected === 'none' || dSelfId)) {
+                            say(`verified real agents studio/fresh(${dSelfId ?? 'null'}) link = ${actual}`);
+                            writeFileSync(join(shots, '.step-answer'), `ok:${actual}:${dSelfId ?? ''}`);
+                            return;
+                        }
+                    } catch {}
+                    await sleep(500);
+                }
+                const msg = `link between studio and fresh agent never became ${expected}`;
+                writeFileSync(join(shots, '.step-answer'), `err:${msg}`);
+                fail(new Error(msg));
+            })();
+        }
         else if (line.includes('HERMIT_STEP stop-c')) {
             stop('agent-c');
             say('stopped agent c (laptop)');
@@ -988,7 +1052,7 @@ async function runTest(test, { udid, dd, shots, simctl, xctestrun }, suite = 'De
     if (status !== 0 || failed) throw new Error(`${test} failed (xcodebuild ${status}); see ${join(WORK, 'logs', `${test}.log`)}`);
 }
 
-const commands = { up, down, run, projects, bible, share, _proxy: serveProxy, _proxy_c: serveProxyC, _model: serveModel };
+const commands = { up, down, run, projects, bible, share, _proxy: serveProxy, _proxy_c: serveProxyC, _proxy_d: serveProxyD, _model: serveModel };
 const command = commands[process.argv[2]];
 if (!command) {
     console.error('usage: phone-proof.mjs up --agent <dir> | run --udid <simulator> [--shots <dir>] [--fresh] [--dd <dir>] | projects --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | bible --udid <simulator> [--shots <dir>] [--fresh] [--only <tests>] | share --udid <simulator> [--shots <dir>] [--baseline <Hermit.app>] [--keep] [--only <tests>] | down [--clean]');

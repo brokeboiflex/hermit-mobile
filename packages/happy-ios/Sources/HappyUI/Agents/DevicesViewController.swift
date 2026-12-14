@@ -282,6 +282,25 @@ final class DevicesViewController: SettingsPageViewController {
             let connected = nodes.first(where: \.isSelf)
             let linked = nodes.filter { !$0.isSelf }
             var cards: [[SettingsRow]] = []
+            if let graph, !graph.arrows.isEmpty {
+                var linkRows: [SettingsRow] = []
+                for arrow in graph.arrows {
+                    guard let fromTile = graph.device(arrow.from),
+                          let toTile = graph.device(arrow.to) else { continue }
+                    let id = "link-\(arrow.from.stableKey)-\(arrow.to.stableKey)"
+                    var row = SettingsRow(id: id, title: "\(fromTile.name) & \(toTile.name)", accessory: .chevron)
+                    row.subtitle = Text.arrowSummary(arrow, fromName: fromTile.name, toName: toTile.name)
+                    row.subtitleLines = 0
+                    row.action = { [weak self] in
+                        self?.openPairSheet(first: arrow.from, second: arrow.to)
+                    }
+                    linkRows.append(row)
+                }
+                if !linkRows.isEmpty {
+                    linkRows[0].header = Text.linksHeader
+                    cards.append(linkRows)
+                }
+            }
             if let connected {
                 var card = rows(connected)
                 card[0].header = Text.connectedComputer

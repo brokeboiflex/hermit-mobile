@@ -163,12 +163,19 @@ final class HostedDevicesTests: XCTestCase {
         let daemon = DevicesDaemon()
         let (page, _) = try await page(daemon)
         XCTAssertEqual(page.title, "Devices")
-        XCTAssertEqual(page.shownRowIDs, [
+        // First card is the accessible per-pair Links list; followed by Connected computer and Linked computers.
+        XCTAssertEqual(page.shownRowIDs.count, 4)
+        let linkIds = page.shownRowIDs[0]
+        XCTAssertTrue(linkIds.contains("link-computer:desktop-computer:mac"), "expected desktop-mac link row: \(linkIds)")
+        XCTAssertTrue(linkIds.contains("link-computer:mac-computer:pc"), "expected mac-pc link row: \(linkIds)")
+        XCTAssertEqual(page.shownRow("link-computer:mac-computer:pc")?.title, "Steve's Mac & Gaming PC")
+        XCTAssertEqual(page.shownRow("link-computer:mac-computer:pc")?.subtitle, Text.bothWays)
+        XCTAssertEqual(Array(page.shownRowIDs.dropFirst()), [
             ["device-mac", "device-mac-processor", "device-mac-memory", "device-mac-graphics"],
             ["device-pc", "device-pc-processor", "device-pc-memory", "device-pc-graphics", "device-pc-services", "device-pc-wake"],
             ["device-desktop"],
         ])
-        XCTAssertEqual(page.shownHeaders.map { $0.uppercased() }, [Text.connectedComputer.uppercased(), Text.linkedComputers.uppercased()])
+        XCTAssertEqual(page.shownHeaders.map { $0.uppercased() }, [Text.linksHeader.uppercased(), Text.connectedComputer.uppercased(), Text.linkedComputers.uppercased()])
 
         let mac = try XCTUnwrap(page.shownRow("device-mac"))
         XCTAssertEqual(mac.title, "Steve's Mac")
@@ -282,13 +289,75 @@ final class HostedDevicesTests: XCTestCase {
             XCTAssertGreaterThan(h, 80, "fixture \(fixture.rawValue) height")
             map.frame = CGRect(x: 0, y: 0, width: 360, height: h)
             map.layoutIfNeeded()
+            for tileView in map.accessibilityTileViews {
+                XCTAssertTrue(tileView.isAccessibilityElement, "tile view must be an accessibility element (\(fixture.rawValue))")
+                XCTAssertTrue(tileView.accessibilityTraits.contains(.button), "tile view must have .button trait (\(fixture.rawValue))")
+            }
             if fixture == .multiDevice {
                 XCTAssertFalse(map.arrowLayers.isEmpty)
                 for layer in map.arrowLayers {
                     XCTAssertEqual(layer.lineWidth, 2.2, accuracy: 0.01, "phone and computer arrows must share the same stroke weight")
                 }
+                let labels = map.arrowHitButtons.compactMap(\.accessibilityLabel)
+                XCTAssertTrue(labels.contains { $0.contains(Text.bothWays) }, "arrow label must announce direction: \(labels)")
+                XCTAssertTrue(labels.contains { $0.contains("Pending") }, "pending arrow label must announce pending state: \(labels)")
+            }
+            if fixture == .failed {
+                let labels = map.arrowHitButtons.compactMap(\.accessibilityLabel)
+                XCTAssertTrue(labels.contains { $0.contains(Text.linkFailureReason("unreachable")) }, "failed arrow label must announce failure state: \(labels)")
             }
         }
+
+        // Pair sheet works for a fresh unkeyed daemon (.pendingComputer).
+        let freshGraph = DeviceGraph.merge(
+            thisPhone: ThisPhoneInfo(phoneId: "p_host", name: "iPhone"),
+            paired: [
+                PairedComputerInfo(connectionId: "c-studio", deviceId: "d1", nodeId: "studio", name: "Studio Mac", platform: "darwin", status: .connected),
+                PairedComputerInfo(connectionId: "c-fresh", deviceId: "d2", nodeId: nil, name: "Fresh Mac", platform: "darwin", status: .connected),
+            ],
+            reports: [:],
+            localPending: []
+        )
+        let freshTile = try XCTUnwrap(freshGraph.device(.pendingComputer(connectionId: "c-fresh")))
+        let studioTile = try XCTUnwrap(freshGraph.computer("studio"))
+        let freshSheet = DevicePairSheetViewController(graph: freshGraph, first: freshTile, second: studioTile) { _ in }
+        _ = try await host(freshSheet)
+        XCTAssertEqual(freshSheet.shownRowIDs, [["pair-option-both", "pair-option-a-to-b", "pair-option-b-to-a", "pair-option-none"]])
+        XCTAssertEqual(freshGraph.changePlan(first: freshTile.id, second: studioTile.id, want: .both), .now)
+        XCTAssertTrue(freshGraph.addsComputerControlArrow(first: freshTile.id, second: studioTile.id, want: .both))
+
+        // DeviceMapMonitor prunes a deleted connection's report when removed from MeshReportsStore.
+        let (pruneContext, pruneSession) = try await rig(DevicesDaemon())
+        let reportsStore = pruneContext.account.agentConnections.meshReports
+        await reportsStore.update(
+            connectionId: "deleted-conn",
+            response: MeshNodeListResponse(version: "v1", nodes: [
+                MeshNode(nodeId: "ghost", isSelf: true, online: true, since: 100, record: nil, recordedAt: 100, wakeable: false),
+            ])
+        )
+        let pruneMonitor = DeviceMapMonitor(
+            activeConnectionId: pruneSession.accountID,
+            client: pruneSession.client,
+            store: pruneSession.store,
+            host: AgentConnectionsDeviceHost(connections: pruneContext.account.agentConnections),
+            changes: pruneContext.account.agentConnections.deviceChanges,
+            reportsStore: reportsStore
+        )
+        let stream = await pruneMonitor.follow()
+        var iterator = stream.makeAsyncIterator()
+        var sawGhost = false
+        for _ in 0..<20 {
+            guard let snap = await iterator.next() else { break }
+            if snap.graph?.computer("ghost") != nil { sawGhost = true; break }
+        }
+        XCTAssertTrue(sawGhost, "expected ghost from reportsStore before removal")
+        await reportsStore.remove(connectionId: "deleted-conn")
+        var prunedGhost = false
+        for _ in 0..<20 {
+            guard let snap = await iterator.next() else { break }
+            if let g = snap.graph, g.computer("ghost") == nil { prunedGhost = true; break }
+        }
+        XCTAssertTrue(prunedGhost, "takeReports must prune deleted connections from currentReports")
 
         // Pair sheet shows options, full-trust note when adding a control arrow, and status line.
         guard case .ready(let graph, _) = DeviceMapFixture.oneWay.state,

@@ -271,20 +271,139 @@ public final class AgentConnections {
         }
     }
 
-    /// Other paired direct computers on this phone (excluding `connectionId` and
-    /// any duplicate connection to the same `nodeId`), deduplicated by `nodeId`.
-    public func otherPairedComputers(excluding connectionId: String, nodeId: String?) -> [PairedComputerInfo] {
-        let candidates = pairedComputersInfo().filter { item in
-            if item.connectionId == connectionId { return false }
-            if let nodeId, !nodeId.isEmpty, item.nodeId == nodeId { return false }
+    private static func sameEndpoint(_ a: AgentConnectionCredentials?, _ b: AgentConnectionCredentials?) -> Bool {
+        guard let a, let b else { return false }
+        if !a.address.isEmpty && !b.address.isEmpty &&
+            a.address.lowercased() == b.address.lowercased() && a.port == b.port {
             return true
         }
+        if let urlA = a.publicUrl, !urlA.isEmpty, let urlB = b.publicUrl, !urlB.isEmpty,
+           urlA.lowercased() == urlB.lowercased() {
+            return true
+        }
+        return false
+    }
+
+    private static func isSameInstallation(
+        _ a: AgentConnection, credA: AgentConnectionCredentials?,
+        _ b: AgentConnection, credB: AgentConnectionCredentials?
+    ) -> Bool {
+        if a.id == b.id { return true }
+        if let na = a.nodeId, !na.isEmpty, let nb = b.nodeId, !nb.isEmpty, na == nb { return true }
+        if let ia = a.instanceId, !ia.isEmpty, let ib = b.instanceId, !ib.isEmpty, ia == ib { return true }
+        return sameEndpoint(credA, credB)
+    }
+
+    /// True when a non-revoked direct connection for the same endpoint or handshake already exists
+    /// (used to detect a re-pair before `add(_:name:)` replaces or appends the entry).
+    public func hasMatchingInstallation(for value: AgentConnectionCredentials) -> Bool {
+        accounts.contains { account in
+            guard account.server == nil, !account.revoked, let existing = credentials[account.id], existing.signIn == nil else {
+                return false
+            }
+            if existing.address == value.address && existing.deviceID == value.deviceID && existing.deviceToken == value.deviceToken {
+                return true
+            }
+            return Self.sameEndpoint(existing, value)
+        }
+    }
+
+    /// Other paired direct computers on this phone (excluding `connectionId` and
+    /// any duplicate connection to the same installation by `nodeId`, `instanceId`,
+    /// or endpoint), deduplicated by installation.
+    public func otherPairedComputers(excluding connectionId: String, nodeId: String?) -> [PairedComputerInfo] {
+        let excludedAccount = accounts.first { $0.id == connectionId }
+        let excludedCred = credentials[connectionId]
+        let directAccounts = accounts.filter { account in
+            guard account.server == nil, !account.revoked, let cred = credentials[account.id], cred.signIn == nil else { return false }
+            if account.id == connectionId { return false }
+            if let nodeId, !nodeId.isEmpty, account.nodeId == nodeId { return false }
+            if let excludedAccount, Self.isSameInstallation(excludedAccount, credA: excludedCred, account, credB: cred) {
+                return false
+            }
+            return true
+        }
+
+        let candidates: [PairedComputerInfo] = directAccounts.compactMap { account in
+            guard let cred = credentials[account.id] else { return nil }
+            return PairedComputerInfo(
+                connectionId: account.id,
+                deviceId: cred.deviceID,
+                nodeId: account.nodeId,
+                name: account.name,
+                platform: account.platform,
+                status: account.status,
+                addedAt: account.addedAt,
+                canLink: account.canLink == true
+            )
+        }
+
         let folded = DeviceChanges.foldPairedByNodeId(candidates)
         var result: [PairedComputerInfo] = Array(folded.values)
-        for item in candidates where item.nodeId == nil || item.nodeId?.isEmpty == true {
-            result.append(item)
+        var keptUnkeyed: [(account: AgentConnection, cred: AgentConnectionCredentials?, info: PairedComputerInfo)] = []
+        for account in directAccounts where account.nodeId == nil || account.nodeId?.isEmpty == true {
+            guard let info = candidates.first(where: { $0.connectionId == account.id }) else { continue }
+            let cred = credentials[account.id]
+            if let dupIndex = keptUnkeyed.firstIndex(where: {
+                Self.isSameInstallation($0.account, credA: $0.cred, account, credB: cred)
+            }) {
+                let existing = keptUnkeyed[dupIndex].info
+                let newConnected = info.status == .connected
+                let oldConnected = existing.status == .connected
+                if (newConnected && !oldConnected) || (newConnected == oldConnected && info.addedAt > existing.addedAt) {
+                    keptUnkeyed[dupIndex] = (account, cred, info)
+                }
+            } else {
+                keptUnkeyed.append((account, cred, info))
+            }
         }
+        result.append(contentsOf: keptUnkeyed.map(\.info))
         return result.sorted { $0.addedAt < $1.addedAt }
+    }
+
+    /// Returns the other computers to offer linking with after pairing `added`, or `[]` when the
+    /// post-pairing question must be suppressed:
+    /// - `added.canLink != true`
+    /// - another non-revoked connection already represents the same installation (`nodeId`, `instanceId`, or endpoint)
+    /// - every other paired computer is already linked with `added`.
+    public func computersToOfferLinking(afterAdding added: AgentConnection) async -> [PairedComputerInfo] {
+        guard added.canLink == true else { return [] }
+        let addedCred = credentials[added.id]
+        let isDuplicateInstallation = accounts.contains { other in
+            guard other.id != added.id, other.server == nil, !other.revoked,
+                  let otherCred = credentials[other.id], otherCred.signIn == nil else { return false }
+            return Self.isSameInstallation(added, credA: addedCred, other, credB: otherCred)
+        }
+        guard !isDuplicateInstallation else { return [] }
+
+        let others = otherPairedComputers(excluding: added.id, nodeId: added.nodeId)
+        guard !others.isEmpty else { return [] }
+
+        let reports = await meshReports.currentReports()
+        var alreadyLinkedNodeIds: Set<String> = []
+        if let addedReport = reports[added.id] {
+            for node in addedReport.nodes where !node.isSelf {
+                if let nid = node.nodeId, !nid.isEmpty { alreadyLinkedNodeIds.insert(nid) }
+            }
+            if let peers = addedReport.nodes.first(where: \.isSelf)?.record?.links?.peers {
+                for peer in peers where !peer.nodeId.isEmpty { alreadyLinkedNodeIds.insert(peer.nodeId) }
+            }
+        }
+        if let addedNodeId = added.nodeId, !addedNodeId.isEmpty {
+            for (connId, report) in reports where connId != added.id {
+                guard let reporterId = report.nodes.first(where: \.isSelf)?.nodeId, !reporterId.isEmpty else { continue }
+                let listsAddedAsNode = report.nodes.contains { !$0.isSelf && $0.nodeId == addedNodeId }
+                let listsAddedInLinks = report.nodes.first(where: \.isSelf)?.record?.links?.peers.contains { $0.nodeId == addedNodeId } == true
+                if listsAddedAsNode || listsAddedInLinks {
+                    alreadyLinkedNodeIds.insert(reporterId)
+                }
+            }
+        }
+
+        return others.filter { other in
+            guard let nid = other.nodeId, !nid.isEmpty else { return true }
+            return !alreadyLinkedNodeIds.contains(nid)
+        }
     }
 
     /// Persists a computer's discovered `nodeId` and `platform` so offline devices keep their identity.
@@ -311,6 +430,10 @@ public final class AgentConnections {
         accounts[index] = updated
         onChange?()
         try? await storage.update(updated)
+        if let nodeId, !nodeId.isEmpty {
+            let changes = deviceChanges
+            Task.detached(priority: .utility) { await changes.migratePendingIdentity(connectionId: id, nodeId: nodeId) }
+        }
     }
 
     /// Borrows the running engine's client if active, otherwise opens a short-lived
@@ -411,8 +534,7 @@ public final class AgentConnections {
         for (otherID, engine) in engines where otherID != id { await engine.pause() }
         onChange?(); startConnections()
         if let discoveredNodes {
-            let reports = meshReports
-            Task.detached(priority: .utility) { await reports.update(connectionId: id, response: discoveredNodes) }
+            await meshReports.update(connectionId: id, response: discoveredNodes)
         }
         let changes = deviceChanges
         Task.detached(priority: .utility) { await changes.afterPairing() }

@@ -387,6 +387,102 @@ final class DevicesUITests: XCTestCase {
         setAppearance("light")
     }
 
+    /// Pairs a brand-new fresh agent (`nodeId: null`, no `[peer_messaging]` config)
+    /// and links it with Studio Mac directly from the Device Map, proving
+    /// `.pendingComputer` tiles work in the pair sheet, mint a real `nodeId`, and
+    /// migrate cleanly without creating phantom tiles.
+    func testFreshAgentLinkedFromMap() {
+        setAppearance("light")
+        app.launch()
+        let anyRow = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "row:")).firstMatch
+        XCTAssertTrue(anyRow.waitForExistence(timeout: 30), "home never appeared")
+
+        func assertRealFreshLink(_ expected: String) -> String {
+            if let shots = Self.shots { try? FileManager.default.removeItem(atPath: "\(shots)/.step-answer") }
+            print("HERMIT_STEP check-fresh-link \(expected)")
+            let answer = waitStepAnswer(timeout: 45) ?? "timeout"
+            XCTAssertTrue(answer.hasPrefix("ok:\(expected):"), "real fresh agent link check failed: \(answer)")
+            return String(answer.dropFirst("ok:\(expected):".count))
+        }
+
+        // 1. Pair brand-new agent `d` ("Fresh Mac", nodeId == null).
+        print("HERMIT_STEP pair-d")
+        let match = app.buttons["Emoji match"]
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(120)
+        while Date() < deadline, !match.exists {
+            for alert in [app.alerts.firstMatch, springboard.alerts.firstMatch] where alert.buttons["Open"].exists {
+                alert.buttons["Open"].tap()
+            }
+            _ = match.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(match.exists, "fresh computer pairing never showed emoji")
+        match.tap()
+
+        // Post-pairing question appears -> pick "Phone only" so Fresh Mac stays unlinked (nodeId == null).
+        let prompt = element("device-link-prompt")
+        XCTAssertTrue(prompt.waitForExistence(timeout: 90), "post-pairing link question never appeared for fresh agent")
+        element("device-link-phone-only").tap()
+        let dismissDeadline = Date().addingTimeInterval(15)
+        while Date() < dismissDeadline, prompt.exists { pause(0.2) }
+        pause(0.5)
+        XCTAssertTrue(anyRow.waitForExistence(timeout: 30))
+
+        // Open Settings › Studio Mac › Devices.
+        let switcher = element("account-switcher")
+        XCTAssertTrue(switcher.waitForExistence(timeout: 10))
+        switcher.tap()
+        let settings = element("row:space:Settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        pause(0.4)
+        settings.tap()
+        let nameLabel = element("settings-name")
+        XCTAssertTrue(nameLabel.waitForExistence(timeout: 10))
+        if !nameLabel.label.contains("Studio Mac") {
+            let studioRow = app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "settings:account:", "Studio Mac")
+            ).firstMatch
+            XCTAssertTrue(studioRow.waitForExistence(timeout: 10), "Studio Mac row missing in Settings")
+            studioRow.tap()
+        }
+        XCTAssertTrue(waitFor(nameLabel, saying: "Studio Mac", 10))
+        let devices = element("settings:devices")
+        XCTAssertTrue(devices.waitForExistence(timeout: 20))
+        devices.tap()
+
+        let map = element("device-map")
+        XCTAssertTrue(map.waitForExistence(timeout: 15))
+        let studioTile = element("device-map-tile:computer:studio")
+        let freshPendingTile = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "device-map-tile:pending:", "Fresh Mac")
+        ).firstMatch
+        XCTAssertTrue(studioTile.waitForExistence(timeout: 20), "studio tile missing")
+        XCTAssertTrue(freshPendingTile.waitForExistence(timeout: 20), "fresh unkeyed computer tile (.pendingComputer) missing on map")
+
+        // 2. Tap Fresh Mac (.pendingComputer) then Studio Mac -> link Both ways from the map!
+        freshPendingTile.tap()
+        pause(0.4)
+        studioTile.tap()
+        XCTAssertTrue(element("device-pair-sheet").waitForExistence(timeout: 10), "pair sheet did not open for fresh daemon")
+        element("settings:pair-option-both").tap()
+        XCTAssertTrue(element("pair-sheet-trust").waitForExistence(timeout: 5), "full-trust warning missing for fresh daemon")
+        XCTAssertTrue(waitFor(element("pair-sheet-status"), saying: "Done now", 5))
+        element("pair-sheet-apply").tap()
+
+        // 3. Verify the real fresh daemon minted its nodeId and linked both ways with Studio Mac.
+        let mintedId = assertRealFreshLink("both")
+        XCTAssertFalse(mintedId.isEmpty, "fresh daemon should have minted a real nodeId")
+
+        // Tile should migrate from pending: to computer:<mintedId>, with no phantom tile left behind.
+        let freshKeyedTile = element("device-map-tile:computer:\(mintedId)")
+        XCTAssertTrue(freshKeyedTile.waitForExistence(timeout: 30), "fresh tile never migrated to minted nodeId \(mintedId)")
+        let phantomTile = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "device-map-tile:computer:pending:")
+        ).firstMatch
+        XCTAssertFalse(phantomTile.exists, "phantom .computer(pending:...) tile appeared")
+        capture("21-fresh-agent-linked-light")
+    }
+
     /// Captures simulator screenshots of every required map state from the design
     /// doc ("States the map must draw") in both light and dark appearance for visual review.
     func testDeviceMapStatesGallery() {

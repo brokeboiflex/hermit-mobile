@@ -14,6 +14,24 @@ public enum DeviceID: Hashable, Codable, Comparable, Sendable {
         return nil
     }
 
+    /// Outbox/wire key for any computer device: its real `nodeId` once minted,
+    /// or `"pending:<connectionId>"` for a freshly-paired daemon without a `nodeId` yet.
+    public var computerKey: String? {
+        switch self {
+        case .computer(let id): id
+        case .pendingComputer(let id): "pending:\(id)"
+        case .phone, .unidentifiedPhone: nil
+        }
+    }
+
+    /// Reconstructs the `DeviceID` for a computer key (`nodeId` or `"pending:<connectionId>"`).
+    public static func forComputerKey(_ key: String) -> DeviceID {
+        if key.hasPrefix("pending:") {
+            return .pendingComputer(connectionId: String(key.dropFirst("pending:".count)))
+        }
+        return .computer(key)
+    }
+
     public var phoneId: String? {
         if case .phone(let id) = self { return id }
         return nil
@@ -211,14 +229,14 @@ public struct DeviceArrow: Equatable, Sendable {
     public var from: DeviceID {
         switch kind {
         case .phoneToComputer(let phone, _): phone
-        case .computerPair(let a, _, _, _, _, _): .computer(a)
+        case .computerPair(let a, _, _, _, _, _): .forComputerKey(a)
         }
     }
 
     public var to: DeviceID {
         switch kind {
         case .phoneToComputer(_, let computer): computer
-        case .computerPair(_, let b, _, _, _, _): .computer(b)
+        case .computerPair(_, let b, _, _, _, _): .forComputerKey(b)
         }
     }
 
@@ -300,7 +318,7 @@ public struct DeviceGraph: Equatable, Sendable {
     public var failedChanges: [PendingDeviceChange] { pending.filter { $0.failure != nil } }
 
     public func device(_ id: DeviceID) -> DeviceTile? { devices.first { $0.id == id } }
-    public func computer(_ nodeId: String) -> DeviceTile? { device(.computer(nodeId)) }
+    public func computer(_ nodeId: String) -> DeviceTile? { device(.forComputerKey(nodeId)) ?? device(.computer(nodeId)) }
 
     /// Current arrow state between two computers `(first, second)` in that orientation.
     public func computerLinkState(between first: String, and second: String) -> (current: LinkWant, linked: Bool, removable: Bool, pending: PendingDeviceChange?) {
@@ -342,8 +360,8 @@ public struct DeviceGraph: Equatable, Sendable {
             return .revokesSelf(online: computer?.online == true, computerName: computer?.name ?? "")
         }
 
-        // Computer–computer pair
-        guard case .computer(let aId) = first, case .computer(let bId) = second, aId != bId else {
+        // Computer–computer pair (supports both keyed `.computer` and fresh `.pendingComputer` daemons)
+        guard let aId = first.computerKey, let bId = second.computerKey, aId != bId else {
             return .alreadyCurrent
         }
         let state = computerLinkState(between: aId, and: bId)
@@ -417,7 +435,7 @@ public struct DeviceGraph: Equatable, Sendable {
 
     /// True if changing `(first, second)` to `want` grants a new computer-to-computer control arrow.
     public func addsComputerControlArrow(first: DeviceID, second: DeviceID, want: LinkWant) -> Bool {
-        guard case .computer(let aId) = first, case .computer(let bId) = second, aId != bId else { return false }
+        guard let aId = first.computerKey, let bId = second.computerKey, aId != bId else { return false }
         let current = computerLinkState(between: aId, and: bId).current
         let curAB = current == .both || current == .aControlsB
         let curBA = current == .both || current == .bControlsA
@@ -429,11 +447,12 @@ public struct DeviceGraph: Equatable, Sendable {
     private func placesToChange(for nodeIds: [String]) -> [String] {
         var names: [String] = []
         for nodeId in nodeIds {
+            let targetId = DeviceID.forComputerKey(nodeId)
             if let name = computer(nodeId)?.name, !names.contains(name) {
                 names.append(name)
             }
             for arrow in arrows {
-                if case .phoneToComputer(let phoneId, .computer(let cId)) = arrow.kind, cId == nodeId,
+                if case .phoneToComputer(let phoneId, let cId) = arrow.kind, cId == targetId,
                    let phoneName = device(phoneId)?.name, !names.contains(phoneName) {
                     names.append(phoneName)
                 }
@@ -495,14 +514,47 @@ public struct DeviceGraph: Equatable, Sendable {
                 pairedByNodeId[nodeId] = item
             }
         }
-        // Also remember every (nodeId, deviceId) pair belonging to this phone so we fold self-phones cleanly.
+        // Also remember every (nodeId, deviceId) pair belonging to this phone so we fold self-phones cleanly,
+        // and map any connectionId -> newly minted nodeId so `"pending:<connId>"` outbox entries migrate cleanly.
         var ownDeviceIdsByNode: [String: Set<String>] = [:]
+        var connIdToNodeId: [String: String] = [:]
         for item in resolvedPaired {
-            if let nodeId = item.nodeId {
+            if let nodeId = item.nodeId, !nodeId.isEmpty {
                 ownDeviceIdsByNode[nodeId, default: []].insert(item.info.deviceId)
+                connIdToNodeId[item.info.connectionId] = nodeId
             }
         }
+        let unkeyedConnectionIds = Set(unkeyedPaired.map(\.info.connectionId))
         resolvedPaired = Array(pairedByNodeId.values) + unkeyedPaired
+
+        // Normalize local outbox entries: migrate any `"pending:<connId>"` whose daemon now has a `nodeId`,
+        // and drop orphaned `"pending:"` entries whose connection was removed.
+        var normalizedLocalPendingByPair: [DevicePair: PendingDeviceChange] = [:]
+        for var item in localPending {
+            func resolveKey(_ key: String) -> String? {
+                guard key.hasPrefix("pending:") else { return key }
+                let connId = String(key.dropFirst("pending:".count))
+                if let minted = connIdToNodeId[connId] { return minted }
+                if unkeyedConnectionIds.contains(connId) { return key }
+                return nil
+            }
+            guard let resolvedA = resolveKey(item.a), let resolvedB = resolveKey(item.b), resolvedA != resolvedB else {
+                continue
+            }
+            let canonical = DevicePair.canonical(resolvedA, resolvedB, want: item.want)
+            item.a = canonical.pair.a
+            item.b = canonical.pair.b
+            item.want = canonical.want
+            item.waitingFor = item.waitingFor.compactMap(resolveKey)
+            if let existing = normalizedLocalPendingByPair[canonical.pair] {
+                if item.createdAt >= existing.createdAt {
+                    normalizedLocalPendingByPair[canonical.pair] = item
+                }
+            } else {
+                normalizedLocalPendingByPair[canonical.pair] = item
+            }
+        }
+        let normalizedLocalPending = Array(normalizedLocalPendingByPair.values)
 
         // Collect all reports keyed by their self nodeId.
         var reportBySelfNodeId: [String: MeshNodeListResponse] = [:]
@@ -531,6 +583,7 @@ public struct DeviceGraph: Equatable, Sendable {
             var wakeable: Bool = false
             var wakeConnectionId: String?
             var meshNode: MeshNode?
+            var meshNodeRank: (live: Bool, isSelf: Bool, recordedAt: Int64) = (false, false, -1)
             var pairedConnectionId: String?
             var pairedDeviceId: String?
             var pairedStatus: ConnectionStatus?
@@ -557,16 +610,23 @@ public struct DeviceGraph: Equatable, Sendable {
 
         // Authoritative directional control map: `control[target][controller] = peerControlsThis`
         // (i.e. whether `target` lets `controller` control `target`).
-        // Track authority rank: 2 = target's own report, 1 = target's `record.links.peers` carried by a peer, 0 = legacy link default.
-        var control: [String: [String: (allows: Bool, rank: Int)]] = [:]
+        // Authority rank:
+        //   3 = live (connected) target's own report
+        //   2 = live (connected) peer's cached `record.links.peers` for target
+        //   1 = offline computer's stale cached report
+        //   0 = legacy link default (no `peerControlsThis` / no `links`)
+        // Equal ranks tie-break by larger `recordedAt`.
+        var control: [String: [String: (allows: Bool, rank: Int, recordedAt: Int64)]] = [:]
         var linkedPairs: Set<DevicePair> = []
         var nonRemovablePairs: Set<DevicePair> = []
 
-        func recordControl(target: String, controller: String, allows: Bool, rank: Int) {
+        func recordControl(target: String, controller: String, allows: Bool, rank: Int, recordedAt: Int64) {
             guard target != controller else { return }
-            let existing = control[target]?[controller]
-            if let existing, existing.rank > rank { return }
-            control[target, default: [:]][controller] = (allows, rank)
+            if let existing = control[target]?[controller] {
+                if existing.rank > rank { return }
+                if existing.rank == rank && existing.recordedAt > recordedAt { return }
+            }
+            control[target, default: [:]][controller] = (allows, rank, recordedAt)
         }
 
         // Gather phones keyed by `DeviceID`.
@@ -593,22 +653,34 @@ public struct DeviceGraph: Equatable, Sendable {
             phoneLinks.insert(PhoneComputerEdge(phone: thisId, computer: .pendingComputer(connectionId: item.info.connectionId)))
         }
 
-        // Daemon-reported pending changes (keyed by canonical pair).
-        var daemonPending: [DevicePair: PendingDeviceChange] = [:]
+        // Daemon-reported pending changes (keyed by canonical pair), ranked live > offline and newer recordedAt.
+        var daemonPending: [DevicePair: (change: PendingDeviceChange, rank: Int, recordedAt: Int64)] = [:]
 
-        // Process every report.
-        for (reporterNodeId, report) in reportBySelfNodeId {
+        // Process every report in deterministic order.
+        for reporterNodeId in reportBySelfNodeId.keys.sorted() {
+            guard let report = reportBySelfNodeId[reporterNodeId] else { continue }
             let reporterConnectionId = pairedByNodeId[reporterNodeId]?.info.connectionId
             let reporterConnected = pairedByNodeId[reporterNodeId].map { $0.info.status == .connected } ?? true
+            let selfRank = reporterConnected ? 3 : 1
+            let peerCachedRank = reporterConnected ? 2 : 1
+
             for node in report.nodes {
                 guard let nodeId = node.nodeId, !nodeId.isEmpty else { continue }
+                let recAt = node.recordedAt ?? node.since ?? 0
                 var facts = touchComputer(nodeId)
                 if let record = node.record {
-                    facts.name = record.name
-                    facts.platform = record.platform
-                    // Prefer a self node or one with a newer/non-nil record.
-                    if facts.meshNode == nil || node.isSelf || (facts.meshNode?.record == nil) || (node.online && facts.meshNode?.online != true) {
+                    let candidateRank = (live: reporterConnected, isSelf: node.isSelf, recordedAt: recAt)
+                    let beatsExisting: Bool = {
+                        if facts.meshNode?.record == nil { return true }
+                        if candidateRank.live != facts.meshNodeRank.live { return candidateRank.live }
+                        if candidateRank.isSelf != facts.meshNodeRank.isSelf { return candidateRank.isSelf }
+                        return candidateRank.recordedAt >= facts.meshNodeRank.recordedAt
+                    }()
+                    if beatsExisting {
+                        facts.name = record.name
+                        facts.platform = record.platform
                         facts.meshNode = node
+                        facts.meshNodeRank = candidateRank
                     }
                 } else if facts.meshNode == nil {
                     facts.meshNode = node
@@ -639,19 +711,19 @@ public struct DeviceGraph: Equatable, Sendable {
                     if node.removable == false || node.source == "config" {
                         nonRemovablePairs.insert(pair)
                     }
-                    // `reporterNodeId` authoritatively says whether `nodeId` controls `reporterNodeId`.
+                    // `reporterNodeId` says whether `nodeId` controls `reporterNodeId`.
                     if let peerControls = node.peerControlsThis {
-                        recordControl(target: reporterNodeId, controller: nodeId, allows: peerControls, rank: 2)
+                        recordControl(target: reporterNodeId, controller: nodeId, allows: peerControls, rank: selfRank, recordedAt: recAt)
                     } else {
                         // Older daemon without `peerControlsThis`: existing links default to both ways.
-                        recordControl(target: reporterNodeId, controller: nodeId, allows: true, rank: 0)
-                        recordControl(target: nodeId, controller: reporterNodeId, allows: true, rank: 0)
+                        recordControl(target: reporterNodeId, controller: nodeId, allows: true, rank: 0, recordedAt: 0)
+                        recordControl(target: nodeId, controller: reporterNodeId, allows: true, rank: 0, recordedAt: 0)
                     }
                 }
 
                 // Read `record.links` (works for both `self` and offline/online peers whose records were exchanged!).
                 if let links = node.record?.links {
-                    let rank = node.isSelf ? 2 : 1
+                    let rank = node.isSelf ? selfRank : peerCachedRank
                     for peer in links.peers {
                         guard !peer.nodeId.isEmpty, peer.nodeId != nodeId else { continue }
                         var peerFacts = touchComputer(peer.nodeId)
@@ -660,7 +732,7 @@ public struct DeviceGraph: Equatable, Sendable {
                         computers[peer.nodeId] = peerFacts
 
                         linkedPairs.insert(DevicePair(nodeId, peer.nodeId))
-                        recordControl(target: nodeId, controller: peer.nodeId, allows: peer.peerControlsThis, rank: rank)
+                        recordControl(target: nodeId, controller: peer.nodeId, allows: peer.peerControlsThis, rank: rank, recordedAt: recAt)
                     }
                     for phone in links.phones {
                         let resolvedPhoneId: DeviceID
@@ -688,14 +760,22 @@ public struct DeviceGraph: Equatable, Sendable {
                     for pendingItem in links.pending {
                         guard pendingItem.a != pendingItem.b else { continue }
                         let canonical = DevicePair.canonical(pendingItem.a, pendingItem.b, want: pendingItem.want)
-                        // Prefer self-reported pending over peer-cached pending.
-                        if daemonPending[canonical.pair] == nil || node.isSelf {
-                            daemonPending[canonical.pair] = PendingDeviceChange(
-                                a: canonical.pair.a,
-                                b: canonical.pair.b,
-                                want: canonical.want,
-                                waitingFor: pendingItem.waitingFor,
-                                fromPhoneOutbox: false
+                        let shouldReplace: Bool = {
+                            guard let existing = daemonPending[canonical.pair] else { return true }
+                            if rank != existing.rank { return rank > existing.rank }
+                            return recAt >= existing.recordedAt
+                        }()
+                        if shouldReplace {
+                            daemonPending[canonical.pair] = (
+                                PendingDeviceChange(
+                                    a: canonical.pair.a,
+                                    b: canonical.pair.b,
+                                    want: canonical.want,
+                                    waitingFor: pendingItem.waitingFor,
+                                    fromPhoneOutbox: false
+                                ),
+                                rank,
+                                recAt
                             )
                         }
                     }
@@ -703,15 +783,16 @@ public struct DeviceGraph: Equatable, Sendable {
             }
         }
 
-        // Include any computers named in the phone's local pending outbox.
-        for item in localPending {
-            if computers[item.a] == nil { computers[item.a] = ComputerFacts(nodeId: item.a) }
-            if computers[item.b] == nil { computers[item.b] = ComputerFacts(nodeId: item.b) }
+        // Include any keyed computers named in the phone's local pending outbox
+        // (never materialize phantom `.computer("pending:...")` tiles — unkeyed paired computers already own `"pending:..."`).
+        for item in normalizedLocalPending {
+            if !item.a.hasPrefix("pending:"), computers[item.a] == nil { computers[item.a] = ComputerFacts(nodeId: item.a) }
+            if !item.b.hasPrefix("pending:"), computers[item.b] == nil { computers[item.b] = ComputerFacts(nodeId: item.b) }
         }
 
         // 3. Build merged pending map (phone outbox overrides daemon pending for the same pair).
-        var mergedPendingByPair: [DevicePair: PendingDeviceChange] = daemonPending
-        for item in localPending {
+        var mergedPendingByPair: [DevicePair: PendingDeviceChange] = daemonPending.mapValues(\.change)
+        for item in normalizedLocalPending {
             mergedPendingByPair[item.pair] = item
         }
 
@@ -776,18 +857,22 @@ public struct DeviceGraph: Equatable, Sendable {
             queue.append(nodeId)
         }
         for item in unkeyedPaired {
-            inFlowComputers.insert(.pendingComputer(connectionId: item.info.connectionId))
+            let pendingId = DeviceID.pendingComputer(connectionId: item.info.connectionId)
+            inFlowComputers.insert(pendingId)
+            queue.append("pending:\(item.info.connectionId)")
         }
         while !queue.isEmpty {
             let current = queue.removeFirst()
             for arrow in arrows {
                 guard case .computerPair(let a, let b, let state, _, _, let pending) = arrow.kind,
                       state != .none || pending != nil else { continue }
-                if a == current, !inFlowComputers.contains(.computer(b)) {
-                    inFlowComputers.insert(.computer(b))
+                let idA = DeviceID.forComputerKey(a)
+                let idB = DeviceID.forComputerKey(b)
+                if a == current, !inFlowComputers.contains(idB) {
+                    inFlowComputers.insert(idB)
                     queue.append(b)
-                } else if b == current, !inFlowComputers.contains(.computer(a)) {
-                    inFlowComputers.insert(.computer(a))
+                } else if b == current, !inFlowComputers.contains(idA) {
+                    inFlowComputers.insert(idA)
                     queue.append(a)
                 }
             }
@@ -828,16 +913,11 @@ public struct DeviceGraph: Equatable, Sendable {
         for (nodeId, facts) in computers {
             let id = DeviceID.computer(nodeId)
             let isOnline: Bool
-            if facts.peerSawOnline {
+            if facts.selfSawOnline || facts.peerSawOnline || facts.pairedStatus == .connected {
+                // A computer the phone itself sees online stays online even if a peer cannot reach it.
                 isOnline = true
-            } else if facts.peerSawOffline {
-                // A live peer that dropped its session with this computer overrides
-                // an older cached `self: true` report from when it was last reachable.
-                isOnline = false
-            } else if let pairedStatus = facts.pairedStatus {
-                isOnline = (pairedStatus == .connected) || facts.selfSawOnline
             } else {
-                isOnline = facts.selfSawOnline
+                isOnline = false
             }
             tilesById[id] = DeviceTile(
                 id: id,
@@ -859,17 +939,22 @@ public struct DeviceGraph: Equatable, Sendable {
             )
         }
 
-        // Unkeyed paired computers (before their nodeId is fetched)
+        // Unkeyed paired computers (fresh daemons before their first link mints a nodeId)
         for item in unkeyedPaired {
             let id = DeviceID.pendingComputer(connectionId: item.info.connectionId)
+            let selfNode = item.report?.nodes.first(where: \.isSelf)
+            let name = selfNode?.record?.name ?? item.info.name
+            let platform = selfNode?.record?.platform ?? item.info.platform ?? ""
             tilesById[id] = DeviceTile(
                 id: id,
-                kind: .computer(DeviceKind(platform: item.info.platform ?? "")),
-                name: item.info.name,
+                kind: .computer(DeviceKind(platform: platform)),
+                name: name,
                 isThisDevice: false,
                 online: item.info.status == .connected,
+                since: selfNode?.since,
                 pairedConnectionId: item.info.connectionId,
                 pairedDeviceId: item.info.deviceId,
+                meshNode: selfNode,
                 inFlow: true,
                 inReach: true,
                 directlyPaired: true,
