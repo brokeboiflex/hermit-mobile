@@ -32,7 +32,7 @@
 // Save to Bible from Photos' share sheet with nothing paired, a pairing,
 // and (with `--baseline`, an earlier build installed first and paired) the
 // upgrade to this build keeping it; then the share extension from Photos
-// and Files, Add File, the picture viewer, Quick Look, a message's menu,
+// and Files, into the Bible, the seeded chat and a new task, Add File, the picture viewer, Quick Look, a message's menu,
 // and a long reply followed to its end. It puts files in the simulator's
 // Files (On My iPhone) and sends files to the seeded chat as the person.
 // `run`, `projects` and `bible` expect the app and its UI tests built into `--dd` (default
@@ -715,6 +715,28 @@ async function bibleLanded(stem) {
     throw new Error(`nothing ${stem ? `named inbox/${stem}…` : 'new'} reached the repository's inbox`);
 }
 
+/**
+ * Waits for a message the share extension sent, holding `words` and a
+ * file: in the seeded chat (`chat-landed`), or as the first message of a
+ * task made since the proof began (`task-landed`).
+ */
+async function shareLanded(where, words) {
+    for (let waited = 0; waited < 60; waited++) {
+        const agents = where === 'chat' ? ['proofbiblechat'] : ((await api('a', 'GET', '/v0/tasks')).tasks ?? []).map((task) => task.agent?.id).filter(Boolean);
+        for (const agentId of agents) {
+            const { runs } = await api('a', 'GET', `/v0/agents/${agentId}/messages?limit=100`);
+            const sent = (runs ?? []).flatMap((run) => run.messages ?? []).find((message) => message.role === 'user'
+                && message.content?.some((block) => block.type === 'text' && block.text.includes(words)) && message.content.some((block) => block.type === 'file'));
+            if (sent) {
+                say(`the ${where === 'chat' ? 'chat "Plan the Bible proof"' : `new task ${agentId}`} has the shared message: ${JSON.stringify(sent).slice(0, 300)}`);
+                return;
+            }
+        }
+        await sleep(1000);
+    }
+    throw new Error(`no message with "${words}" and a file reached ${where === 'chat' ? 'the seeded chat' : 'a new task'}`);
+}
+
 /** A note written into the Bible folder on the computer, as an agent there would. */
 async function bibleChange(tag) {
     const { path } = (await api('a', 'GET', '/v0/bible')).bible;
@@ -836,7 +858,7 @@ async function share() {
             await run('testShareBeforeTheUpgradedAppOpens');
             await run('testStillPairedAfterTheUpgrade');
         }
-        for (const test of ['testShareAPhotoFromPhotos', 'testShareAFileFromFiles', 'testAddFile', 'testSaveAPictureFromTheViewer',
+        for (const test of ['testShareAPhotoFromPhotos', 'testShareAPhotoToAChat', 'testShareAFileFromFiles', 'testShareAFileToANewTask', 'testAddFile', 'testSaveAPictureFromTheViewer',
             'testSaveAFileFromQuickLook', 'testSaveAMessageShowsWhereItWent', 'testAFailedSaveSaysWhy', 'testQuotesReadAsQuotes', 'testAReplyIsFollowedToItsEnd']) {
             if (wanted(test)) await run(test);
         }
@@ -1020,6 +1042,14 @@ async function runTest(test, { udid, dd, shots, simctl, xctestrun }, suite = 'De
             const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
             const done = step === 'files-put' ? Promise.resolve().then(() => filesPut(udid, name)) : chatAttach(name);
             done.then(() => answer('ok'), (error) => {
+                answer(error.message);
+                fail(error);
+            });
+        }
+        else if (line.includes('HERMIT_STEP chat-landed ') || line.includes('HERMIT_STEP task-landed ')) {
+            const [step, ...words] = line.split('HERMIT_STEP ')[1].trim().split(' ');
+            const answer = (text) => writeFileSync(join(shots, '.step-answer'), text);
+            shareLanded(step === 'chat-landed' ? 'chat' : 'task', words.join(' ')).then(() => answer('ok'), (error) => {
                 answer(error.message);
                 fail(error);
             });

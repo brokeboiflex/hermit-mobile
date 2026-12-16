@@ -5,7 +5,7 @@ import XCTest
 /// Happy Agent whose Bible is a local bare repository, played by
 /// `scripts/hermit/phone-proof.mjs share` as `BibleUITests` is by `bible`:
 /// another app's share sheet (Photos, Files) through the share extension,
-/// with nothing paired and paired; Settings › Bible's Add File; a chat's
+/// with nothing paired and paired, and from it to a chat and a new task; Settings › Bible's Add File; a chat's
 /// picture viewer and a file's Quick Look; a message's menu with its toast;
 /// and a reply followed to its end in a conversation with messages in it.
 ///
@@ -18,6 +18,9 @@ import XCTest
 ///   HERMIT_STEP bible-disconnect       disconnect the computer's Bible (`PUT /v0/bible`)
 ///   HERMIT_STEP bible-reconnect        connect it to the proof's repository again
 ///   HERMIT_STEP chat-quote             send the seeded chat a message with a quote in it
+///   HERMIT_STEP chat-landed <words>    wait for a message in the seeded chat holding
+///                                      <words> and a file
+///   HERMIT_STEP task-landed <words>    the same, as the first message of a new task
 ///   HERMIT_SHOT <name>                 save the screen as <name>.png
 @MainActor
 final class BibleShareUITests: XCTestCase {
@@ -162,6 +165,18 @@ final class BibleShareUITests: XCTestCase {
         target.tap()
     }
 
+    /// In the extension's picker, the row `id` (`share-target-bible`,
+    /// `share-target-new-task`, `share-target:<agent ID>`).
+    private func pick(_ id: String, in host: XCUIApplication) {
+        let row = element(id, in: host)
+        if !row.waitForExistence(timeout: 30) {
+            print("HERMIT_NOTE the picker:\n\(host.debugDescription)")
+            return XCTFail("the picker has no \(id)")
+        }
+        capture("share-picker")
+        row.tap()
+    }
+
     /// Photos' newest photo, its share sheet, then the extension.
     private func shareFromPhotos() -> XCUIApplication {
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
@@ -193,19 +208,20 @@ final class BibleShareUITests: XCTestCase {
         return photos
     }
 
-    /// What the extension says once Save is tapped, until it closes: its
-    /// screen saved as `shot` the moment it says it saved.
-    private func savedInExtension(of host: XCUIApplication, shot: String) -> String {
+    /// What the extension says once Save (or Send, `screen` "chat-share")
+    /// is tapped, until it closes: its screen saved as `shot` the moment it
+    /// says it saved or sent.
+    private func savedInExtension(of host: XCUIApplication, shot: String, screen: String = "bible-share") -> String {
         var said = ""
         let deadline = Date().addingTimeInterval(90)
         while Date() < deadline {
-            let message = element("bible-share-message", in: host)
+            let message = element("\(screen)-message", in: host)
             if message.exists { said = message.label }
-            if said.contains("Saved") {
+            if said.contains("Saved") || said.contains("Sent") {
                 capture(shot)
                 break
             }
-            if !said.isEmpty, !element("bible-share", in: host).exists { break }
+            if !said.isEmpty, !element(screen, in: host).exists { break }
             pause(0.1)
         }
         return said
@@ -216,13 +232,13 @@ final class BibleShareUITests: XCTestCase {
     /// Nothing paired yet: the extension says how to pair, and saves nothing.
     func testShareWhenNotPaired() {
         let photos = shareFromPhotos()
-        let message = element("bible-share-message", in: photos)
-        XCTAssertTrue(message.waitForExistence(timeout: 20), "the extension didn't open: \(photos.debugDescription)")
-        XCTAssertTrue(message.label.contains("isn’t paired"), "it said: \(message.label)")
-        XCTAssertFalse(element("bible-share-save", in: photos).isEnabled, "Save is offered with nothing paired")
+        let message = text(containing: "isn’t paired", in: photos)
+        XCTAssertTrue(message.waitForExistence(timeout: 20), "the extension didn't say how to pair: \(photos.debugDescription)")
+        XCTAssertFalse(element("share-target-bible", in: photos).exists, "Save to Bible is offered with nothing paired")
+        XCTAssertFalse(element("share-target-new-task", in: photos).exists, "New Task is offered with nothing paired")
         pause(1)
         capture("01-share-not-paired")
-        element("bible-share-cancel", in: photos).tap()
+        element("share-cancel", in: photos).tap()
         pause(1)
     }
 
@@ -239,6 +255,7 @@ final class BibleShareUITests: XCTestCase {
     /// own name) and saves there.
     func testShareBeforeTheUpgradedAppOpens() {
         let photos = shareFromPhotos()
+        pick("share-target-bible", in: photos)
         let destination = element("bible-share-destination", in: photos)
         XCTAssertTrue(destination.waitForExistence(timeout: 20), "the extension didn't name where it saves: \(photos.debugDescription)")
         print("HERMIT_NOTE before the app opened, the extension saves: \(destination.label)")
@@ -265,6 +282,7 @@ final class BibleShareUITests: XCTestCase {
     /// A photo from Photos into the Bible's inbox, through the extension.
     func testShareAPhotoFromPhotos() {
         let photos = shareFromPhotos()
+        pick("share-target-bible", in: photos)
         let destination = element("bible-share-destination", in: photos)
         XCTAssertTrue(destination.waitForExistence(timeout: 20), "the extension didn't name where it saves: \(photos.debugDescription)")
         XCTAssertTrue(destination.label.contains("Studio Mac"), "it saves to \(destination.label)")
@@ -283,9 +301,9 @@ final class BibleShareUITests: XCTestCase {
         capture("06-share-photo-closed")
     }
 
-    /// A PDF from Files' On My iPhone into the inbox, through the extension.
-    func testShareAFileFromFiles() {
-        step("files-put trip-plan.pdf")
+    /// `name`, put in Files' On My iPhone, its share sheet, then the extension.
+    private func shareFromFiles(_ name: String) -> XCUIApplication {
+        step("files-put \(name)")
         let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
         files.launch()
         dismissWelcome(in: files)
@@ -298,7 +316,7 @@ final class BibleShareUITests: XCTestCase {
         let onPhone = files.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "On My iPhone")).firstMatch
         XCTAssertTrue(onPhone.waitForExistence(timeout: 10), "Files has no On My iPhone: \(files.debugDescription)")
         onPhone.tap()
-        let file = files.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "trip-plan")).firstMatch
+        let file = files.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", (name as NSString).deletingPathExtension)).firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 20), "the file isn't in On My iPhone: \(files.debugDescription)")
         file.press(forDuration: 1.2)
         let share = files.buttons["Share"]
@@ -306,6 +324,13 @@ final class BibleShareUITests: XCTestCase {
         share.tap()
         pause(2)
         shareToHermit(from: files)
+        return files
+    }
+
+    /// A PDF from Files' On My iPhone into the inbox, through the extension.
+    func testShareAFileFromFiles() {
+        let files = shareFromFiles("trip-plan.pdf")
+        pick("share-target-bible", in: files)
         let save = element("bible-share-save", in: files)
         XCTAssertTrue(save.waitForExistence(timeout: 20), "the extension didn't open: \(files.debugDescription)")
         XCTAssertTrue(text(containing: "trip-plan.pdf", in: files).exists, "the file isn't listed")
@@ -317,6 +342,42 @@ final class BibleShareUITests: XCTestCase {
         let said = savedInExtension(of: files, shot: "08-share-file-saved")
         XCTAssertTrue(said.contains("trip-plan"), "it said: \(said)")
         step("bible-landed trip-plan")
+    }
+
+    /// A photo from Photos to the seeded chat, with a few words: one
+    /// message with the photo attached.
+    func testShareAPhotoToAChat() {
+        let photos = shareFromPhotos()
+        pick("share-target:proofbiblechat", in: photos)
+        let field = element("chat-share-field", in: photos)
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "the send screen didn't open: \(photos.debugDescription)")
+        XCTAssertTrue(element("chat-share-destination", in: photos).label.contains(Self.chat), "it sends to \(element("chat-share-destination", in: photos).label)")
+        XCTAssertEqual(element("chat-share-item", in: photos).exists, true, "the photo isn't listed")
+        field.typeText("Look at this logo")
+        pause(0.5)
+        capture("06a-share-photo-to-chat-ready")
+        element("chat-share-save", in: photos).tap()
+        let said = savedInExtension(of: photos, shot: "06b-share-photo-to-chat-sent", screen: "chat-share")
+        XCTAssertTrue(said.contains("Sent"), "it said: \(said)")
+        step("chat-landed Look at this logo")
+        pause(2)
+        XCTAssertFalse(element("chat-share", in: photos).exists, "the extension didn't close once sent")
+    }
+
+    /// A PDF from Files as the first message of a new task.
+    func testShareAFileToANewTask() {
+        let files = shareFromFiles("visa-form.pdf")
+        pick("share-target-new-task", in: files)
+        let field = element("chat-share-field", in: files)
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "the send screen didn't open: \(files.debugDescription)")
+        XCTAssertTrue(text(containing: "visa-form.pdf", in: files).exists, "the file isn't listed")
+        field.typeText("Fill this in for me")
+        pause(0.5)
+        capture("08a-share-file-to-new-task-ready")
+        element("chat-share-save", in: files).tap()
+        let said = savedInExtension(of: files, shot: "08b-share-file-to-new-task-sent", screen: "chat-share")
+        XCTAssertTrue(said.contains("Sent"), "it said: \(said)")
+        step("task-landed Fill this in for me")
     }
 
     // MARK: In the app
@@ -464,13 +525,17 @@ final class BibleShareUITests: XCTestCase {
         capture("19-message-refused-toast")
 
         let photos = shareFromPhotos()
+        pick("share-target-bible", in: photos)
         let message = element("bible-share-message", in: photos)
         let deadline = Date().addingTimeInterval(30)
         while Date() < deadline, !(message.exists && message.label.contains("No Bible yet")) { pause(0.3) }
         print("HERMIT_NOTE the extension said: \(message.exists ? message.label : "nothing")")
         XCTAssertTrue(message.exists && message.label.contains("No Bible yet"))
         capture("20-share-no-bible")
-        element("bible-share-cancel", in: photos).tap()
+        // Back to the picker, in the extension's bar (named by its title).
+        photos.navigationBars["Save to Bible"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(element("share-cancel", in: photos).waitForExistence(timeout: 5), "back didn't reach the picker")
+        element("share-cancel", in: photos).tap()
         step("bible-reconnect")
     }
 

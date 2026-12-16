@@ -3,12 +3,15 @@ import Foundation
 import CoreGraphics
 #endif
 
-/// Save to Bible in another app's share sheet (the share extension's
-/// screen), under its navigation bar, in a scroll view's content: where it
-/// saves, then what it saves, one row each in a card, then what happened.
+/// The share extension's send screen, for Save to Bible and for a
+/// conversation, under its navigation bar, in a scroll view's content:
+/// where it goes, the message going with it (a conversation's), then the
+/// files, one row each in a card, then what happened.
 ///
 ///     ┌ safe area ───────────────────────────────┐
 ///     │ 16 To the Bible on Studio Mac, in …    16│ 16 down
+///     │ 16 ┌ Add a message ──────────────────┐ 16│ 16 under it, 96 to 200 tall
+///     │    └─────────────────────────────────┘   │
 ///     │ 16 ┌─────────────────────────────────┐ 16│ 16 under it
 ///     │    │ 16 trip-plan.pdf             16 │   │ 12 down
 ///     │    │ 16 1.2 MB                       │   │ 2 under the name
@@ -22,7 +25,7 @@ import CoreGraphics
 ///
 /// Any part may be missing (an iPhone not paired has only its words); what
 /// is there stands in this order, each 16 under the one before.
-public struct BibleShareLayout: Equatable, Sendable {
+public struct ShareLayout: Equatable, Sendable {
     public enum Metrics {
         public static let inset: CGFloat = 16
         public static let top: CGFloat = 16
@@ -30,6 +33,10 @@ public struct BibleShareLayout: Equatable, Sendable {
         public static let rowPadding: CGFloat = 12
         public static let detailSpacing: CGFloat = 2
         public static let cardRadius: CGFloat = 12
+        public static let fieldMinHeight: CGFloat = 96
+        public static let fieldMaxHeight: CGFloat = 200
+        /// Around the field's text, and its placeholder's.
+        public static let fieldPadding: CGFloat = 12
         public static let progressSpacing: CGFloat = 12
         public static let progressHeight: CGFloat = 4
         public static let bottom: CGFloat = 24
@@ -44,6 +51,11 @@ public struct BibleShareLayout: Equatable, Sendable {
     }
 
     public var destination: CGRect?
+    /// The message's text view, its own height between the two bounds:
+    /// past the larger it scrolls inside.
+    public var field: CGRect?
+    /// The field's placeholder, where its first line of text starts.
+    public var placeholder: CGRect?
     public var card: CGRect?
     public var rows: [Row]
     public var message: CGRect?
@@ -52,9 +64,11 @@ public struct BibleShareLayout: Equatable, Sendable {
     public var contentSize: CGSize
 
     /// `size` is the screen's, `safeArea` its safe area with the bar.
+    /// `field` measures the message's text view at the content's width,
+    /// `placeholder` its placeholder inside its padding.
     /// `rows` measure each thing's name and its detail; `progress` is shown
     /// while saving. `hairline` is a pixel at the screen's scale.
-    public init(size: CGSize, safeArea: LayoutInsets, destination: Measurable?, rows: [(name: Measurable, detail: Measurable)],
+    public init(size: CGSize, safeArea: LayoutInsets, destination: Measurable?, field: Measurable? = nil, placeholder: Measurable? = nil, rows: [(name: Measurable, detail: Measurable)],
                 message: Measurable?, progress: Bool, hairline: CGFloat) {
         typealias M = Metrics
         let band = safeArea.sides(of: size)
@@ -71,6 +85,20 @@ public struct BibleShareLayout: Equatable, Sendable {
             y += height
         } else {
             self.destination = nil
+        }
+
+        if let field {
+            next()
+            let height = min(M.fieldMaxHeight, max(M.fieldMinHeight, field.height(fitting: width).rounded(.up)))
+            self.field = CGRect(x: left, y: y, width: width, height: height)
+            let inner = max(0, width - 2 * M.fieldPadding)
+            self.placeholder = placeholder.map {
+                CGRect(x: left + M.fieldPadding, y: y + M.fieldPadding, width: inner, height: $0.height(fitting: inner).rounded(.up))
+            }
+            y += height
+        } else {
+            self.field = nil
+            self.placeholder = nil
         }
 
         var placedRows: [Row] = []

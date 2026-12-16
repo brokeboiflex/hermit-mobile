@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 
 /// One thing another app shared, as the Bible's inbox takes it: a file
 /// under its own name, or words (a page's address, a note's text) as a
-/// Markdown note named by its title (`BibleInbox`).
+/// Markdown note named by its title (`BibleInbox`). A conversation takes
+/// a note's `words` as the message's own instead.
 struct SharedThing: Sendable {
     enum Content: Sendable {
         /// A copy in the extension's own folder.
@@ -16,6 +17,9 @@ struct SharedThing: Sendable {
     /// The name it is saved under, before a taken one gets `-2`.
     var name: String
     var content: Content
+    /// A note's words as a message says them: the page's title over its
+    /// address, or the text as it was shared.
+    var words: String?
 }
 
 /// What another app shared (`NSExtensionContext.inputItems`), read into
@@ -131,7 +135,8 @@ enum SharedItems {
         let heading = named.flatMap { $0.isEmpty ? nil : $0 } ?? address.host() ?? address.absoluteString
         let extra = words.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && $0 != address.absoluteString && $0 != heading }
         let body = ([address.absoluteString] + extra).joined(separator: "\n\n")
-        return SharedThing(name: BibleInbox.noteName(heading), content: .note(BibleInbox.noteText(title: heading, body: body)))
+        let said = ([named.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 } + [address.absoluteString]).joined(separator: "\n") + extra.map { "\n\n\($0)" }.joined()
+        return SharedThing(name: BibleInbox.noteName(heading), content: .note(BibleInbox.noteText(title: heading, body: body)), words: said)
     }
 
     /// Words as a note: titled by the sharing app's title, else their
@@ -139,12 +144,13 @@ enum SharedItems {
     static func note(_ text: String, title: String?) -> SharedThing {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
-            return SharedThing(name: BibleInbox.noteName(title), content: .note(BibleInbox.noteText(title: title, body: trimmed)))
+            let said = trimmed.hasPrefix(title) ? trimmed : "\(title)\n\n\(trimmed)"
+            return SharedThing(name: BibleInbox.noteName(title), content: .note(BibleInbox.noteText(title: title, body: trimmed)), words: said)
         }
         let lines = trimmed.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
         let first = lines.first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
         let heading = first.count > 80 ? String(first.prefix(80)) : first
         let body = first.count > 80 ? trimmed : (lines.count > 1 ? String(lines[1]) : "")
-        return SharedThing(name: BibleInbox.noteName(heading), content: .note(BibleInbox.noteText(title: heading, body: body)))
+        return SharedThing(name: BibleInbox.noteName(heading), content: .note(BibleInbox.noteText(title: heading, body: body)), words: trimmed)
     }
 }

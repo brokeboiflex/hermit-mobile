@@ -163,13 +163,22 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   (`Harness/BibleHarness.swift`) draws it over a made-up computer;
   `phone-proof.mjs bible` connects the proof's agent to a local bare
   repository and plays the computer for `BibleUITests`.
-- **Save to Bible from other apps** (`ShareExtension/`, target
+- **Share from other apps** (`ShareExtension/`, target
   `HappyShare`, `bot.hermit.app[.dev|.preview].share`, shown as the app's
   display name): another app's share sheet (Photos, Files, Safari, Notes)
-  saves into the Bible's inbox on the computer the app has open, through
-  that computer's agent API, from the extension itself (an extension
-  can't open its app). Files go under their own names; an address or
-  words become a Markdown note. It reads the pairing the app keeps and
+  opens a picker (`ShareTargetsViewController`) of where it goes on the
+  computer the app has open: Save to Bible (where `capabilities.bible`),
+  New Task, then the bots, the tasks and the 20 most recent project
+  chats (`ShareTargets`, read from `/v0/bootstrap/desktop`), with a
+  search over their names. All of it goes through that computer's agent
+  API, from the extension itself (an extension can't open its app).
+  To a conversation it is one message (`ShareSendViewController`,
+  `AgentClient.share` over `deliverMessage`): the files as attachments,
+  an address or words as the message's text in a field the person can
+  add to, with the conversation's mode or the person's default; New
+  Task makes the task first (`POST /v0/tasks`), the same names and
+  message ID on every try. Into the Bible, files go under their own
+  names; an address or words become a Markdown note. It reads the pairing the app keeps and
   never writes it (`SharedPairing`), all in the app's own Keychain access
   group (its application identifier), which the extension names in its
   `keychain-access-groups`; the app's default group is unchanged. The
@@ -180,12 +189,14 @@ rest is upstream's, left as it is so upstream's changes keep merging.
   credential. Nothing is migrated: the registry file stays in the app's
   folder. Not paired, it says how to pair; a computer without a Bible
   says so. Its
-  screen has the standard bar (Cancel, Save to Bible, Save), lays out in
-  `BibleShareLayout` and speaks the app's words in the iPhone's language
-  (`ShareWords`, `native.bible.*`). Its Release build number follows the
+  screens have the standard bar (the picker's Cancel, then back and Save
+  or Send), the send screen lays out in `ShareLayout`, and both speak the
+  app's words in the iPhone's language (`ShareWords`, `native.bible.*`,
+  `native.share.*`). Its Release build number follows the
   app's (`CURRENT_PROJECT_VERSION` in both targets). `phone-proof.mjs
   share` plays the computer for `BibleShareUITests`, from Photos and
-  Files, with nothing paired, and across an upgrade (`--baseline`).
+  Files, into the Bible, a chat and a new task, with nothing paired, and
+  across an upgrade (`--baseline`).
 - **The agents' chat follows a reply to its end.** Upstream follows a
   reply streaming at the foot by two lines (`ChatFollow`, Steve's rule)
   and then holds still, so in a conversation with messages in it the
