@@ -169,7 +169,7 @@ public struct RigSpawnConfiguration: Equatable, Sendable {
     public var providerId: String
     public var modelId: String
     public var permissionMode: String
-    public var effort: String
+    public var effort: String?
 
     public enum Failure: Error, Equatable, LocalizedError {
         case notAvailable
@@ -207,15 +207,22 @@ public struct RigSpawnConfiguration: Equatable, Sendable {
         guard let model = creation.models.first(where: { $0.key == key }) else { throw Failure.modelUnavailable }
         guard let permission = permissionMode ?? creation.defaultPermissionMode,
               creation.permissionModes.contains(where: { $0.key == permission }) else { throw Failure.permissionUnavailable }
-        guard let effort = effort ?? creation.defaultEffort(forModel: model.key),
-              model.thinkingLevels.contains(effort) else { throw Failure.effortUnavailable }
+        let resolvedEffort: String?
+        if model.thinkingLevels.isEmpty {
+            guard effort == nil || effort == "" else { throw Failure.effortUnavailable }
+            resolvedEffort = nil
+        } else {
+            guard let chosen = effort ?? creation.defaultEffort(forModel: model.key),
+                  model.thinkingLevels.contains(chosen) else { throw Failure.effortUnavailable }
+            resolvedEffort = chosen
+        }
         self.directory = directory
         self.clientRequestId = clientRequestId
         self.approvedNewDirectoryCreation = approvedNewDirectoryCreation
         self.providerId = model.providerId
         self.modelId = model.id
         self.permissionMode = permission
-        self.effort = effort
+        self.effort = resolvedEffort
     }
 
     /// The machine RPC's options: agent `rig`, no Happy CLI-only fields.

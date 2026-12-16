@@ -54,11 +54,12 @@ data class ModelMenus(
     val selectedService: Service? get() = services.firstOrNull { service -> service.accounts.any { it.id == selection.providerId } }
     val selectedAccount: Account? get() = selectedService?.accounts?.firstOrNull { it.id == selection.providerId }
 
-    /** The effort shown: the selection's when its model runs it, else the model's own default. */
+    /** The effort shown: the selection's when its model runs it, else the model's own default; null when the model takes no effort. */
     val effort: String?
         get() {
-            val current = current ?: return selection.effort
-            return if (selection.effort in current.efforts) selection.effort else current.defaultEffort ?: selection.effort
+            val current = current ?: return selection.effort.takeIf { it.isNotEmpty() }
+            if (current.efforts.isEmpty()) return null
+            return if (selection.effort in current.efforts) selection.effort else current.defaultEffort ?: current.efforts.firstOrNull()
         }
 
     /** Speed is a choice: the selected model's menu has two speeds or more. */

@@ -16,9 +16,13 @@ extension Analytics {
                           newWork: String?, attachments: Int, steering: Bool) -> @MainActor () -> Void {
         let target = AnalyticsEvent.ChatTarget(agentId, in: spaces)
         let provider = mode.flatMap { catalog?.provider($0.providerId)?.type }
+        let effort = mode.flatMap { mode -> AnalyticsEvent.Effort? in
+            if catalog?.model(mode)?.efforts.isEmpty == true { return nil }
+            return .init(rawValue: mode.effort)
+        }
         let event = AnalyticsEvent.MessageSent(
             source: newWork != nil ? .newSession : .chat, target: target, sessionClient: .happyAgent, modelFamily: mode.map { .init(model: $0.modelId) },
-            modelProviderKind: mode == nil ? nil : .init(type: provider), effort: mode.flatMap { .init(rawValue: $0.effort) },
+            modelProviderKind: mode == nil ? nil : .init(type: provider), effort: effort,
             botSystemKey: target == .chiefOfStaff ? .chiefOfStaff : nil, hasAttachment: attachments > 0, isSteering: steering)
         if let newWork {
             // Kept before the send starts, so the made task can't come first.

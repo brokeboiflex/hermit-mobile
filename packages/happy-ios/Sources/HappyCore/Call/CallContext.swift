@@ -1279,7 +1279,8 @@ public actor CallContext {
         }
         let changesModel = chosen.id != state.mode?.modelId
         // As the picker does: a model's own default effort unless one was asked for.
-        let named = level ?? (changesModel ? chosen.defaultEffort : state.mode?.effort ?? chosen.defaultEffort)
+        let currentEffort = state.mode?.effort.isEmpty == false ? state.mode?.effort : nil
+        let named = chosen.efforts.isEmpty ? "" : (level ?? (changesModel ? chosen.defaultEffort : currentEffort ?? chosen.defaultEffort))
         return AskedMode(change: CallModeChange(modelId: model.isEmpty ? nil : chosen.id, effort: level), switched: (chosen.name, named))
     }
 

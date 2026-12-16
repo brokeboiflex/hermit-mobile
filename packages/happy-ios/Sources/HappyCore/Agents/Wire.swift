@@ -352,12 +352,23 @@ extension AgentWire {
         public var serviceTier: String?
         public var permissionMode: String
 
+        enum CodingKeys: String, CodingKey { case providerId, modelId, effort, serviceTier, permissionMode }
+
         public init(providerId: String, modelId: String, effort: String, serviceTier: String?, permissionMode: String) {
             self.providerId = providerId
             self.modelId = modelId
             self.effort = effort
             self.serviceTier = serviceTier
             self.permissionMode = permissionMode
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            providerId = try container.decode(String.self, forKey: .providerId)
+            modelId = try container.decode(String.self, forKey: .modelId)
+            effort = try container.decodeIfPresent(String.self, forKey: .effort) ?? ""
+            serviceTier = try container.decodeIfPresent(String.self, forKey: .serviceTier)
+            permissionMode = try container.decode(String.self, forKey: .permissionMode)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -1020,6 +1031,8 @@ extension AgentWire {
         public var serviceTier: String?
         public var permissionMode: String
 
+        enum CodingKeys: String, CodingKey { case text, providerId, modelId, effort, serviceTier, permissionMode }
+
         public init(text: String, mode: Mode) {
             self.text = text
             providerId = mode.providerId
@@ -1027,6 +1040,16 @@ extension AgentWire {
             effort = mode.effort
             serviceTier = mode.serviceTier
             permissionMode = mode.permissionMode
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            text = try container.decode(String.self, forKey: .text)
+            providerId = try container.decode(String.self, forKey: .providerId)
+            modelId = try container.decode(String.self, forKey: .modelId)
+            effort = try container.decodeIfPresent(String.self, forKey: .effort) ?? ""
+            serviceTier = try container.decodeIfPresent(String.self, forKey: .serviceTier)
+            permissionMode = try container.decode(String.self, forKey: .permissionMode)
         }
 
         public var mode: Mode { Mode(providerId: providerId, modelId: modelId, effort: effort, serviceTier: serviceTier, permissionMode: permissionMode) }

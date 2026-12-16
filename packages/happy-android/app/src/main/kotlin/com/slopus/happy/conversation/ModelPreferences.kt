@@ -50,18 +50,24 @@ data class ModelPreferences(
             val provider = serving.firstOrNull { it.id == providerId } ?: serving.firstOrNull { it.id == defaults?.providerId } ?: serving.firstOrNull() ?: continue
             val model = provider.models.first { it.modelId == modelId }
             val tier = memory.lastOrNull { it.providerId == provider.id && it.modelId == modelId }?.serviceTier?.takeIf(model::offersTier)
-            return Mode(provider.id, modelId, effortFor(model) ?: defaults?.effort ?: defaultEffort, tier, permission)
+            return Mode(provider.id, modelId, effortFor(model), tier, permission)
         }
         defaults ?: return null
         val model = catalog.model(defaults.providerId, defaults.modelId)
-        return defaults.copy(effort = defaultEffort.takeIf { model != null && it in model.efforts } ?: defaults.effort, permissionMode = permission)
+        val effort = when {
+            model == null -> defaults.effort
+            model.efforts.isEmpty() -> ""
+            defaultEffort in model.efforts -> defaultEffort
+            else -> model.defaultEffort ?: model.efforts.firstOrNull() ?: defaults.effort
+        }
+        return defaults.copy(effort = effort, permissionMode = permission)
     }
 
     /** The default access mode: `auto` unless one was chosen, whatever the catalog's default, as desktop has it. */
     val permissionMode: String get() = access ?: "auto"
 
-    private fun effortFor(model: ModelChoice): String? =
-        defaultEffort.takeIf { it in model.efforts } ?: model.defaultEffort ?: model.efforts.firstOrNull()
+    private fun effortFor(model: ModelChoice): String =
+        if (model.efforts.isEmpty()) "" else defaultEffort.takeIf { it in model.efforts } ?: model.defaultEffort ?: model.efforts.firstOrNull() ?: ""
 
     /**
      * selectionStarted: a chat was started on [mode]. Following the last
@@ -71,12 +77,13 @@ data class ModelPreferences(
      */
     fun started(mode: Mode): ModelPreferences {
         val follows = start == NewSessionStart.LastSession
+        val effort = mode.effort.takeIf { it.isNotEmpty() }
         return copy(
             defaultModelId = if (follows) mode.modelId else defaultModelId,
-            defaultEffort = if (follows) mode.effort else defaultEffort,
+            defaultEffort = if (follows && effort != null) effort else defaultEffort,
             providerId = mode.providerId,
             memory = memory.filterNot { it.providerId == mode.providerId && it.modelId == mode.modelId } +
-                ModelMemory(mode.providerId, mode.modelId, mode.effort, mode.serviceTier),
+                ModelMemory(mode.providerId, mode.modelId, effort, mode.serviceTier),
         )
     }
 

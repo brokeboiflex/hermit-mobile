@@ -828,17 +828,19 @@ final class SettingsViewController: UIViewController, UIScrollViewDelegate, UISe
                 })
             }
         }
-        var effort = Row(id: "agents-effort", title: Text.defaultEffort,
-                         value: model.flatMap { $0.efforts.isEmpty ? nil : mode.map { ModelMenus.effortName($0.effort) } }, accessory: .none)
+        var modelRows = [defaultModel]
         if let model, let mode, !model.efforts.isEmpty {
+            var effort = Row(id: "agents-effort", title: Text.defaultEffort,
+                             value: ModelMenus.effortName(mode.effort), accessory: .none)
             effort.pullDown = menu(model.efforts, current: mode.effort, title: ModelMenus.effortName) { $1.effort = $0 }
+            modelRows.append(effort)
         }
         let access = mode?.permissionMode ?? preferences.permissionMode ?? "auto"
         var permission = Row(id: "agents-access", title: Text.defaultAccess, value: Strings.permissionName(access), accessory: .none)
         permission.pullDown = menu(ModelPickers.permissionModes, current: access, title: Strings.permissionName) { $1.permissionMode = $0 }
         return [
             [start].withFooter(Text.startFooter(preferences.start)),
-            [defaultModel, effort].withFooter(Text.modelFooter(preferences.start)),
+            modelRows.withFooter(Text.modelFooter(preferences.start)),
             [permission].withFooter(Text.accessFooter),
             // This phone's, not the computer's: where a task started from
             // home's microphone leaves the person.

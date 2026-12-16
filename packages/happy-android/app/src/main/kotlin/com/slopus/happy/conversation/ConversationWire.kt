@@ -41,7 +41,10 @@ data class Mode(
             return Mode(
                 providerId = o["providerId"].str ?: return null,
                 modelId = o["modelId"].str ?: return null,
-                effort = o["effort"].str ?: return null,
+                effort = when (val effort = o["effort"]) {
+                    null, JsonNull -> ""
+                    else -> effort.str ?: return null
+                },
                 serviceTier = o["serviceTier"].str,
                 permissionMode = o["permissionMode"].str ?: return null,
             )

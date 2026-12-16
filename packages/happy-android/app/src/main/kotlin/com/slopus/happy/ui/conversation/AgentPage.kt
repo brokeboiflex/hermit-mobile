@@ -244,6 +244,8 @@ data class AgentPageState(
     /** The model's and provider's names from the computer's catalog, when it has been read. */
     val modelName: String? = null,
     val providerName: String? = null,
+    /** Whether the selected model supports effort levels (false when the catalog lists no efforts for it). */
+    val supportsEffort: Boolean = true,
     val detail: AgentDetail? = null,
     /** The bootstrap hasn't answered yet. */
     val reading: Boolean = true,
@@ -514,7 +516,8 @@ private fun Tiles(state: AgentPageState, now: Long) {
     val tokens = state.detail?.tokens
     val tiles = buildList {
         add((state.modelName ?: mode?.modelId ?: none.takeUnless { reading }) to stringResource(R.string.conversation_details_model))
-        add((mode?.effort?.let(ModeOptions::effortDisplayName) ?: none.takeUnless { reading }) to stringResource(R.string.conversation_details_effort))
+        val effort = mode?.effort?.takeIf { state.supportsEffort && it.isNotEmpty() }?.let(ModeOptions::effortDisplayName)
+        add((effort ?: none.takeUnless { reading }) to stringResource(R.string.conversation_details_effort))
         add((created?.let { profileStartedText(it, now) } ?: none.takeUnless { reading }) to stringResource(R.string.agent_page_started))
         if (tokens != null) add(DetailFormat.tokens(tokens) to stringResource(R.string.usage_tokens))
     }

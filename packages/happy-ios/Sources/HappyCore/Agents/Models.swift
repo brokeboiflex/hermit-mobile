@@ -23,7 +23,7 @@ public struct ModelCatalog: Equatable, Sendable {
         public var name: String
         /// Every effort the model supports, least to most.
         public var efforts: [String]
-        public var defaultEffort: String
+        public var defaultEffort: String?
         public var serviceTiers: [String]
         /// The speed menu in order, the default among it. Empty from a
         /// daemon that predates it: no menu is made up from `serviceTiers`.
@@ -34,7 +34,7 @@ public struct ModelCatalog: Equatable, Sendable {
         /// the window; nil from an older daemon or a model without one.
         public var autoCompactWindow: Int?
 
-        public init(id: String, name: String, efforts: [String], defaultEffort: String, serviceTiers: [String] = [], speeds: [Speed] = [], contextWindow: Int? = nil, autoCompactWindow: Int? = nil) {
+        public init(id: String, name: String, efforts: [String], defaultEffort: String? = nil, serviceTiers: [String] = [], speeds: [Speed] = [], contextWindow: Int? = nil, autoCompactWindow: Int? = nil) {
             self.id = id
             self.name = name
             self.efforts = efforts
@@ -99,7 +99,9 @@ public struct ModelCatalog: Equatable, Sendable {
         let definitions = config["models"]?.objectValue ?? [:]
         func model(_ id: String, _ reference: JSONValue?) -> Model? {
             guard let definition = definitions[id] else { return nil }
-            let efforts = (reference?["efforts"] ?? definition["efforts"])?.arrayValue?.compactMap(\.stringValue) ?? []
+            let efforts = (reference?["efforts"] ?? definition["efforts"])?.arrayValue?.compactMap(\.stringValue).filter { !$0.isEmpty } ?? []
+            let declaredDefault = (reference?["defaultEffort"] ?? definition["defaultEffort"])?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
+            let defaultEffort: String? = efforts.isEmpty ? nil : (declaredDefault.flatMap { efforts.contains($0) ? $0 : nil } ?? efforts.first)
             let tiers = (reference?["serviceTiers"] ?? definition["serviceTiers"])?.arrayValue?.compactMap(\.stringValue) ?? []
             // A reference's menu replaces the shared one whole. A tier the
             // model can't take is no choice: it would be dropped on sending.
@@ -111,7 +113,7 @@ public struct ModelCatalog: Equatable, Sendable {
                 id: id,
                 name: reference?["name"]?.stringValue ?? definition["name"]?.stringValue ?? id,
                 efforts: efforts,
-                defaultEffort: (reference?["defaultEffort"] ?? definition["defaultEffort"])?.stringValue ?? efforts.first ?? "medium",
+                defaultEffort: defaultEffort,
                 serviceTiers: tiers,
                 speeds: speeds,
                 // The window is the model's own, whichever account serves it.
@@ -161,10 +163,11 @@ public struct ModelCatalog: Equatable, Sendable {
         let declaredModel = declared?.isDisabled == false ? declared?.models.first { $0.id == defaultModelId } : nil
         let provider = declaredModel != nil ? declared : providers.first { !$0.isDisabled && !$0.hidden }
         let model = declaredModel ?? provider?.models.first
+        let effort = model.map { $0.efforts.isEmpty ? "" : ($0.defaultEffort ?? $0.efforts.first ?? "") } ?? ""
         return AgentWire.Mode(
             providerId: provider?.id ?? defaultProviderId,
             modelId: model?.id ?? defaultModelId,
-            effort: model?.defaultEffort ?? "medium",
+            effort: effort,
             serviceTier: nil,
             permissionMode: defaultPermissionMode
         )
@@ -178,9 +181,16 @@ public struct ModelCatalog: Equatable, Sendable {
         let providerId = providerId ?? providers.first { !$0.isDisabled && !$0.hidden && $0.models.contains { $0.id == modelId } }?.id ?? current.providerId
         let provider = provider(providerId)
         let model = provider?.models.first { $0.id == modelId }
-        let effort = effort.flatMap { level in model?.efforts.contains(level) == false ? nil : level } ?? model?.defaultEffort ?? current.effort
+        let resolvedEffort: String
+        if let model {
+            resolvedEffort = model.efforts.isEmpty
+                ? ""
+                : (effort.flatMap { model.efforts.contains($0) ? $0 : nil } ?? model.defaultEffort ?? model.efforts.first ?? "")
+        } else {
+            resolvedEffort = effort ?? current.effort
+        }
         let tier = current.serviceTier.flatMap { tier in provider?.isDisabled == false && model?.serviceTiers.contains(tier) == true ? tier : nil }
-        return AgentWire.Mode(providerId: providerId, modelId: modelId, effort: effort, serviceTier: tier, permissionMode: current.permissionMode)
+        return AgentWire.Mode(providerId: providerId, modelId: modelId, effort: resolvedEffort, serviceTier: tier, permissionMode: current.permissionMode)
     }
 
     /// `happyAgentSelectionServiceTierReconcile`: the mode without a speed
@@ -211,7 +221,7 @@ public struct ModelMenus: Equatable, Sendable {
         public var id: String
         public var label: String
         public var efforts: [String]
-        public var defaultEffort: String
+        public var defaultEffort: String?
         /// None on an account that is switched off or gone.
         public var speeds: [ModelCatalog.Speed]
         public var disabled: Bool
@@ -306,10 +316,11 @@ public struct ModelMenus: Equatable, Sendable {
     public var selectedAccount: Account? { selectedService?.accounts.first { $0.id == selection.providerId } }
 
     /// The effort shown: the selection's when its model supports it, else
-    /// the model's own default.
+    /// the model's own default; nil when the model takes no effort.
     public var effort: String? {
-        guard let current else { return selection.effort }
-        return current.efforts.contains(selection.effort) ? selection.effort : current.defaultEffort
+        guard let current else { return selection.effort.isEmpty ? nil : selection.effort }
+        guard !current.efforts.isEmpty else { return nil }
+        return current.efforts.contains(selection.effort) ? selection.effort : (current.defaultEffort ?? current.efforts.first)
     }
 
     /// The selected model's speeds when there is a choice to make, as

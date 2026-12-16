@@ -403,7 +403,7 @@ data class CallModel(
             val seen = HashSet<String>()
             return catalog.providers.filter { !it.isDisabled && !it.hidden }.flatMap { provider ->
                 provider.models.filter { it.modelId !in provider.hiddenModels && seen.add(it.modelId) }.map {
-                    CallModel(it.modelId, it.name, it.efforts, it.defaultEffort ?: it.efforts.firstOrNull().orEmpty())
+                    CallModel(it.modelId, it.name, it.efforts, if (it.efforts.isEmpty()) "" else it.defaultEffort ?: it.efforts.firstOrNull().orEmpty())
                 }
             }
         }
@@ -413,7 +413,11 @@ data class CallModel(
 /** The model and effort a conversation's next message goes with. */
 data class CallMode(val modelId: String, /** As the picker names it. */ val model: String, val effort: String) {
     companion object {
-        fun of(mode: Mode, catalog: ModeCatalog) = CallMode(mode.modelId, catalog.model(mode.providerId, mode.modelId)?.name ?: mode.modelId, mode.effort)
+        fun of(mode: Mode, catalog: ModeCatalog): CallMode {
+            val model = catalog.model(mode.providerId, mode.modelId)
+            val effort = if (model?.efforts?.isEmpty() == true) "" else mode.effort
+            return CallMode(mode.modelId, model?.name ?: mode.modelId, effort)
+        }
     }
 }
 

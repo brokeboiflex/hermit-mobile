@@ -102,7 +102,7 @@ fun resolveRigPendingRetryDelayMs(retryAfterMs: Long?, publishedRetryAfterMs: Lo
     (retryAfterMs ?: publishedRetryAfterMs ?: PENDING_RETRY_DEFAULT_MS).coerceIn(PENDING_RETRY_MIN_MS, PENDING_RETRY_MAX_MS)
 
 /** rigSessionCreation.ts `RigSpawnConfiguration`, less what [com.slopus.happy.sync.SpawnSessionOptions] already says. */
-data class RigSpawnConfiguration(val providerId: String, val modelId: String, val permissionMode: String, val effort: String)
+data class RigSpawnConfiguration(val providerId: String, val modelId: String, val permissionMode: String, val effort: String?)
 
 /** Why the catalog refused a pick (buildRigSpawnConfiguration's throws). */
 class RigSpawnException(message: String) : IllegalArgumentException(message)
@@ -115,9 +115,17 @@ fun RigSessionCreation.spawnConfiguration(modelKey: String?, permissionMode: Str
     if (permission == null || permissionModes.none { it.key == permission }) {
         throw RigSpawnException("The selected Rig permission mode is unavailable.")
     }
-    val level = effort ?: defaultEffortForModel(model.key)
-    if (level == null || level !in model.thinkingLevels) {
-        throw RigSpawnException("The selected Rig reasoning level is unavailable for this model.")
+    val level = if (model.thinkingLevels.isEmpty()) {
+        if (!effort.isNullOrEmpty()) {
+            throw RigSpawnException("The selected Rig reasoning level is unavailable for this model.")
+        }
+        null
+    } else {
+        val chosen = effort ?: defaultEffortForModel(model.key)
+        if (chosen == null || chosen !in model.thinkingLevels) {
+            throw RigSpawnException("The selected Rig reasoning level is unavailable for this model.")
+        }
+        chosen
     }
     return RigSpawnConfiguration(model.providerId, model.id, permission, level)
 }

@@ -178,17 +178,24 @@ extension ModelCatalog {
                     ?? serving.first(where: { $0.id == defaultProviderId }) ?? serving.first,
                   let model = provider.models.first(where: { $0.id == modelId }) else { continue }
             let remembered = preferences.memory.last { $0.providerId == provider.id && $0.modelId == model.id }
+            let effort = model.efforts.isEmpty
+                ? ""
+                : (model.efforts.contains(preferences.effort) ? preferences.effort : (model.defaultEffort ?? model.efforts.first ?? ""))
             return AgentWire.Mode(
                 providerId: provider.id,
                 modelId: model.id,
-                effort: model.efforts.contains(preferences.effort) ? preferences.effort : model.defaultEffort,
+                effort: effort,
                 serviceTier: remembered?.serviceTier.flatMap { model.serviceTiers.contains($0) ? $0 : nil },
                 permissionMode: permissionMode
             )
         }
         var mode = fallback
-        if self.provider(mode.providerId)?.models.first(where: { $0.id == mode.modelId })?.efforts.contains(preferences.effort) == true {
-            mode.effort = preferences.effort
+        if let model = self.provider(mode.providerId)?.models.first(where: { $0.id == mode.modelId }) {
+            if model.efforts.isEmpty {
+                mode.effort = ""
+            } else if model.efforts.contains(preferences.effort) {
+                mode.effort = preferences.effort
+            }
         }
         mode.permissionMode = permissionMode
         return mode

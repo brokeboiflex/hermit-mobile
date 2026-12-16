@@ -182,6 +182,7 @@ internal fun AgentPageEntry(graph: AppGraph, nav: NavHostController, route: Conv
         mode = mode,
         modelName = choice?.name,
         providerName = choice?.providerName,
+        supportsEffort = choice?.efforts?.isNotEmpty() != false,
         detail = read.detail,
         reading = read.reading,
         error = read.error?.let { problemText(it) },

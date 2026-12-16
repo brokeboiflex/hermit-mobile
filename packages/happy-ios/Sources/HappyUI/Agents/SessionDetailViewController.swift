@@ -321,9 +321,10 @@ final class SessionDetailViewController: UIViewController, UIGestureRecognizerDe
         let none = Strings.none
         let mode = detail?.mode ?? chat.mode
         let menus = session.models.catalog.flatMap { catalog in mode.map { ModelMenus(catalog: catalog, selection: $0) } }
+        let effort = menus != nil ? menus?.effort : mode.flatMap { $0.effort.isEmpty ? nil : $0.effort }
         let values: [(String, String)] = [
             (menus?.current?.label ?? mode?.modelId ?? none, Strings.model),
-            ((menus?.effort ?? mode?.effort).map(ModelMenus.effortName) ?? none, Strings.effort),
+            (effort.map(ModelMenus.effortName) ?? none, Strings.effort),
             (detail?.createdAt.map { Strings.started(DetailFormat.started(since: $0, now: Date())) } ?? none, Strings.started),
         ]
         for (tile, (value, label)) in zip(tiles, values) { tile.show(value: value, label: label) }

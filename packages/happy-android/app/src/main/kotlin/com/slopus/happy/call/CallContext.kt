@@ -1555,7 +1555,8 @@ class CallContext(
             }
             val changesModel = model.id != state.mode?.modelId
             // As the picker does: a model's own default effort unless one was asked for.
-            val named = picked ?: if (changesModel) model.defaultEffort else state.mode?.effort ?: model.defaultEffort
+            val currentEffort = state.mode?.effort?.takeIf { it.isNotEmpty() }
+            val named = if (model.efforts.isEmpty()) "" else picked ?: if (changesModel) model.defaultEffort else currentEffort ?: model.defaultEffort
             return AskedMode(CallModeChange(model.id.takeIf { asked.isNotEmpty() }, picked), model.name to named)
         }
 

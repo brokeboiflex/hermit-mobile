@@ -88,7 +88,7 @@ data class ModeCatalog(
         return current.copy(
             providerId = providerId,
             modelId = modelId,
-            effort = effort?.takeIf { it in choice.efforts || choice.efforts.isEmpty() } ?: choice.defaultEffort ?: choice.efforts.firstOrNull() ?: current.effort,
+            effort = if (choice.efforts.isEmpty()) "" else effort?.takeIf { it in choice.efforts } ?: choice.defaultEffort ?: choice.efforts.firstOrNull() ?: "",
             serviceTier = current.serviceTier?.takeIf(choice::offersTier),
         )
     }
@@ -115,14 +115,16 @@ data class ModeCatalog(
             fun choice(providerId: String, providerName: String, type: String?, modelId: String, ref: JsonObject?): ModelChoice {
                 val definition = definitions?.get(modelId).obj
                 fun field(key: String) = ref?.get(key) ?: definition?.get(key)
+                val efforts = field("efforts").strings.orEmpty().filter { it.isNotEmpty() }
+                val defaultEffort = field("defaultEffort").str?.takeIf { it.isNotEmpty() && it in efforts }
                 return ModelChoice(
                     providerId = providerId,
                     providerName = providerName,
                     providerType = type,
                     modelId = modelId,
                     name = field("name").str ?: modelId,
-                    efforts = field("efforts").strings.orEmpty(),
-                    defaultEffort = field("defaultEffort").str,
+                    efforts = efforts,
+                    defaultEffort = defaultEffort,
                     serviceTiers = field("serviceTiers").strings.orEmpty(),
                     // The reference's menu replaces the definition's whole: eligibility is per account.
                     serviceTierOptions = field("serviceTierOptions").arr.orEmpty().mapNotNull { option ->

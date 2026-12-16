@@ -88,7 +88,7 @@ internal fun ConversationModelChips(
     val current = mode ?: catalog?.defaults ?: return
     val menus = remember(catalog, current) { catalog?.let { ModelMenus.of(it, current) } }
     val labels = if (catalog == null) {
-        ChipLabels(current.modelId, ModeOptions.effortDisplayName(current.effort))
+        ChipLabels(current.modelId, current.effort.takeIf { it.isNotEmpty() }?.let(ModeOptions::effortDisplayName))
     } else modelChipLabels(menus)
     val model = labels.model
     val modelLabel = stringResource(R.string.conversation_model_chip, model)

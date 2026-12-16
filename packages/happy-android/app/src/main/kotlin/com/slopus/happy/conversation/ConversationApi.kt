@@ -3,6 +3,7 @@ package com.slopus.happy.conversation
 import com.slopus.happy.chat.arr
 import com.slopus.happy.chat.obj
 import com.slopus.happy.chat.str
+import com.slopus.happy.chat.strings
 import com.slopus.happy.connection.AgentConnectionException
 import com.slopus.happy.connection.RequestCategory
 import com.slopus.happy.connection.TransportResponse
@@ -437,7 +438,20 @@ open class ConversationApi(
             val defaults = root["defaults"].obj ?: return null
             val providerId = defaults["providerId"].str ?: return null
             val modelId = defaults["modelId"].str ?: return null
-            val effort = defaults["effort"].str ?: root["models"].obj?.get(modelId).obj?.get("defaultEffort").str ?: "medium"
+            val modelDef = root["models"].obj?.get(modelId).obj
+            val providerModelRef = root["providers"].obj?.get(providerId).obj?.get("models").arr
+                ?.firstOrNull { it.obj?.get("id").str == modelId }?.obj
+            val effortsElement = providerModelRef?.get("efforts") ?: modelDef?.get("efforts")
+            val efforts = effortsElement?.strings?.filter { it.isNotEmpty() }
+            val defaultEffort = (providerModelRef?.get("defaultEffort") ?: modelDef?.get("defaultEffort")).str?.takeIf { it.isNotEmpty() }
+            val declaredEffort = defaults["effort"].str?.takeIf { it.isNotEmpty() }
+            val effort = when {
+                efforts != null && efforts.isEmpty() -> ""
+                efforts != null -> declaredEffort?.takeIf { it in efforts }
+                    ?: defaultEffort?.takeIf { it in efforts }
+                    ?: efforts.first()
+                else -> declaredEffort ?: defaultEffort ?: ""
+            }
             return Mode(providerId, modelId, effort, defaults["serviceTier"].str, defaults["permissionMode"].str ?: "auto")
         }
 

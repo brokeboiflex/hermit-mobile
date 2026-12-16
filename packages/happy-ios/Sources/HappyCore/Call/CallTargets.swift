@@ -434,7 +434,7 @@ public struct CallModel: Equatable, Sendable {
         self.id = id
         self.name = name
         self.efforts = efforts
-        self.defaultEffort = defaultEffort ?? efforts.first ?? ""
+        self.defaultEffort = efforts.isEmpty ? "" : (defaultEffort ?? efforts.first ?? "")
     }
 
     /// Every model the pickers list: each switched-on, shown account's
@@ -466,7 +466,9 @@ public struct CallMode: Equatable, Sendable {
     }
 
     public init(_ mode: AgentWire.Mode, catalog: ModelCatalog) {
-        self.init(modelId: mode.modelId, model: catalog.model(mode)?.name ?? mode.modelId, effort: mode.effort)
+        let model = catalog.model(mode)
+        let effort = model?.efforts.isEmpty == true ? "" : mode.effort
+        self.init(modelId: mode.modelId, model: model?.name ?? mode.modelId, effort: effort)
     }
 }
 

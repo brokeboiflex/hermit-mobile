@@ -1412,8 +1412,11 @@ class Conversation(
 
     /** New work's first message went with [mode]: its `conversation_created`. */
     private fun recordStarted(mode: Mode) {
-        record(AnalyticsEvent.ConversationCreated(mode.modelId, providerKind(mode), Effort.of(mode.effort)))
+        record(AnalyticsEvent.ConversationCreated(mode.modelId, providerKind(mode), analyticsEffort(mode)))
     }
+
+    private fun analyticsEffort(mode: Mode): Effort? =
+        if (catalog?.model(mode.providerId, mode.modelId)?.efforts?.isEmpty() == true) null else Effort.of(mode.effort)
 
     private fun providerKind(mode: Mode) =
         ProviderKind.of(catalog?.provider(mode.providerId)?.type ?: catalog?.model(mode.providerId, mode.modelId)?.providerType)
@@ -1432,7 +1435,7 @@ class Conversation(
                 sessionClient = SessionClient.HappyAgent,
                 model = mode?.modelId,
                 modelProviderKind = mode?.let(::providerKind),
-                effort = mode?.let { Effort.of(it.effort) },
+                effort = mode?.let(::analyticsEffort),
                 chiefOfStaff = address?.chiefOfStaff == true,
                 taskDepth = address?.taskDepth,
                 hasAttachment = attachments > 0,
