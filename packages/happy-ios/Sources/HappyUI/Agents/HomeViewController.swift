@@ -36,8 +36,22 @@ final class HomeViewController: UIViewController {
     private var search: Search?
     /// What search finds, over home.
     let resultsView = HomeSearchResultsView()
+    /// "Archived “…” · Undo": a glass capsule over the foot of home while an
+    /// archive waits to be sent.
+    let undoBar = TodoUndoBar(identifier: "home-undo")
+    private var pendingArchive: PendingArchive?
+    /// Rows whose archive was just sent to the engine, kept hidden until its
+    /// next snapshot drops them (or refuses), so handing off never flashes.
+    private var committingArchiveIds: Set<String> = []
     /// The keyboard's top in this screen; nil while it has never shown.
     private var keyboardTop: CGFloat?
+
+    private struct PendingArchive {
+        var rowId: String
+        var kind: String
+        var id: String
+        var engine: SyncEngine
+    }
 
     private struct Search {
         var query = ""
@@ -96,11 +110,56 @@ final class HomeViewController: UIViewController {
     /// (`LocalSettings.foldedProjects`).
     private var foldedProjects: Set<String> = []
 
-    /// The rows home's list draws: the projects as `HomeProjects` lists
-    /// them, under a heading that makes a new one where the computer can.
+    /// The rows home's list draws: pending archives left out with what nests
+    /// under them, then the projects as `HomeProjects` lists them, under a
+    /// heading that makes a new one where the computer can.
     private func listed(_ rows: [Row]) -> [Row] {
-        let projected = HomeProjects.rows(rows, folded: foldedProjects, heading: makesProjects ? Strings.Projects.heading : nil)
-        return botsAndTasksOnly ? Drawer.home(projected) : projected
+        var hidden = committingArchiveIds
+        if let pending = pendingArchive { hidden.insert(pending.rowId) }
+        let visible: [Row]
+        if hidden.isEmpty {
+            visible = rows
+        } else {
+            var kept: [Row] = []
+            kept.reserveCapacity(rows.count)
+            var skippingBelow: Int?
+            for row in rows {
+                if let depth = skippingBelow {
+                    if row.depth > depth && row.kind != .separator { continue }
+                    skippingBelow = nil
+                }
+                if hidden.contains(row.id) {
+                    skippingBelow = row.depth
+                    continue
+                }
+                kept.append(row)
+            }
+            visible = kept
+        }
+        let projected = HomeProjects.rows(visible, folded: foldedProjects, heading: makesProjects ? Strings.Projects.heading : nil)
+        return botsAndTasksOnly ? Drawer.home(projected) : Self.pruneSeparators(projected)
+    }
+
+    /// Removes `.separator` rows left leading, trailing, consecutive, or
+    /// adjacent to a `.section` heading (such as `HomeProjects.headingId` once
+    /// `HomeProjects.rows` turns it into `.section`).
+    private static func pruneSeparators(_ rows: [Row]) -> [Row] {
+        var kept: [Row] = []
+        kept.reserveCapacity(rows.count)
+        for row in rows {
+            if row.kind == .separator {
+                if let last = kept.last, last.kind != .separator, last.kind != .section {
+                    kept.append(row)
+                }
+                continue
+            }
+            if row.kind == .section, kept.last?.kind == .separator {
+                kept.removeLast()
+            }
+            kept.append(row)
+        }
+        if kept.last?.kind == .separator { kept.removeLast() }
+        return kept
     }
 
     /// The computer makes projects from here: a paired computer's agent,
@@ -146,8 +205,9 @@ final class HomeViewController: UIViewController {
         registerForTraitChanges([SidebarColumnTrait.self]) { (self: Self, _) in self.applyGround() }
         view.addSubview(sidebar)
         view.addSubview(empty)
+        view.addSubview(undoBar)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChange(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(keepPlace), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         resultsView.isHidden = true
         resultsView.alpha = 0
         resultsView.list.onSelect = { [weak self] row in self?.open(row) }
@@ -163,6 +223,7 @@ final class HomeViewController: UIViewController {
             guard let agentId = row.agentId, row.targetKind != "surface" else { return }
             self?.session?.warm.intent(agentId)
         }
+        sidebar.menu = { [weak self] row in self?.menu(for: row) ?? [] }
         sidebar.preview = { [weak self] row in self?.preview(for: row) }
         sidebar.onOpenPreview = { [weak self] row in self?.open(row, animated: false) }
         sidebar.onReorder = { [weak self] move in self?.reorder(move) }
@@ -194,6 +255,7 @@ final class HomeViewController: UIViewController {
         // panel home never disappears, and its selection follows what the
         // panel shows (`shownBeside`).
         sidebar.selectedRowId = nil
+        if isMovingFromParent || isBeingDismissed { commitPendingArchive() }
         if let store = session?.store { Task { await store.attentionVisibleUpdate(false) } }
         keepPlace()
     }
@@ -223,6 +285,8 @@ final class HomeViewController: UIViewController {
     private func attach() {
         let id = agentConnectionID()
         guard id != session?.accountID else { return }
+        commitPendingArchive()
+        committingArchiveIds = []
         // Another computer's sidebar: what was searched was the last one's.
         endSearch(animated: false)
         servesSearch = nil
@@ -240,7 +304,10 @@ final class HomeViewController: UIViewController {
         snapshot = Snapshot()
         agentHome = HomeSnapshot()
         if let session {
-            accessWatch = session.watchAccess { [weak self] in self?.showResults() }
+            accessWatch = session.watchAccess { [weak self] in
+                self?.updateArchiveAccess()
+                self?.showResults()
+            }
             connectionWatch = Task { [weak self, engine = session.engine] in
                 for await snapshot in await engine.snapshots() {
                     guard !Task.isCancelled, let self else { return }
@@ -255,7 +322,13 @@ final class HomeViewController: UIViewController {
             // New work opens on the computer's models: read ahead of compose.
             session.models.load()
         }
+        updateArchiveAccess()
         applyChrome()
+    }
+
+    private func updateArchiveAccess() {
+        let writable = session?.gate.allows(.contentWrite) ?? true
+        sidebar.onArchive = writable ? { [weak self] row in self?.archive(row) } : nil
     }
 
     /// Connection snapshots may change the notice at the top of the list,
@@ -271,8 +344,15 @@ final class HomeViewController: UIViewController {
         snapshot.allRows = agentHome.allRows
         // A refused action says why for a moment, as a pairing to redo does.
         snapshot.error = (waitingForNetwork ? nil : agentHome.error) ?? agentHome.notice.map { $0.isEmpty ? Strings.refused : $0 }
+        let presentIds = Set(snapshot.rows.map(\.id))
+        let previousCommitting = committingArchiveIds
+        if snapshot.error != nil {
+            committingArchiveIds = []
+        } else {
+            committingArchiveIds = committingArchiveIds.intersection(presentIds)
+        }
         onSnapshot?(snapshot)
-        if previous != snapshot.rows {
+        if previous != snapshot.rows || previousCommitting != committingArchiveIds {
             sidebar.apply(listed(snapshot.rows))
             if shownBeside != nil { updateSelection() }
             onRows?(snapshot.rows)
@@ -305,11 +385,68 @@ final class HomeViewController: UIViewController {
         Task { await engine.reorder(move) }
     }
 
-    /// A bot or task swiped to Archive, as desktop's row menu archives it:
-    /// at once, without asking; its row comes back if the computer refuses.
+    /// Whether the person may archive `row`: a bot, task, subtask or project chat.
+    private func canArchive(_ row: Row) -> Bool {
+        guard session?.gate.allows(.contentWrite) ?? true, row.canArchive else { return false }
+        if row.kind == .session, row.agentId != nil { return true }
+        return SidebarReorder.movable(row)
+    }
+
+    /// What a row's hold shows under its preview: Archive for every archivable chat.
+    private func menu(for row: Row) -> [[MenuItem]] {
+        guard canArchive(row) else { return [] }
+        let title = switch row.targetKind {
+        case "bot": Strings.archiveBot
+        case "task": Strings.archiveTask
+        default: Strings.archive
+        }
+        return [[MenuItem(title: title, icon: "archive", destructive: true) { [weak self] in
+            Haptics.play(.putAway)
+            self?.archive(row)
+        }]]
+    }
+
+    /// Archives a bot, task, subtask or project chat without asking: hides it
+    /// at once behind an undo toast, and sends the archive once the toast goes
+    /// (or another archive, a computer switch or backgrounding takes its place).
     private func archive(_ row: Row) {
-        guard let engine = session?.engine, let kind = row.targetKind, let id = row.targetId else { return }
-        Task { await engine.archive(kind: kind, id: id) }
+        guard let engine = session?.engine, canArchive(row) else { return }
+        let target: (kind: String, id: String)? = if row.kind == .session, let agentId = row.agentId {
+            ("agent", agentId)
+        } else if let kind = row.targetKind, let id = row.targetId {
+            (kind, id)
+        } else {
+            nil
+        }
+        guard let target else { return }
+        commitPendingArchive()
+        pendingArchive = PendingArchive(rowId: row.id, kind: target.kind, id: target.id, engine: engine)
+        sidebar.apply(listed(snapshot.rows))
+        undoBar.show(Strings.archived(row.label), undo: { [weak self] in
+            self?.undoPendingArchive()
+        }, onExpire: { [weak self] in
+            self?.commitPendingArchive()
+        })
+    }
+
+    private func undoPendingArchive() {
+        guard pendingArchive != nil else { return }
+        pendingArchive = nil
+        sidebar.apply(listed(snapshot.rows))
+    }
+
+    private func commitPendingArchive() {
+        guard let pending = pendingArchive else { return }
+        pendingArchive = nil
+        undoBar.hide()
+        let rowId = pending.rowId
+        committingArchiveIds.insert(rowId)
+        Task { [weak self] in
+            await pending.engine.archive(kind: pending.kind, id: pending.id)
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self, committingArchiveIds.remove(rowId) != nil else { return }
+            sidebar.apply(listed(snapshot.rows))
+        }
     }
 
     // MARK: Search
@@ -748,6 +885,8 @@ final class HomeViewController: UIViewController {
             sidebar.setInsets(insets, indicator: indicator, keepsTop: false)
         }
         empty.frame = layout.empty
+        undoBar.frame = bounds
+        undoBar.bottomInset = max(view.safeAreaInsets.bottom, contentInsets.listBottom)
     }
 
 
@@ -1000,6 +1139,11 @@ extension HomeViewController {
     /// home for it, after a switch or a relaunch, opens there within the
     /// hour (Kirill). Nothing at the top.
     private var placeKey: String? { session.map { "home-place.\($0.accountID)" } }
+
+    @objc private func didEnterBackground() {
+        commitPendingArchive()
+        keepPlace()
+    }
 
     @objc private func keepPlace() {
         // A place still to open on stays as it was kept.

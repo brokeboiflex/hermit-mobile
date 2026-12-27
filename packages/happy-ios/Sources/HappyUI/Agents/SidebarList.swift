@@ -731,10 +731,11 @@ final class SidebarList: UIView {
 
     // MARK: Swipe
 
-    /// Whether `row` swipes to Archive: a bot or task the person may archive,
-    /// on a list that archives.
+    /// Whether `row` swipes to Archive: a bot, task, subtask or project chat
+    /// the person may archive, on a list that archives.
     func swipes(_ row: Row) -> Bool {
-        onArchive != nil && row.canArchive && SidebarReorder.movable(row) && hold == nil && carry == nil
+        guard onArchive != nil, row.canArchive, hold == nil, carry == nil else { return false }
+        return SidebarReorder.movable(row) || row.kind == .session
     }
 
     /// A swipe began on `view`: any other row standing open closes.
@@ -805,10 +806,10 @@ final class SidebarList: UIView {
         }
     }
 
-    /// Whether a hold lifts a bot's or task's row at once, with no preview:
-    /// for now it does. false: the hold shows the preview, and the row
-    /// lifts once the held finger moves (`SidebarCarryLayout.liftDistance`).
-    static let holdCarries = true
+    /// Whether a hold lifts a bot's or task's row at once, with no preview.
+    /// false: the hold shows the preview and menu, and a movable row lifts
+    /// once the held finger moves (`SidebarCarryLayout.liftDistance`).
+    static let holdCarries = false
 
     /// Whether `row` is carried: a bot or task, on a list that moves them.
     private func carries(_ row: Row) -> Bool {

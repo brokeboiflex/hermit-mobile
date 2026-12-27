@@ -27,6 +27,7 @@
     <string name="compose_ago_years">%1$d a</string>
     <string name="task_leave">Abbandona attività</string>
     <string name="task_archive">Archivia attività</string>
+    <string name="bot_archive">Archivia bot</string>
     <string name="task_failed_to_leave">Impossibile abbandonare l\'attività</string>
     <string name="task_archive_needs_machine">Collegati al computer dell\'attività per archiviarla.</string>
     <string name="task_leave_needs_machine">Collegati al computer dell\'attività per abbandonarla.</string>

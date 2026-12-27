@@ -27,6 +27,7 @@
     <string name="compose_ago_years">%1$d r.</string>
     <string name="task_leave">Opuść zadanie</string>
     <string name="task_archive">Archiwizuj zadanie</string>
+    <string name="bot_archive">Archiwizuj bota</string>
     <string name="task_failed_to_leave">Nie udało się opuścić zadania</string>
     <string name="task_archive_needs_machine">Połącz się z komputerem zadania, aby je zarchiwizować.</string>
     <string name="task_leave_needs_machine">Połącz się z komputerem zadania, aby je opuścić.</string>

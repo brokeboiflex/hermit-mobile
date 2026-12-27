@@ -27,6 +27,7 @@
     <string name="compose_ago_years">%1$d a</string>
     <string name="task_leave">Sair da tarefa</string>
     <string name="task_archive">Arquivar tarefa</string>
+    <string name="bot_archive">Arquivar bot</string>
     <string name="task_failed_to_leave">Não foi possível sair da tarefa</string>
     <string name="task_archive_needs_machine">Conecte-se ao computador da tarefa para arquivá-la.</string>
     <string name="task_leave_needs_machine">Conecte-se ao computador da tarefa para sair dela.</string>

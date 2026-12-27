@@ -96,4 +96,5 @@
     <string name="home_worktree_unreachable">Nie udało się połączyć z maszyną</string>
     <string name="home_worktree_not_git">To nie jest repozytorium Git</string>
     <string name="home_worktree_failed">Nie udało się utworzyć worktree</string>
+    <string name="home_archived">Zarchiwizowano „%1$s”</string>
 </resources>

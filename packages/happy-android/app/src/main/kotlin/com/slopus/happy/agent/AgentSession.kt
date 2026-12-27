@@ -638,6 +638,11 @@ class AgentSession internal constructor(
     /** Archives a task, bot (`kind`) or subtask (`agent`): its row goes at once, with what nests under it, and comes back only if the computer refuses. */
     suspend fun archive(kind: String, id: String): Intent = intents.enqueue(Intent.ARCHIVE, id, of(kind))
 
+    /** Enqueues an archive on the session's own scope, so a deferred commit survives screen disposal. */
+    fun enqueueArchive(kind: String, id: String) {
+        scope.launch { archive(kind, id) }
+    }
+
     /** Leaves a task or Surface (`kind`): out of this person's list at once. */
     suspend fun leave(kind: String, id: String): Intent = intents.enqueue(Intent.LEAVE, id, of(kind))
 

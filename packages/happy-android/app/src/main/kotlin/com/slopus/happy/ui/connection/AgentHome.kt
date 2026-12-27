@@ -27,9 +27,11 @@ import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,20 +42,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,13 +77,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.slopus.happy.ui.theme.happyTextStyle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -197,6 +209,15 @@ class AgentHomeActions(
     val cloudSettingsAvailable: Boolean = false,
     /** Opens a team member's profile; null where there are none (any server but Happy Cloud's), and search finds no people. */
     val onOpenPerson: ((userId: String) -> Unit)? = null,
+    /** Archives a task, bot (`kind`), or project/subtask chat (`agent`); null disables archiving. */
+    val onArchiveConversation: ((kind: String, id: String) -> Unit)? = null,
+)
+
+private data class PendingArchive(
+    val agentId: String,
+    val kind: String,
+    val id: String,
+    val title: String,
 )
 
 /** A Material icon button around one of the app's glyphs, at Material's 24. */
@@ -283,11 +304,82 @@ fun AgentHomeScreen(
     // On a phone with the drawer (an agent connection's), the account, Settings and home's places are the drawer's:
     // home is its bots, tasks and projects, and its bar's start is the drawer's button.
     val drawer = sidebar == null && LocalMainPanel.current?.drawer == true
-    val shownFeed = remember(feed, drawer) { if (drawer) feed.withoutPlaces() else feed }
+    var pendingArchive by remember { mutableStateOf<PendingArchive?>(null) }
+    var lastPendingArchive by remember { mutableStateOf<PendingArchive?>(null) }
+    var committingArchiveIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val currentOnArchive by rememberUpdatedState(actions.onArchiveConversation)
+    val scope = rememberCoroutineScope()
+    val untitled = stringResource(R.string.session_new_chat)
+    val undoOffset = with(LocalDensity.current) { 16.dp.roundToPx() }
+    val commitArchive = { pending: PendingArchive ->
+        currentOnArchive?.let { commit ->
+            committingArchiveIds = committingArchiveIds + pending.agentId
+            commit(pending.kind, pending.id)
+            scope.launch {
+                delay(1500)
+                committingArchiveIds = committingArchiveIds - pending.agentId
+            }
+        }
+    }
+    val flushPendingArchive = {
+        val current = pendingArchive
+        if (current != null) {
+            pendingArchive = null
+            commitArchive(current)
+        }
+    }
+    val requestArchive: ((AgentFeedRow.Conversation) -> Unit)? = if (actions.onArchiveConversation != null) {
+        { row ->
+            val target = row.archiveTarget
+            if (target != null) {
+                flushPendingArchive()
+                val next = PendingArchive(row.agentId, target.first, target.second, row.title ?: untitled)
+                lastPendingArchive = next
+                pendingArchive = next
+            }
+        }
+    } else {
+        null
+    }
+    LaunchedEffect(pendingArchive) {
+        val current = pendingArchive ?: return@LaunchedEffect
+        delay(5000)
+        if (pendingArchive == current) {
+            pendingArchive = null
+            commitArchive(current)
+        }
+    }
+    LaunchedEffect(feed, notice) {
+        if (committingArchiveIds.isNotEmpty()) {
+            if (notice != null) {
+                committingArchiveIds = emptySet()
+            } else {
+                val present = feed.conversations.mapTo(HashSet()) { it.agentId }
+                val remaining = committingArchiveIds.filterTo(HashSet()) { it in present }
+                if (remaining != committingArchiveIds) committingArchiveIds = remaining
+            }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { flushPendingArchive() }
+    DisposableEffect(Unit) {
+        onDispose {
+            val current = pendingArchive
+            if (current != null) {
+                pendingArchive = null
+                currentOnArchive?.invoke(current.kind, current.id)
+            }
+        }
+    }
+    val hiddenArchiveIds = remember(pendingArchive, committingArchiveIds) {
+        if (pendingArchive == null) committingArchiveIds else committingArchiveIds + pendingArchive!!.agentId
+    }
+    val shownFeed = remember(feed, drawer, hiddenArchiveIds) {
+        val base = if (drawer) feed.withoutPlaces() else feed
+        base.withoutHidden(hiddenArchiveIds)
+    }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
     // The Surface whose Leave waits on the confirm, and a refused one's name and the agent's reason.
     var confirmingLeave by remember { mutableStateOf<AgentFeedRow.Surface?>(null) }
     var leaveRefused by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -314,7 +406,6 @@ fun AgentHomeScreen(
         actions.onCompose()
     }
     val searchEntries = rememberSearchEntries(actions, closeSearch)
-    val untitled = stringResource(R.string.session_new_chat)
     val artifacts = stringResource(R.string.artifacts_title)
     val feedTitle = stringResource(R.string.feed_title)
     val documents = stringResource(R.string.surface_lists_documents)
@@ -470,6 +561,7 @@ fun AgentHomeScreen(
                             onOpenSurface = actions.onOpenSurface,
                             onLeaveSurface = actions.onLeaveSurface?.let { { surface: AgentFeedRow.Surface -> confirmingLeave = surface } },
                             onHold = preview?.let { { row, source -> chatPreview.open(row, source) } },
+                            onArchive = requestArchive,
                             // The list starts under the glass bar and scrolls on beneath it.
                             contentPadding = PaddingValues(top = top),
                             // The notice is the list's first row (iOS ba0d7da0e): it comes and goes as a row does, the rows it
@@ -582,10 +674,51 @@ fun AgentHomeScreen(
                 if (sidebar != null) {
                     SidebarFootBar(if (feed.loaded && actions.canCompose) stringResource(R.string.agent_search_new_task) else null, actions.onSettings, compose, onVoice = actions.onVoice)
                 }
+                val undoBottom = when {
+                    sidebar != null -> SidebarSpec.listClearance()
+                    feed.loaded && !searching && actions.canCompose -> AgentHomeSpec.fabClearance - 12.dp
+                    else -> 12.dp
+                }
+                AnimatedVisibility(
+                    visible = pendingArchive != null && !searching,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = 16.dp, end = 16.dp, bottom = undoBottom),
+                    enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(300)) + slideInVertically(spring(dampingRatio = .85f)) { undoOffset },
+                    exit = fadeOut(tween(if (reduceMotion) 0 else 200)),
+                ) {
+                    Row(
+                        Modifier
+                            .widthIn(max = 480.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .clip(RoundedCornerShape(25.dp))
+                            .background(colors.surfaceHighest)
+                            .padding(horizontal = 18.dp)
+                            .testTag(AgentHomeTags.UNDO)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.home_archived, lastPendingArchive?.title.orEmpty()),
+                            style = happyTextStyle(fontSize = 15, lineHeight = 20),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = colors.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { pendingArchive = null },
+                            modifier = Modifier.testTag(AgentHomeTags.UNDO_BUTTON),
+                        ) { Text(stringResource(R.string.todo_undo), color = colors.textLink) }
+                    }
+                }
             }
         }
         // Over the bar too: the whole screen blurs under a held row's preview.
-        if (preview != null) ChatPreviewOverlay(chatPreview, actions.onOpenConversation, preview)
+        if (preview != null) ChatPreviewOverlay(chatPreview, actions.onOpenConversation, preview, onArchive = requestArchive)
     }
     val refusals = LocalResources.current
     LeaveSurfaceDialogs(
@@ -1016,6 +1149,7 @@ private fun SignedInAgentHome(
             devicesAvailable = meshAvailable && !session.client.cloud,
             cloudSettingsAvailable = session.client.cloud,
             onOpenPerson = onOpenPerson.takeIf { session.client.cloud },
+            onArchiveConversation = if (canCompose) { kind, targetId -> session.enqueueArchive(kind, targetId) } else null,
         )
     }
     CompositionLocalProvider(LocalAgentPictures provides session.pictures) {

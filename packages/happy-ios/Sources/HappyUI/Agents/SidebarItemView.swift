@@ -161,6 +161,7 @@ final class SidebarItemView: ListRowView, UIGestureRecognizerDelegate {
         applyTitleBand(next.entry, fresh: fresh)
         selected = next.entry.drawing.selected
         let row = next.entry.row
+        if previous.id != row.id, reveal > 0 { setReveal(0, full: false, animated: false) }
         let tint = Self.tint(row)
         if shownMark.map({ $0.mark != row.mark || $0.tint != tint?.key }) ?? true {
             applyMark(row, tint: tint)

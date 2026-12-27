@@ -27,6 +27,7 @@
     <string name="compose_ago_years">%1$d a</string>
     <string name="task_leave">Deixa la tasca</string>
     <string name="task_archive">Arxiva la tasca</string>
+    <string name="bot_archive">Arxiva el bot</string>
     <string name="task_failed_to_leave">No s\'ha pogut deixar la tasca</string>
     <string name="task_archive_needs_machine">Connecta\'t a l\'ordinador de la tasca per arxivar-la.</string>
     <string name="task_leave_needs_machine">Connecta\'t a l\'ordinador de la tasca per deixar-la.</string>

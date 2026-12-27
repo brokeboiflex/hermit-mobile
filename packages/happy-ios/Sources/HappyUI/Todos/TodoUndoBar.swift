@@ -17,9 +17,9 @@ final class TodoUndoBar: UIView {
 
     static let seconds: Double = 5
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        accessibilityIdentifier = "todo-undo"
+    init(identifier: String = "todo-undo") {
+        super.init(frame: .zero)
+        accessibilityIdentifier = identifier
         glass.clipsToBounds = true
         glass.layer.cornerCurve = .continuous
         addSubview(glass)
@@ -32,7 +32,7 @@ final class TodoUndoBar: UIView {
         configuration.contentInsets = .zero
         button.configuration = configuration
         button.tintColor = UIColor(Palette.todoCheck)
-        button.accessibilityIdentifier = "todo-undo-button"
+        button.accessibilityIdentifier = "\(identifier)-button"
         button.addAction(UIAction { [weak self] _ in self?.tappedUndo() }, for: .primaryActionTriggered)
         glass.contentView.addSubview(button)
         alpha = 0
@@ -41,8 +41,9 @@ final class TodoUndoBar: UIView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    /// Says `words` with an undo, and goes after a few seconds.
-    func show(_ words: String, undo: @escaping () -> Void) {
+    /// Says `words` with an undo, and goes after a few seconds (`onExpire` when
+    /// it goes on its own without being undone or replaced).
+    func show(_ words: String, undo: @escaping () -> Void, onExpire: (() -> Void)? = nil) {
         self.undo = undo
         label.text = words
         accessibilityLabel = words
@@ -59,8 +60,9 @@ final class TodoUndoBar: UIView {
         hiding?.cancel()
         hiding = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.seconds))
-            guard !Task.isCancelled else { return }
-            self?.hide()
+            guard !Task.isCancelled, let self else { return }
+            self.hide()
+            onExpire?()
         }
     }
 

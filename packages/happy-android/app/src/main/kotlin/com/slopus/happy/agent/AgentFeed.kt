@@ -3,6 +3,8 @@ package com.slopus.happy.agent
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /** One row of an agent connection's home. [key] is stable for the row's whole life. */
 @Immutable
@@ -88,8 +90,22 @@ sealed interface AgentFeedRow {
         val delegating: Boolean = false,
         val workspaceId: String? = null,
         val lineChanges: WorkspaceLineChanges? = null,
+        /** The bot's or task's ID for archiving; null for project chats and subtasks (which archive by [agentId]). */
+        val targetId: String? = null,
+        val canArchive: Boolean = false,
     ) : AgentFeedRow {
         override val key get() = "agent-$agentId"
+
+        /** What `AgentSession.archive(kind, id)` needs to archive this row; null when it can't be archived. */
+        val archiveTarget: Pair<String, String>?
+            get() {
+                if (!canArchive || happy) return null
+                return when (kind) {
+                    ConversationKind.Bot -> targetId?.let { "bot" to it }
+                    ConversationKind.Task -> targetId?.let { "task" to it }
+                    ConversationKind.Project, ConversationKind.Subtask -> "agent" to agentId
+                }
+            }
 
         /**
          * This row as its line draws it (iOS 2932427fe): what only orders or
@@ -164,6 +180,34 @@ data class AgentFeed(
         (row as? AgentFeedRow.Conversation)?.takeIf { it.agentId == agentId }?.title
     }
 
+    /** This feed without conversations in [hiddenAgentIds] (and what nests under them), dropping sections left empty. */
+    fun withoutHidden(hiddenAgentIds: Set<String>): AgentFeed {
+        if (hiddenAgentIds.isEmpty()) return this
+        val kept = ArrayList<AgentFeedRow>(rows.size)
+        var skippingBelow: Int? = null
+        for (row in rows) {
+            if (skippingBelow != null) {
+                if (row is AgentFeedRow.Conversation && row.depth > skippingBelow) continue
+                skippingBelow = null
+            }
+            if (row is AgentFeedRow.Conversation && row.agentId in hiddenAgentIds) {
+                skippingBelow = row.depth
+                continue
+            }
+            kept += row
+        }
+        val pruned = ArrayList<AgentFeedRow>(kept.size)
+        for (index in kept.indices) {
+            val row = kept[index]
+            if (row is AgentFeedRow.Section) {
+                val next = kept.getOrNull(index + 1)
+                if (next == null || next is AgentFeedRow.Section) continue
+            }
+            pruned += row
+        }
+        return copy(rows = pruned)
+    }
+
     companion object {
         val Empty = AgentFeed()
 
@@ -219,6 +263,8 @@ data class AgentFeed(
                 seed: String? = null, happy: Boolean = false,
                 /** A bot muted on the desktop: listed, its subtasks too, without activity or unread (iOS SidebarRows' `muted`). */
                 muted: Boolean = false,
+                targetId: String? = null,
+                canArchive: Boolean = kind == ConversationKind.Project || kind == ConversationKind.Subtask,
             ): Boolean {
                 if (agentId in removed) return false
                 val agent = catalog.agents[agentId] ?: return false
@@ -242,6 +288,8 @@ data class AgentFeed(
                     waiting = !muted && wire.wait != null,
                     workspaceId = wire.workspaceId,
                     lineChanges = git[wire.workspaceId]?.takeIf { it.visible },
+                    targetId = targetId,
+                    canArchive = canArchive,
                 )
                 var delegating = false
                 if (nesting < 2) {
@@ -291,9 +339,12 @@ data class AgentFeed(
                 val avatar = bot["avatar"] as? JsonObject
                 val picture = avatar?.let { "/v0/bots/${AgentClient.escape(id)}/avatar" }
                 val happy = bot.string("systemKey") == "chief_of_staff"
+                val shared = BotKind.of(bot) == BotKind.Shared
+                val canArchive = !happy && !shared && ((bot["canArchive"] as? JsonPrimitive)?.booleanOrNull ?: true)
                 agentRows(
                     agentId, intents.titles[id] ?: bot.string("name"), ConversationKind.Bot, 0, picture, avatar?.string("thumbhash"), seed = id, happy = happy,
                     muted = DesktopSettings.botMuted(catalog.settingValues, id),
+                    targetId = id, canArchive = canArchive,
                 )
             }
 
@@ -339,9 +390,12 @@ data class AgentFeed(
                         catalog.userId -> catalog.profilePhoto
                         else -> users[author]?.photo
                     }
+                    val canArchive = (task["canArchive"] as? JsonPrimitive)?.booleanOrNull
+                        ?: (catalog.userId == null || task.string("ownerUserId") == catalog.userId)
                     agentRows(
                         agentId, id?.let(intents.titles::get) ?: task.string("name"), ConversationKind.Task, 0,
                         picture = author?.takeIf { photo != null }?.let(TeamUser::photoPath), thumbhash = photo, seed = author ?: id ?: agentId,
+                        targetId = id, canArchive = canArchive,
                     )
                 }
             }

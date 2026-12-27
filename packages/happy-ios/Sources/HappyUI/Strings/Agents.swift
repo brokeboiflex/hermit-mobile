@@ -46,6 +46,8 @@ extension Strings {
     public static let archiveBot = "Archive bot"
     /// A task's or bot's swipe action, as iOS names it.
     public static let archive = "Archive"
+    public static let undo = "Undo"
+    public static func archived(_ name: String) -> String { "Archived “\(name)”" }
     /// What a Happy Cloud server refused because of the person's role
     /// (`403 forbidden`), or a bot it won't let go (`botRefusal`), in our
     /// words, never the server's; nil for any other error.

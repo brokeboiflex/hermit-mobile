@@ -27,6 +27,7 @@
     <string name="compose_ago_years">%1$d г</string>
     <string name="task_leave">Покинуть задачу</string>
     <string name="task_archive">Архивировать задачу</string>
+    <string name="bot_archive">Архивировать бота</string>
     <string name="task_failed_to_leave">Не удалось покинуть задачу</string>
     <string name="task_archive_needs_machine">Подключитесь к компьютеру задачи, чтобы архивировать её.</string>
     <string name="task_leave_needs_machine">Подключитесь к компьютеру задачи, чтобы покинуть её.</string>

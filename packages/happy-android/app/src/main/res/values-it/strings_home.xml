@@ -96,4 +96,5 @@
     <string name="home_worktree_unreachable">Impossibile connettersi alla macchina</string>
     <string name="home_worktree_not_git">Non è un repository Git</string>
     <string name="home_worktree_failed">Impossibile creare il worktree</string>
+    <string name="home_archived">Archiviato “%1$s”</string>
 </resources>

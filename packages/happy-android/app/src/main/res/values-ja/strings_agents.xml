@@ -27,6 +27,7 @@
     <string name="compose_ago_years">%1$d年</string>
     <string name="task_leave">タスクから抜ける</string>
     <string name="task_archive">タスクをアーカイブ</string>
+    <string name="bot_archive">ボットをアーカイブ</string>
     <string name="task_failed_to_leave">タスクから抜けられませんでした</string>
     <string name="task_archive_needs_machine">アーカイブするには、タスクのコンピューターに接続してください。</string>
     <string name="task_leave_needs_machine">抜けるには、タスクのコンピューターに接続してください。</string>

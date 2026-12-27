@@ -38,7 +38,18 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Immutable
@@ -132,6 +143,11 @@ object AgentHomeTags {
     const val ROW_CHANGES = "agentHome.rowChanges"
     /** A Surface row's held menu: Leave. */
     const val LEAVE = "agentHome.leave"
+    /** A conversation row's swipe-to-archive reveal. */
+    const val SWIPE_ARCHIVE = "agentHome.swipeArchive"
+    /** Home's deferred-archive undo toast and its Undo button. */
+    const val UNDO = "agentHome.undo"
+    const val UNDO_BUTTON = "agentHome.undo.button"
 }
 
 /**
@@ -397,6 +413,8 @@ fun LazyListScope.agentHomeRows(
     onOpenTodos: () -> Unit = {},
     onOpenPlugins: () -> Unit = {},
     onOpenPipelines: () -> Unit = {},
+    /** A conversation row swiped to Archive; null disables swipe-to-archive. */
+    onArchive: ((AgentFeedRow.Conversation) -> Unit)? = null,
 ) {
     items(items, key = { it.key }, contentType = { (it as? AgentHomeItem.Row)?.row?.let { row -> row::class } ?: it::class }) { item ->
         val motion = if (reduceMotion) Modifier else Modifier.animateItem(
@@ -414,7 +432,7 @@ fun LazyListScope.agentHomeRows(
             // Drawn from what its line shows: a change to nothing on it composes nothing.
             is AgentHomeItem.Row -> AgentHomeCardRow(
                 item.drawn(), motion, selected != null && selected == item.row.panelKey(), AgentHomeTags.row(item.key),
-                onOpen, onOpenArtifacts, onOpenSurface, onLeaveSurface, onHold, onOpenFeed, onOpenDocuments, onOpenTodos, onOpenPlugins, onOpenPipelines,
+                onOpen, onOpenArtifacts, onOpenSurface, onLeaveSurface, onHold, onOpenFeed, onOpenDocuments, onOpenTodos, onOpenPlugins, onOpenPipelines, onArchive,
             )
         }
     }
@@ -441,6 +459,7 @@ internal fun AgentHomeCardRow(
     onOpenTodos: () -> Unit = {},
     onOpenPlugins: () -> Unit = {},
     onOpenPipelines: () -> Unit = {},
+    onArchive: ((AgentFeedRow.Conversation) -> Unit)? = null,
 ) {
     HomeCardRow(
         place = HomeCardPlace(item.first, item.last),
@@ -451,7 +470,13 @@ internal fun AgentHomeCardRow(
         selected = selected,
     ) {
         when (val row = item.row) {
-            is AgentFeedRow.Conversation -> ConversationRow(row, onOpen, onHold)
+            is AgentFeedRow.Conversation -> if (onArchive != null && row.archiveTarget != null) {
+                ConversationSwipe(selected = selected, onArchive = { onArchive(row) }) {
+                    ConversationRow(row, onOpen, onHold, onArchive)
+                }
+            } else {
+                ConversationRow(row, onOpen, onHold)
+            }
             is AgentFeedRow.Folder -> FolderRow(row)
             AgentFeedRow.Artifacts -> PlaceRow(stringResource(R.string.artifacts_title), { PlaceMark(row) }, onOpenArtifacts)
             AgentFeedRow.Plugins -> PlaceRow(stringResource(R.string.plugins_title), { PlaceMark(row) }, onOpenPlugins)
@@ -551,8 +576,67 @@ private fun titleStart(row: AgentFeedRow): Dp {
  * and a 10 dot in its status slot while it waits or is unread. No time. The whole
  * row opens it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConversationRow(row: AgentFeedRow.Conversation, onOpen: (String) -> Unit, onHold: ((AgentFeedRow.Conversation, Rect) -> Unit)? = null) {
+private fun ConversationSwipe(selected: Boolean, onArchive: () -> Unit, content: @Composable () -> Unit) {
+    val colors = HappyTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val currentArchive by rememberUpdatedState(onArchive)
+    var acted by remember { mutableStateOf(false) }
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+        if (value == SwipeToDismissBoxValue.EndToStart && !acted) {
+            acted = true
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            currentArchive()
+        }
+        false
+    })
+    SwipeToDismissBox(
+        state = state,
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                acted = false
+                waitForUpOrCancellation()
+            }
+        },
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            // At rest, painting behind the card's rounded edge leaks red through antialiasing.
+            if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .background(colors.textDestructive)
+                        .padding(horizontal = 20.dp)
+                        .testTag(AgentHomeTags.SWIPE_ARCHIVE),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Ionicon.ArchiveOutline, 18.dp, Color.White)
+                    Text(
+                        stringResource(R.string.session_archive_action),
+                        style = AgentHomeSpec.title.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
+                }
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxSize().background(if (selected) colors.surfaceSelected else colors.surfaceHigh)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ConversationRow(
+    row: AgentFeedRow.Conversation,
+    onOpen: (String) -> Unit,
+    onHold: ((AgentFeedRow.Conversation, Rect) -> Unit)? = null,
+    onArchive: ((AgentFeedRow.Conversation) -> Unit)? = null,
+) {
     LocalHomeRowObserver.current?.let { observe -> SideEffect { observe(row.agentId) } }
     val colors = HappyTheme.colors
     val haptics = LocalHapticFeedback.current
@@ -561,6 +645,7 @@ private fun ConversationRow(row: AgentFeedRow.Conversation, onOpen: (String) -> 
     val marked = AgentHomeSpec.hasMark(row.kind)
     val title = row.title ?: stringResource(R.string.session_new_chat)
     val working = stringResource(R.string.agent_home_working)
+    val archiveLabel = stringResource(R.string.session_archive_action)
     // The call's press of this row ([VoiceTouch]): its light in the card's shape, which clips it, and the ripple.
     val voice = rememberVoiceTouchSource()
     Row(
@@ -580,7 +665,12 @@ private fun ConversationRow(row: AgentFeedRow.Conversation, onOpen: (String) -> 
                     }
                 },
             ) { onOpen(row.agentId) }
-            .then(if (row.working) Modifier.semantics { stateDescription = working } else Modifier)
+            .semantics {
+                if (row.working) stateDescription = working
+                if (onArchive != null && row.archiveTarget != null) {
+                    customActions = listOf(CustomAccessibilityAction(archiveLabel) { onArchive(row); true })
+                }
+            }
             .padding(start = AgentHomeSpec.markInset + AgentHomeSpec.indent * row.depth, end = AgentHomeSpec.paddingEnd),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -792,6 +882,7 @@ fun AgentHomeList(
     onOpenTodos: () -> Unit = {},
     onOpenPlugins: () -> Unit = {},
     onOpenPipelines: () -> Unit = {},
+    onArchive: ((AgentFeedRow.Conversation) -> Unit)? = null,
 ) {
     val reduceMotion = rememberReduceMotion()
     // The call brings a conversation's row on screen here before it presses it ([VoiceTouch.rows]).
@@ -811,7 +902,7 @@ fun AgentHomeList(
         contentPadding = contentPadding,
     ) {
         header?.invoke(this)
-        agentHomeRows(items, reduceMotion, onOpen, onOpenArtifacts, onOpenSurface, onLeaveSurface, onHold, selected, onOpenFeed, onOpenDocuments, onOpenTodos, onOpenPlugins, onOpenPipelines)
+        agentHomeRows(items, reduceMotion, onOpen, onOpenArtifacts, onOpenSurface, onLeaveSurface, onHold, selected, onOpenFeed, onOpenDocuments, onOpenTodos, onOpenPlugins, onOpenPipelines, onArchive)
         item(key = "bottom", contentType = "bottom") { bottom() }
     }
 }

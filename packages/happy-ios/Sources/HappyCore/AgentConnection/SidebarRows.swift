@@ -50,8 +50,25 @@ public enum SidebarRows {
                 status: muted ? .none : status(agent), unread: !muted && agent.unread != nil,
                 isHappy: owner?.systemKey == "chief_of_staff", agentId: agent.id, workspaceId: agent.workspaceId, targetKind: kind)
             row.targetId = owner?.id
-            // The Chief of Staff never, whatever an older server says.
-            row.canArchive = owner?.systemKey != "chief_of_staff" && owner?.canArchive == true
+            if let owner {
+                // The Chief of Staff never, whatever an older server says.
+                // Bots omit `canArchive` on standalone computers (nil means allowed);
+                // tasks omit it on standalone computers or fall back to ownership in a team
+                // (`HomeEvent`, Android `AgentFeed`).
+                let allowed: Bool
+                if kind == "bot" {
+                    allowed = owner.canArchive ?? true
+                } else if kind == "task" {
+                    let me = desktop.profile?.userId
+                    allowed = owner.canArchive ?? (me == nil || owner.ownerUserId == me)
+                } else {
+                    allowed = owner.canArchive == true
+                }
+                row.canArchive = owner.systemKey != "chief_of_staff" && allowed
+            } else {
+                // Project/workspace chats and subtasks archive through POST /v0/agents/:id/archive.
+                row.canArchive = true
+            }
             row.activityTime = agent.activityAt.map(Rows.minute)
             row.muted = muted
             if kind == "bot", let owner {

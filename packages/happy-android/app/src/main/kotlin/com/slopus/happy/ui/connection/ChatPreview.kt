@@ -6,10 +6,16 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,11 +45,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -62,11 +71,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.slopus.happy.R
 import com.slopus.happy.agent.AgentFeedRow
+import com.slopus.happy.agent.ConversationKind
 import com.slopus.happy.conversation.ConversationRow
 import com.slopus.happy.conversation.ConversationState
 import com.slopus.happy.ui.chat.BubblePalette
+import com.slopus.happy.ui.chat.CopyMenuSpec
 import com.slopus.happy.ui.chat.MessageLiftSpec
 import com.slopus.happy.ui.components.GlassColors
+import com.slopus.happy.ui.components.Icon
+import com.slopus.happy.ui.components.Ionicon
 import com.slopus.happy.ui.components.PageBackHandler
 import com.slopus.happy.ui.components.glass
 import com.slopus.happy.ui.components.glassBlurs
@@ -133,17 +146,20 @@ object ChatPreviewSpec {
      * Where the card goes, in pixels: the screen less [inset] a side (at
      * most [maxWidth] when [regular]), [maxHeight] tall or the room between
      * the insets, centred, then kept [topInset] under the status bar and
-     * [bottomInset] over the navigation bar.
+     * [bottomInset] over the navigation bar, leaving [spacing] + [menuHeight]
+     * under it when a menu sits beneath it.
      */
-    fun card(screen: Size, top: Float, bottom: Float, regular: Boolean, px: (Dp) -> Float): Rect {
+    fun card(screen: Size, top: Float, bottom: Float, regular: Boolean, menuHeight: Float = 0f, px: (Dp) -> Float): Rect {
         var width = max(0f, screen.width - px(inset) * 2)
         if (regular) width = min(width, px(maxWidth))
-        val wanted = min(px(maxHeight), max(0f, screen.height - px(inset) * 2 - top - bottom))
+        val below = px(spacing) + menuHeight
+        val wanted = min(px(maxHeight), max(0f, screen.height - px(inset) * 2 - top - bottom - menuHeight))
         val ceiling = top + px(topInset)
         val floorY = screen.height - bottom - px(bottomInset)
-        val height = min(wanted, max(0f, floorY - ceiling - px(spacing)))
-        var y = floor((screen.height - height) / 2)
-        val overrun = y + height + px(spacing) - floorY
+        val height = min(wanted, max(0f, floorY - ceiling - below))
+        val total = height + menuHeight + if (menuHeight > 0f) px(spacing) else 0f
+        var y = floor((screen.height - total) / 2)
+        val overrun = y + height + below - floorY
         if (overrun > 0) y -= overrun
         y = max(ceiling, y)
         val x = floor((screen.width - width) / 2)
@@ -157,6 +173,8 @@ object ChatPreviewTags {
     const val TITLE = "chatPreview.title"
     const val LIST = "chatPreview.list"
     const val LOADING = "chatPreview.loading"
+    const val MENU = "chatPreview.menu"
+    const val ARCHIVE = "chatPreview.archive"
 }
 
 /** The held row, while its preview shows: [source] is where the row was, in the window. */
@@ -217,7 +235,12 @@ fun Modifier.chatPreviewBackdrop(preview: ChatPreview, blur: Float): Modifier = 
  * inside: the conversation's newest messages, read only.
  */
 @Composable
-fun BoxScope.ChatPreviewOverlay(preview: ChatPreview, onOpen: (agentId: String) -> Unit, content: @Composable (AgentFeedRow.Conversation) -> Unit) {
+fun BoxScope.ChatPreviewOverlay(
+    preview: ChatPreview,
+    onOpen: (agentId: String) -> Unit,
+    content: @Composable (AgentFeedRow.Conversation) -> Unit,
+    onArchive: ((AgentFeedRow.Conversation) -> Unit)? = null,
+) {
     val held = preview.held ?: return
     val density = LocalDensity.current
     val colors = HappyTheme.colors
@@ -225,6 +248,7 @@ fun BoxScope.ChatPreviewOverlay(preview: ChatPreview, onOpen: (agentId: String) 
     val shown = remember(held) { Animatable(0f) }
     val closing = preview.closing
     val opening = preview.opening
+    val canArchive = onArchive != null && held.row.archiveTarget != null
     LaunchedEffect(held, closing, opening) {
         when {
             opening -> {
@@ -254,7 +278,10 @@ fun BoxScope.ChatPreviewOverlay(preview: ChatPreview, onOpen: (agentId: String) 
     val top = WindowInsets.statusBars.getTop(density).toFloat()
     val bottom = WindowInsets.navigationBars.getBottom(density).toFloat()
     val regular = LocalWindowLayout.current.widthClass != WidthClass.Compact
-    val card = remember(screen, top, bottom, regular) { ChatPreviewSpec.card(screen, top, bottom, regular) { with(density) { it.toPx() } } }
+    val menuHeight = if (canArchive) with(density) { CopyMenuSpec.height.toPx() } else 0f
+    val card = remember(screen, top, bottom, regular, menuHeight) {
+        ChatPreviewSpec.card(screen, top, bottom, regular, menuHeight) { with(density) { it.toPx() } }
+    }
     val dim = if (colors.dark) MessageLiftSpec.dimDark else MessageLiftSpec.dimLight
     val close = stringResource(R.string.conversation_close)
     Box(
@@ -299,6 +326,58 @@ fun BoxScope.ChatPreviewOverlay(preview: ChatPreview, onOpen: (agentId: String) 
                     onOpen(held.row.agentId)
                 },
         )
+    }
+    if (canArchive) {
+        val spacingPx = with(density) { ChatPreviewSpec.spacing.toPx() }
+        val hairline = with(density) { 1f.toDp() }
+        val menuShape = RoundedCornerShape(CopyMenuSpec.radius)
+        val archiveLabel = stringResource(
+            when (held.row.kind) {
+                ConversationKind.Bot -> R.string.bot_archive
+                ConversationKind.Task -> R.string.task_archive
+                ConversationKind.Project, ConversationKind.Subtask -> R.string.session_archive_action
+            },
+        )
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        Column(
+            Modifier
+                .offset { IntOffset(card.left.toInt(), (card.bottom + spacingPx).toInt()) }
+                .graphicsLayer {
+                    val p = place.value
+                    translationY = -distance * (1 - p)
+                    val scale = lerp(0.01f, 1f, p.coerceAtLeast(0f))
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    alpha = shown.value
+                }
+                .testTag(ChatPreviewTags.MENU)
+                .width(CopyMenuSpec.width)
+                .shadow(MessageLiftSpec.menuElevation, menuShape)
+                .clip(menuShape)
+                .background(colors.surface)
+                .border(hairline, colors.divider, menuShape),
+        ) {
+            Row(
+                modifier = Modifier
+                    .testTag(ChatPreviewTags.ARCHIVE)
+                    .width(CopyMenuSpec.width)
+                    .height(CopyMenuSpec.height)
+                    .background(if (pressed) colors.surfaceSelected else colors.surface)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                        if (preview.opening || preview.closing) return@clickable
+                        preview.close()
+                        onArchive(held.row)
+                    }
+                    .padding(horizontal = CopyMenuSpec.paddingHorizontal),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CopyMenuSpec.iconGap),
+            ) {
+                Icon(Ionicon.ArchiveOutline, CopyMenuSpec.icon, colors.textDestructive)
+                Text(archiveLabel, style = CopyMenuSpec.label, color = colors.textDestructive)
+            }
+        }
     }
 }
 
